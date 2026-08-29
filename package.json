@@ -9,6 +9,7 @@
     "dev": "node --watch server.js",
     "audit": "node --check server.js && node --check app.js",
     "db:migrate": "node scripts/run-sql.mjs",
+    "db:migrate:all": "node scripts/migrate-all.mjs",
     "db:verify": "node scripts/verify-schema.mjs"
   },
   "engines": {

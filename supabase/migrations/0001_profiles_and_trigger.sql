@@ -31,8 +31,9 @@ create policy "profiles: user reads own row"
 drop policy if exists "profiles: user updates own row" on public.profiles;
 -- Deliberately no CREATE POLICY for update: clients should not be able to
 -- change their role. Role changes only happen via the admin Usuarios tab
--- (Plan 3), which calls an admin-authenticated stored procedure that
--- validates the role value before updating.
+-- (Plan 3), whose server.js API talks to Supabase with the service_role
+-- key — that key bypasses RLS entirely, so no client-side update policy is
+-- needed (or wanted) for this to work.
 
 -- Inserts only ever happen via the trigger below (security definer, so it
 -- runs with the privileges of the function owner, not the calling user) —

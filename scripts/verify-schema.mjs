@@ -16,57 +16,102 @@ if (!process.env.SUPABASE_DB_URL) {
 
 const client = new pg.Client({
   connectionString: process.env.SUPABASE_DB_URL,
+  // Supabase's pooler doesn't chain to a bundled system CA in all Node
+  // environments; disabling verification is a scoped, deliberate tradeoff
+  // here (connection strings for this app never get shared beyond .env). A
+  // stricter setup would pin Supabase's CA certificate instead.
   ssl: { rejectUnauthorized: false },
 });
+
+// Long predicates are truncated to keep the report scannable; the full
+// expression is what matters for "is this policy actually constrained",
+// not formatting.
+function truncate(text, max = 80) {
+  if (text === null || text === undefined) return "";
+  return text.length > max ? `${text.slice(0, max)}...` : text;
+}
+
+const DELETE_RULES = {
+  a: "NO ACTION",
+  r: "RESTRICT",
+  c: "CASCADE",
+  n: "SET NULL",
+  d: "SET DEFAULT",
+};
 
 async function main() {
   try {
     await client.connect();
 
-  const tables = await client.query(`
-    SELECT table_name FROM information_schema.tables
-    WHERE table_schema = 'public' ORDER BY table_name;
-  `);
-  console.log("=== TABLES ===");
-  console.log(tables.rows.map((r) => r.table_name).join(", ") || "(none)");
+    const tables = await client.query(`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = 'public' ORDER BY table_name;
+    `);
+    console.log("=== TABLES ===");
+    console.log(tables.rows.map((r) => r.table_name).join(", ") || "(none)");
 
-  for (const { table_name } of tables.rows) {
-    const cols = await client.query(
-      `SELECT column_name, data_type, is_nullable, column_default
-       FROM information_schema.columns
-       WHERE table_schema = 'public' AND table_name = $1
-       ORDER BY ordinal_position;`,
-      [table_name],
+    for (const { table_name } of tables.rows) {
+      const cols = await client.query(
+        `SELECT column_name, data_type, is_nullable, column_default
+         FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = $1
+         ORDER BY ordinal_position;`,
+        [table_name],
+      );
+      console.log(`\n--- ${table_name} ---`);
+      cols.rows.forEach((c) =>
+        console.log(`  ${c.column_name} : ${c.data_type} ${c.is_nullable === "NO" ? "NOT NULL" : ""} ${c.column_default ? "DEFAULT " + c.column_default : ""}`),
+      );
+    }
+
+    const rls = await client.query(`
+      SELECT relname AS table_name, relrowsecurity AS rls_enabled
+      FROM pg_class JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
+      WHERE pg_namespace.nspname = 'public' AND relkind = 'r' ORDER BY relname;
+    `);
+    console.log("\n=== RLS STATUS ===");
+    rls.rows.forEach((r) => console.log(`  ${r.table_name}: ${r.rls_enabled ? "ENABLED" : "DISABLED"}`));
+
+    const policies = await client.query(`
+      SELECT tablename, policyname, cmd, roles, qual, with_check
+      FROM pg_policies WHERE schemaname = 'public' ORDER BY tablename, policyname;
+    `);
+    console.log("\n=== POLICIES ===");
+    if (policies.rows.length === 0) console.log("  (none defined)");
+    policies.rows.forEach((p) => {
+      console.log(`  ${p.tablename}.${p.policyname} (${p.cmd}) roles=${p.roles}`);
+      console.log(`    using: ${truncate(p.qual) || "(none)"}`);
+      console.log(`    with_check: ${truncate(p.with_check) || "(none)"}`);
+    });
+
+    const triggers = await client.query(`
+      SELECT tgname, relname FROM pg_trigger
+      JOIN pg_class ON pg_class.oid = pg_trigger.tgrelid
+      WHERE NOT tgisinternal ORDER BY tgname;
+    `);
+    console.log("\n=== TRIGGERS ===");
+    if (triggers.rows.length === 0) console.log("  (none defined)");
+    triggers.rows.forEach((t) => console.log(`  ${t.tgname} on ${t.relname}`));
+
+    const foreignKeys = await client.query(`
+      SELECT
+        con.conname AS constraint_name,
+        rel.relname AS table_name,
+        att.attname AS column_name,
+        con.confdeltype AS delete_rule
+      FROM pg_constraint con
+      JOIN pg_class rel ON rel.oid = con.conrelid
+      JOIN pg_namespace nsp ON nsp.oid = rel.relnamespace
+      JOIN unnest(con.conkey) AS k(attnum) ON true
+      JOIN pg_attribute att ON att.attrelid = rel.oid AND att.attnum = k.attnum
+      WHERE con.contype = 'f' AND nsp.nspname = 'public'
+      ORDER BY rel.relname, con.conname;
+    `);
+    console.log("\n=== FOREIGN KEYS ===");
+    if (foreignKeys.rows.length === 0) console.log("  (none defined)");
+    foreignKeys.rows.forEach((fk) =>
+      console.log(`  ${fk.constraint_name} on ${fk.table_name}.${fk.column_name}: on delete ${DELETE_RULES[fk.delete_rule] || fk.delete_rule}`),
     );
-    console.log(`\n--- ${table_name} ---`);
-    cols.rows.forEach((c) =>
-      console.log(`  ${c.column_name} : ${c.data_type} ${c.is_nullable === "NO" ? "NOT NULL" : ""} ${c.column_default ? "DEFAULT " + c.column_default : ""}`),
-    );
-  }
-
-  const rls = await client.query(`
-    SELECT relname AS table_name, relrowsecurity AS rls_enabled
-    FROM pg_class JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
-    WHERE pg_namespace.nspname = 'public' AND relkind = 'r' ORDER BY relname;
-  `);
-  console.log("\n=== RLS STATUS ===");
-  rls.rows.forEach((r) => console.log(`  ${r.table_name}: ${r.rls_enabled ? "ENABLED" : "DISABLED"}`));
-
-  const policies = await client.query(`
-    SELECT tablename, policyname, cmd, roles FROM pg_policies WHERE schemaname = 'public' ORDER BY tablename, policyname;
-  `);
-  console.log("\n=== POLICIES ===");
-  if (policies.rows.length === 0) console.log("  (none defined)");
-  policies.rows.forEach((p) => console.log(`  ${p.tablename}.${p.policyname} (${p.cmd}) roles=${p.roles}`));
-
-  const triggers = await client.query(`
-    SELECT tgname, relname FROM pg_trigger
-    JOIN pg_class ON pg_class.oid = pg_trigger.tgrelid
-    WHERE NOT tgisinternal ORDER BY tgname;
-  `);
-  console.log("\n=== TRIGGERS ===");
-  if (triggers.rows.length === 0) console.log("  (none defined)");
-  triggers.rows.forEach((t) => console.log(`  ${t.tgname} on ${t.relname}`));
   } finally {
     await client.end();
   }

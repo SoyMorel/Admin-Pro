@@ -24,19 +24,34 @@ let sql;
 try {
   sql = readFileSync(file, "utf8");
 } catch (err) {
-  console.error(`File not found: ${file}`);
+  if (err.code === "ENOENT") {
+    console.error(`File not found: ${file}`);
+  } else {
+    console.error(err.message);
+  }
   process.exit(1);
 }
 
 const client = new pg.Client({
   connectionString: process.env.SUPABASE_DB_URL,
+  // Supabase's pooler doesn't chain to a bundled system CA in all Node
+  // environments; disabling verification is a scoped, deliberate tradeoff
+  // here (connection strings for this app never get shared beyond .env). A
+  // stricter setup would pin Supabase's CA certificate instead.
   ssl: { rejectUnauthorized: false },
 });
 
-await client.connect();
-try {
-  await client.query(sql);
-  console.log(`Applied ${file}`);
-} finally {
-  await client.end();
+async function main() {
+  await client.connect();
+  try {
+    await client.query(sql);
+    console.log(`Applied ${file}`);
+  } finally {
+    await client.end();
+  }
 }
+
+main().catch((err) => {
+  console.error("ERROR:", err.message);
+  process.exit(1);
+});
