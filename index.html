@@ -1,0 +1,1316 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0"
+    />
+    <title>Studio Reservas — Sistema de Turnos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <!--
+      La estructura se divide en tres zonas: sitio público, asistente de
+      reservas y panel de administración. La interacción vive en app.js.
+    -->
+    <!-- ============================================================ -->
+    <!-- VISTA PÚBLICA -->
+    <!-- ============================================================ -->
+    <div id="public-view">
+      <div class="info-bar">
+        <div class="container info-bar-row">
+          <span class="info-item" id="info-schedule">🕒 —</span>
+          <span class="info-item" id="info-address">📍 —</span>
+          <a
+            class="info-item info-wa"
+            id="info-whatsapp"
+            target="_blank"
+            rel="noopener"
+            >💬 Escribinos por WhatsApp</a
+          >
+        </div>
+      </div>
+      <nav class="public-nav">
+        <div class="container row">
+          <div class="brand">
+            <span class="dot"></span><span id="nav-brand-name">Studio</span>
+          </div>
+          <button class="btn btn-gold btn-sm nav-cta" onclick="openBooking()">
+            Reservar turno
+          </button>
+        </div>
+      </nav>
+
+      <header class="hero">
+        <div class="container hero-grid">
+          <div>
+            <span class="eyebrow">Reservá online</span>
+            <h1 id="hero-title">Tu espacio de <em>belleza</em> y bienestar</h1>
+            <p class="desc" id="hero-desc">
+              Elegí tu servicio, tu horario ideal y confirmá en segundos. Sin
+              llamadas, sin esperas.
+            </p>
+            <div class="hero-actions">
+              <button class="btn btn-gold" onclick="openBooking()">
+                Reservar ahora
+              </button>
+              <a class="btn btn-ghost" href="#servicios">Ver servicios</a>
+            </div>
+          </div>
+          <div class="gallery" id="hero-gallery"></div>
+        </div>
+      </header>
+
+      <section class="section" id="servicios">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Catálogo</span>
+              <h2>Nuestros servicios</h2>
+            </div>
+          </div>
+          <div class="services-grid" id="services-grid"></div>
+        </div>
+      </section>
+
+      <section class="section combos-section hidden" id="combos-section">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Ofertas</span>
+              <h2>Combos y packs</h2>
+            </div>
+          </div>
+          <div class="services-grid combos-grid" id="combos-grid"></div>
+        </div>
+      </section>
+
+      <section class="section" id="portfolio">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Portfolio</span>
+              <h2>Nuestro trabajo</h2>
+            </div>
+            <div class="filter-row" id="portfolio-filters">
+              <button
+                class="filter-chip active"
+                data-f="Todos"
+                onclick="setPortfolioFilter('Todos')"
+              >
+                Todos
+              </button>
+              <button
+                class="filter-chip"
+                data-f="Cortes"
+                onclick="setPortfolioFilter('Cortes')"
+              >
+                Cortes
+              </button>
+              <button
+                class="filter-chip"
+                data-f="Equipo"
+                onclick="setPortfolioFilter('Equipo')"
+              >
+                Equipo
+              </button>
+              <button
+                class="filter-chip"
+                data-f="Local"
+                onclick="setPortfolioFilter('Local')"
+              >
+                Local
+              </button>
+            </div>
+          </div>
+          <div class="portfolio-masonry" id="portfolio-masonry"></div>
+        </div>
+      </section>
+
+      <section class="section" id="equipo">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">El equipo</span>
+              <h2>Nuestros barberos</h2>
+            </div>
+          </div>
+          <div class="team-grid" id="team-grid"></div>
+        </div>
+      </section>
+
+      <section class="section" id="opiniones">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Reseñas</span>
+              <h2>Lo que dicen nuestros clientes</h2>
+            </div>
+          </div>
+          <div class="testimonials-grid" id="testimonials-grid"></div>
+        </div>
+      </section>
+
+      <section class="section" id="productos">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Tienda</span>
+              <h2>Productos a la venta</h2>
+            </div>
+          </div>
+          <div class="products-grid" id="products-grid"></div>
+        </div>
+      </section>
+
+      <section class="section" id="ubicacion">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Encontranos</span>
+              <h2>Ubicación y preguntas frecuentes</h2>
+            </div>
+          </div>
+          <div class="location-grid">
+            <div class="map-card">
+              <iframe
+                id="map-frame"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+              ></iframe>
+              <a
+                class="btn btn-gold btn-block"
+                id="directions-link"
+                target="_blank"
+                rel="noopener"
+                style="margin-top: 12px"
+                >Cómo llegar</a
+              >
+            </div>
+            <div class="faq-list" id="faq-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <div class="container footer-row">
+          <span class="muted"
+            >© <span id="footer-year"></span> <span id="footer-brand"></span> ·
+            Todos los derechos reservados</span
+          >
+          <a href="#admin" class="admin-link" onclick="goAdmin()"
+            >Panel administrador</a
+          >
+        </div>
+      </footer>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- WIZARD DE RESERVA -->
+    <!-- ============================================================ -->
+    <div class="overlay" id="booking-overlay">
+      <div class="modal">
+        <div class="modal-head">
+          <h3>Reservar turno</h3>
+          <button class="close-x" onclick="closeBooking()">✕</button>
+        </div>
+        <div class="steps-track">
+          <span id="tk-1" class="done"></span><span id="tk-2"></span
+          ><span id="tk-3"></span>
+        </div>
+
+        <!-- Paso 1 -->
+        <div id="step-1">
+          <div class="field"><label>Elegí un servicio</label></div>
+          <div class="pick-list" id="service-pick-list"></div>
+          <div class="modal-nav">
+            <button
+              class="btn btn-gold btn-block"
+              id="step1-next"
+              disabled
+              onclick="goStep(2)"
+            >
+              Continuar
+            </button>
+          </div>
+        </div>
+
+        <!-- Paso 2 -->
+        <div id="step-2" class="hidden">
+          <div class="field">
+            <label>Fecha</label>
+            <input type="date" id="pick-date" onchange="onDateChange()" />
+          </div>
+          <div class="field">
+            <label>Horario disponible</label>
+            <div class="time-grid" id="time-grid"></div>
+          </div>
+          <div class="field">
+            <label>Profesional</label>
+            <select id="pick-professional"></select>
+          </div>
+          <div class="modal-nav">
+            <button class="btn btn-ghost btn-block" onclick="goStep(1)">
+              Atrás
+            </button>
+            <button
+              class="btn btn-gold btn-block"
+              id="step2-next"
+              disabled
+              onclick="goStep(3)"
+            >
+              Continuar
+            </button>
+          </div>
+        </div>
+
+        <!-- Paso 3 -->
+        <div id="step-3" class="hidden">
+          <div class="field">
+            <label>Nombre y apellido</label>
+            <input type="text" id="client-name" placeholder="Ej: Ana Torres" />
+          </div>
+          <div class="field">
+            <label>Teléfono (WhatsApp)</label>
+            <input type="tel" id="client-phone" placeholder="Ej: 1122334455" />
+          </div>
+          <div class="summary-box" id="booking-summary"></div>
+          <div class="modal-nav">
+            <button class="btn btn-ghost btn-block" onclick="goStep(2)">
+              Atrás
+            </button>
+            <button
+              class="btn btn-whatsapp btn-block"
+              onclick="confirmBooking()"
+            >
+              Confirmar y enviar por WhatsApp
+            </button>
+          </div>
+        </div>
+
+        <!-- Éxito -->
+        <div id="step-success" class="hidden success-view">
+          <div class="success-icon">✓</div>
+          <h3 style="margin-bottom: 8px">¡Turno reservado!</h3>
+          <p
+            style="
+              color: var(--text-dim);
+              font-size: 0.9rem;
+              margin-bottom: 22px;
+            "
+          >
+            Te enviamos el resumen por WhatsApp. Te esperamos.
+          </p>
+          <button class="btn btn-gold btn-block" onclick="closeBooking()">
+            Listo
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- PANEL ADMINISTRADOR -->
+    <!-- ============================================================ -->
+    <div id="admin-view" class="hidden">
+      <!-- LOGIN -->
+      <div class="admin-login" id="admin-login">
+        <div class="login-card">
+          <h2>Acceso al panel</h2>
+          <p>Ingresá con el correo y la contraseña de tu propia cuenta.</p>
+          <div class="field">
+            <label>Correo de tu cuenta</label>
+            <input
+              type="email"
+              id="admin-email"
+              placeholder="admin@negocio.com"
+              autocomplete="username"
+            />
+          </div>
+          <div class="field">
+            <label>Clave de acceso</label>
+            <input
+              type="password"
+              id="admin-pass"
+              placeholder="••••••••"
+              autocomplete="current-password"
+              onkeydown="if (event.key === 'Enter') tryAdminLogin();"
+            />
+          </div>
+          <div class="auth-mode-row">
+            <button class="filter-chip active" id="auth-login-mode" onclick="setAuthMode('login')">Ingresar</button>
+            <button class="filter-chip" id="auth-register-mode" onclick="setAuthMode('register')">Crear usuario</button>
+          </div>
+          <span class="err-msg" id="admin-err"
+            >No se pudo completar la operación. Revisá los datos.</span
+          >
+          <button
+            class="btn btn-gold btn-block"
+            style="margin-top: 16px"
+            onclick="tryAdminLogin()"
+            id="auth-submit"
+          >
+            Ingresar
+          </button>
+          <button
+            class="btn btn-ghost btn-block"
+            style="margin-top: 10px"
+            onclick="requestPasswordReset()"
+          >
+            Recuperar contraseña
+          </button>
+          <button
+            class="btn btn-ghost btn-block hidden"
+            style="margin-top: 10px"
+            onclick="resetPassword()"
+            id="reset-submit"
+          >
+            Cambiar contraseña
+          </button>
+          <button
+            class="btn btn-ghost btn-block"
+            style="margin-top: 10px"
+            onclick="goPublic()"
+          >
+            Volver al sitio
+          </button>
+        </div>
+      </div>
+
+      <!-- SHELL -->
+      <div class="admin-shell hidden" id="admin-shell">
+        <div class="admin-topbar">
+          <div class="brand"><span class="dot"></span> Admin</div>
+          <select onchange="setAdminTab(this.value)" id="admin-mobile-select">
+            <option value="dashboard">Dashboard</option>
+            <option value="turnos">Turnos</option>
+            <option value="servicios">Servicios</option>
+            <option value="landing">Landing</option>
+            <option value="barberos">Barberos</option>
+            <option value="stock">Stock</option>
+            <option value="clientes">Clientes</option>
+            <option value="config">Configuración</option>
+          </select>
+        </div>
+        <aside class="admin-sidebar">
+          <div class="brand"><span class="dot"></span> Admin Panel</div>
+          <button
+            class="admin-tab-btn active"
+            data-tab="dashboard"
+            onclick="setAdminTab('dashboard')"
+          >
+            📊 Dashboard
+          </button>
+          <button
+            class="admin-tab-btn"
+            data-tab="turnos"
+            onclick="setAdminTab('turnos')"
+          >
+            📅 Turnos
+          </button>
+          <button
+            class="admin-tab-btn"
+            data-tab="servicios"
+            onclick="setAdminTab('servicios')"
+          >
+            🛠️ Servicios
+          </button>
+          <button
+            class="admin-tab-btn"
+            data-tab="landing"
+            onclick="setAdminTab('landing')"
+          >
+            🖼️ Landing
+          </button>
+          <button
+            class="admin-tab-btn"
+            data-tab="barberos"
+            onclick="setAdminTab('barberos')"
+          >
+            💈 Barberos
+          </button>
+          <button
+            class="admin-tab-btn"
+            data-tab="stock"
+            onclick="setAdminTab('stock')"
+          >
+            📦 Stock
+          </button>
+          <button
+            class="admin-tab-btn"
+            data-tab="clientes"
+            onclick="setAdminTab('clientes')"
+          >
+            👥 Clientes
+          </button>
+          <button
+            class="admin-tab-btn"
+            data-tab="config"
+            onclick="setAdminTab('config')"
+          >
+            ⚙️ Configuración
+          </button>
+          <div class="exit">
+            <button class="admin-tab-btn" onclick="goPublic()">
+              ↩ Ver sitio público
+            </button>
+            <button class="admin-tab-btn" onclick="logoutAdmin()">
+              🔒 Cerrar sesión
+            </button>
+          </div>
+        </aside>
+
+        <main class="admin-main">
+          <!-- TAB: DASHBOARD -->
+          <section id="tab-dashboard">
+            <h1 class="page-title">Dashboard</h1>
+            <p class="page-sub">
+              Resumen de la actividad de tu negocio en tiempo real.
+            </p>
+            <div class="kpi-grid">
+              <div class="kpi-card gold">
+                <div class="label">Ingresos del mes</div>
+                <div class="value" id="kpi-revenue">$0</div>
+              </div>
+              <div class="kpi-card neon">
+                <div class="label">Turnos hoy</div>
+                <div class="value" id="kpi-today">0</div>
+              </div>
+              <div class="kpi-card">
+                <div class="label">Servicio más vendido</div>
+                <div
+                  class="value"
+                  id="kpi-top-service"
+                  style="font-size: 1.1rem"
+                >
+                  —
+                </div>
+              </div>
+              <div class="kpi-card wa">
+                <div class="label">Tasa de cancelación</div>
+                <div class="value" id="kpi-cancel">0%</div>
+              </div>
+            </div>
+            <div class="charts-grid">
+              <div class="chart-card">
+                <h4>Tendencia de ingresos (últimos 7 días)</h4>
+                <div class="wrap"><canvas id="chart-revenue"></canvas></div>
+              </div>
+              <div class="chart-card">
+                <h4>Ventas por categoría</h4>
+                <div class="wrap"><canvas id="chart-category"></canvas></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB: TURNOS -->
+          <section id="tab-turnos" class="hidden">
+            <div class="toolbar">
+              <div>
+                <h1 class="page-title">Gestión de turnos</h1>
+                <p class="page-sub" style="margin-bottom: 0">
+                  Controlá el estado de cada reserva y notificá a tus
+                  clientes.
+                </p>
+              </div>
+              <button class="btn btn-gold" onclick="openWalkinForm()">
+                + Registrar walk-in
+              </button>
+            </div>
+
+            <div class="agenda-toolbar">
+              <div class="view-switch">
+                <button
+                  class="view-switch-btn active"
+                  data-v="lista"
+                  onclick="setTurnoView('lista')"
+                >
+                  Lista
+                </button>
+                <button
+                  class="view-switch-btn"
+                  data-v="dia"
+                  onclick="setTurnoView('dia')"
+                >
+                  Día
+                </button>
+                <button
+                  class="view-switch-btn"
+                  data-v="semana"
+                  onclick="setTurnoView('semana')"
+                >
+                  Semana
+                </button>
+              </div>
+              <select
+                class="status-select"
+                id="turnos-barbero-filter"
+                onchange="setBarberoFilter(this.value)"
+              >
+                <option value="todos">Todos los barberos</option>
+              </select>
+              <div class="agenda-nav hidden" id="agenda-nav">
+                <button class="icon-btn" onclick="shiftAgendaDate(-1)">
+                  ‹
+                </button>
+                <span id="agenda-date-label">Hoy</span>
+                <button class="icon-btn" onclick="shiftAgendaDate(1)">
+                  ›
+                </button>
+                <button class="btn btn-ghost btn-sm" onclick="goToToday()">
+                  Hoy
+                </button>
+              </div>
+            </div>
+
+            <!-- Vista Lista -->
+            <div id="turnos-view-lista">
+              <div class="filter-row" id="turnos-filters">
+                <button
+                  class="filter-chip active"
+                  data-f="todos"
+                  onclick="setTurnoFilter('todos')"
+                >
+                  Todos
+                </button>
+                <button
+                  class="filter-chip"
+                  data-f="pendiente"
+                  onclick="setTurnoFilter('pendiente')"
+                >
+                  Pendientes
+                </button>
+                <button
+                  class="filter-chip"
+                  data-f="confirmado"
+                  onclick="setTurnoFilter('confirmado')"
+                >
+                  Confirmados
+                </button>
+                <button
+                  class="filter-chip"
+                  data-f="atendido"
+                  onclick="setTurnoFilter('atendido')"
+                >
+                  Atendidos
+                </button>
+                <button
+                  class="filter-chip"
+                  data-f="cancelado"
+                  onclick="setTurnoFilter('cancelado')"
+                >
+                  Cancelados
+                </button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Cliente</th>
+                      <th>Servicio</th>
+                      <th>Fecha / Hora</th>
+                      <th>Profesional</th>
+                      <th>Precio</th>
+                      <th>Estado</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="turnos-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Vista Día -->
+            <div id="turnos-view-dia" class="hidden">
+              <div class="day-timeline" id="day-timeline"></div>
+            </div>
+
+            <!-- Vista Semana -->
+            <div id="turnos-view-semana" class="hidden">
+              <div class="week-grid-wrap">
+                <div class="week-grid" id="week-grid"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB: SERVICIOS -->
+          <section id="tab-servicios" class="hidden">
+            <div class="toolbar">
+              <div>
+                <h1 class="page-title">Gestor de servicios</h1>
+                <p class="page-sub" style="margin-bottom: 0">
+                  Precios, duración y fotos — se actualiza al instante en tu
+                  web.
+                </p>
+              </div>
+              <button class="btn btn-gold" onclick="openServiceForm()">
+                + Nuevo servicio
+              </button>
+            </div>
+            <div class="admin-services-grid" id="admin-services-grid"></div>
+          </section>
+
+          <!-- TAB: LANDING -->
+          <section id="tab-landing" class="hidden">
+            <h1 class="page-title">Contenido de la landing</h1>
+            <p class="page-sub">
+              Equipo, portfolio, productos, reseñas y preguntas frecuentes que
+              se muestran en tu sitio público.
+            </p>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <h4 style="margin-bottom: 0">Equipo de barberos</h4>
+                <button class="btn btn-gold btn-sm" onclick="openTeamForm()">
+                  + Nuevo barbero
+                </button>
+              </div>
+              <div class="admin-services-grid" id="admin-team-grid"></div>
+            </div>
+
+            <div class="settings-card">
+              <div class="gallery-manager-head">
+                <div>
+                  <h4>Portfolio de trabajos</h4>
+                  <p class="gallery-help">
+                    Subí fotos de cortes, del equipo o del local y asignales
+                    una categoría para que se puedan filtrar en la web.
+                  </p>
+                </div>
+                <span class="gallery-count" id="portfolio-count">0 fotos</span>
+              </div>
+              <div id="portfolio-inputs"></div>
+              <button
+                class="btn btn-gallery-add"
+                onclick="addPortfolioField()"
+              >
+                + Adjuntar foto
+              </button>
+            </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <h4 style="margin-bottom: 0">Productos a la venta</h4>
+                <button class="btn btn-gold btn-sm" onclick="openProductForm()">
+                  + Nuevo producto
+                </button>
+              </div>
+              <div class="admin-services-grid" id="admin-products-grid"></div>
+            </div>
+
+            <div class="settings-card">
+              <h4>Reseñas de clientes</h4>
+              <div id="testimonial-inputs"></div>
+              <button class="btn btn-ghost btn-sm" onclick="addTestimonialField()">
+                + Agregar reseña
+              </button>
+            </div>
+
+            <div class="settings-card">
+              <h4>Preguntas frecuentes</h4>
+              <div id="faq-inputs"></div>
+              <button class="btn btn-ghost btn-sm" onclick="addFaqField()">
+                + Agregar pregunta
+              </button>
+            </div>
+
+            <button class="btn btn-gold btn-block" onclick="saveLandingContent()">
+              Guardar contenido de la landing
+            </button>
+          </section>
+
+          <!-- TAB: BARBEROS (comisiones y asistencia) -->
+          <section id="tab-barberos" class="hidden">
+            <h1 class="page-title">Barberos: comisiones y asistencia</h1>
+            <p class="page-sub">
+              Comisión calculada sobre turnos atendidos y ventas de
+              productos, más control de entrada y salida.
+            </p>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <h4 style="margin-bottom: 0">Comisiones del mes</h4>
+                <select
+                  id="commission-month"
+                  onchange="renderCommissions()"
+                  style="
+                    background: var(--card-2);
+                    border: 1px solid var(--border);
+                    color: var(--text);
+                    padding: 8px 12px;
+                    border-radius: 8px;
+                  "
+                ></select>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Barbero</th>
+                      <th>Turnos atendidos</th>
+                      <th>Ingresos por servicios</th>
+                      <th>Ventas de productos</th>
+                      <th>% Comisión</th>
+                      <th>Comisión a pagar</th>
+                    </tr>
+                  </thead>
+                  <tbody id="commissions-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <h4 style="margin-bottom: 0">Registrar venta de producto</h4>
+              </div>
+              <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap">
+                <div style="flex: 2; min-width: 160px">
+                  <label>Producto</label>
+                  <select id="sale-product"></select>
+                </div>
+                <div style="flex: 1; min-width: 90px">
+                  <label>Cantidad</label>
+                  <input type="number" id="sale-qty" value="1" min="1" />
+                </div>
+                <div style="flex: 1; min-width: 140px">
+                  <label>Barbero</label>
+                  <select id="sale-professional"></select>
+                </div>
+              </div>
+              <button class="btn btn-gold" onclick="registerProductSale()">
+                Registrar venta
+              </button>
+              <div class="table-wrap" style="margin-top: 16px">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Producto</th>
+                      <th>Cant.</th>
+                      <th>Barbero</th>
+                      <th>Total</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="product-sales-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <h4 style="margin-bottom: 0">Asistencia</h4>
+              </div>
+              <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap">
+                <div style="flex: 1; min-width: 140px">
+                  <label>Barbero</label>
+                  <select id="attendance-professional"></select>
+                </div>
+                <div style="flex: 1; min-width: 130px">
+                  <label>Fecha</label>
+                  <input type="date" id="attendance-date" />
+                </div>
+                <div style="flex: 1; min-width: 100px">
+                  <label>Entrada</label>
+                  <input type="time" id="attendance-checkin" />
+                </div>
+                <div style="flex: 1; min-width: 100px">
+                  <label>Salida</label>
+                  <input type="time" id="attendance-checkout" />
+                </div>
+              </div>
+              <button class="btn btn-gold" onclick="registerAttendance()">
+                Registrar asistencia
+              </button>
+              <div class="table-wrap" style="margin-top: 16px">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Barbero</th>
+                      <th>Entrada</th>
+                      <th>Salida</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="attendance-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB: STOCK -->
+          <section id="tab-stock" class="hidden">
+            <h1 class="page-title">Stock de productos</h1>
+            <p class="page-sub">
+              Existencias, reposiciones y movimientos. Las ventas registradas
+              en Barberos se descuentan de este mismo inventario.
+            </p>
+
+            <div class="stock-kpi-grid" id="stock-kpi-grid"></div>
+
+            <div class="stock-alert-card hidden" id="stock-alert-card">
+              <div class="stock-alert-heading">
+                <strong>⚠ Stock bajo: requiere reposición</strong>
+                <span id="stock-alert-count"></span>
+              </div>
+              <div class="stock-alert-grid" id="stock-alert-grid"></div>
+            </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <div>
+                  <h4 style="margin-bottom: 4px">Ingresar mercadería o ajustar stock</h4>
+                  <p class="gallery-help">
+                    Usá un ingreso para reposiciones y un ajuste para corregir el conteo físico.
+                  </p>
+                </div>
+              </div>
+              <div class="stock-form-grid">
+                <div class="field">
+                  <label>Producto</label>
+                  <select id="stock-movement-product"></select>
+                </div>
+                <div class="field">
+                  <label>Tipo de movimiento</label>
+                  <select id="stock-movement-type" onchange="updateStockMovementHint()">
+                    <option value="ingreso">Ingreso de mercadería</option>
+                    <option value="ajuste">Ajuste de inventario</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label id="stock-movement-quantity-label">Cantidad a ingresar</label>
+                  <input type="number" id="stock-movement-quantity" min="1" value="1" />
+                </div>
+                <div class="field">
+                  <label>Nota (opcional)</label>
+                  <input type="text" id="stock-movement-note" placeholder="Ej: Compra proveedor" />
+                </div>
+              </div>
+              <button class="btn btn-gold" onclick="registerStockMovement()">
+                Guardar movimiento
+              </button>
+            </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <h4 style="margin-bottom: 0">Existencias actuales</h4>
+                <button class="btn btn-ghost btn-sm" onclick="setAdminTab('landing')">
+                  Editar productos
+                </button>
+              </div>
+              <div class="stock-grid" id="stock-products-grid"></div>
+            </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <h4 style="margin-bottom: 0">Últimos movimientos</h4>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Producto</th>
+                      <th>Tipo</th>
+                      <th>Cantidad</th>
+                      <th>Nota</th>
+                    </tr>
+                  </thead>
+                  <tbody id="stock-movements-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB: CLIENTES (CRM + inventario) -->
+          <section id="tab-clientes" class="hidden">
+            <h1 class="page-title">Clientes e inventario</h1>
+            <p class="page-sub">
+              Historial de visitas por cliente y alertas de stock de tus
+              productos.
+            </p>
+
+            <div class="settings-card hidden" id="low-stock-card">
+              <h4 style="color: var(--danger)">⚠️ Stock bajo</h4>
+              <div class="admin-services-grid" id="low-stock-grid"></div>
+            </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <h4 style="margin-bottom: 0">Clientes</h4>
+                <input
+                  type="text"
+                  id="client-search"
+                  placeholder="Buscar por nombre o teléfono..."
+                  oninput="renderClients()"
+                  style="
+                    max-width: 260px;
+                    background: var(--card-2);
+                    border: 1px solid var(--border);
+                    color: var(--text);
+                    padding: 10px 14px;
+                    border-radius: 999px;
+                  "
+                />
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Cliente</th>
+                      <th>Teléfono</th>
+                      <th>Visitas</th>
+                      <th>Servicio preferido</th>
+                      <th>Última visita</th>
+                      <th>Total gastado</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="clients-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB: CONFIG -->
+          <section id="tab-config" class="hidden">
+            <h1 class="page-title">Configuración del local</h1>
+            <p class="page-sub">
+              Datos generales, contacto y galería de fotos.
+            </p>
+
+            <div class="settings-card">
+              <h4>Datos del negocio</h4>
+              <div class="field">
+                <label>Nombre de la empresa</label
+                ><input type="text" id="cfg-name" />
+              </div>
+              <div class="field">
+                <label
+                  >WhatsApp de notificaciones (con código de país, sin +)</label
+                ><input
+                  type="text"
+                  id="cfg-whatsapp"
+                  placeholder="Ej: 5491122334455"
+                />
+              </div>
+              <div class="field">
+                <label>Título del Hero</label
+                ><input type="text" id="cfg-hero-title" />
+              </div>
+              <div class="field">
+                <label>Descripción del Hero</label
+                ><textarea id="cfg-hero-desc" rows="3"></textarea>
+              </div>
+              <div class="field">
+                <label>Profesionales (separados por coma)</label
+                ><input
+                  type="text"
+                  id="cfg-professionals"
+                  placeholder="Ana, Bruno, Cualquiera disponible"
+                />
+              </div>
+              <div class="field">
+                <label>Dirección exacta</label
+                ><input
+                  type="text"
+                  id="cfg-address"
+                  placeholder="Ej: Av. Corrientes 1234, CABA"
+                />
+              </div>
+              <div class="field">
+                <label>Horario a mostrar en la barra superior</label
+                ><input
+                  type="text"
+                  id="cfg-schedule-text"
+                  placeholder="Ej: Lun a Sáb de 9 a 19hs"
+                />
+              </div>
+              <div class="field" style="display: flex; gap: 12px">
+                <div style="flex: 1">
+                  <label>Horario apertura</label
+                  ><input type="time" id="cfg-open" />
+                </div>
+                <div style="flex: 1">
+                  <label>Horario cierre</label
+                  ><input type="time" id="cfg-close" />
+                </div>
+              </div>
+              <button class="btn btn-gold" onclick="saveSettings()">
+                Guardar cambios
+              </button>
+            </div>
+
+            <div class="settings-card">
+              <div class="gallery-manager-head">
+                <div>
+                  <h4>Galería de fotos del local</h4>
+                  <p class="gallery-help">
+                    Adjuntá todas las fotos que quieras mostrar en tu página. Se
+                    aceptan archivos JPG o PNG sin límite de cantidad.
+                  </p>
+                </div>
+                <span class="gallery-count" id="gallery-count">0 fotos</span>
+              </div>
+              <div id="gallery-inputs"></div>
+              <button class="btn btn-gallery-add" onclick="addGalleryField()">
+                + Adjuntar imagen
+              </button>
+              <div style="margin-top: 14px">
+                <button class="btn btn-gold" onclick="saveSettings()">
+                  Guardar galería
+                </button>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- MODAL WALK-IN (cliente en puerta) -->
+    <!-- ============================================================ -->
+    <div class="overlay" id="walkin-overlay">
+      <div class="modal">
+        <div class="modal-head">
+          <h3>Registrar walk-in</h3>
+          <button class="close-x" onclick="closeWalkinForm()">✕</button>
+        </div>
+        <div class="field">
+          <label>Servicio</label>
+          <select id="walkin-service" onchange="onWalkinServiceChange()"></select>
+        </div>
+        <div class="field">
+          <label>Profesional</label>
+          <select id="walkin-professional"></select>
+        </div>
+        <div class="field" style="display: flex; gap: 12px">
+          <div style="flex: 1">
+            <label>Fecha</label>
+            <input type="date" id="walkin-date" onchange="renderWalkinTimeOptions()" />
+          </div>
+          <div style="flex: 1">
+            <label>Hora</label>
+            <select id="walkin-time"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Nombre del cliente</label>
+          <input type="text" id="walkin-name" placeholder="Ej: Rodrigo Lima" />
+        </div>
+        <div class="field">
+          <label>Teléfono (opcional)</label>
+          <input type="tel" id="walkin-phone" placeholder="Ej: 1122334455" />
+        </div>
+        <label class="checkbox-field">
+          <input type="checkbox" id="walkin-attended" />
+          <span>Ya fue atendido (marcar turno como completado)</span>
+        </label>
+        <div class="modal-nav">
+          <button class="btn btn-ghost btn-block" onclick="closeWalkinForm()">
+            Cancelar
+          </button>
+          <button class="btn btn-gold btn-block" onclick="saveWalkin()">
+            Registrar turno
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- MODAL FORMULARIO DE SERVICIO -->
+    <!-- ============================================================ -->
+    <div class="overlay" id="service-overlay">
+      <div class="modal">
+        <div class="modal-head">
+          <h3 id="service-form-title">Nuevo servicio</h3>
+          <button class="close-x" onclick="closeServiceForm()">✕</button>
+        </div>
+        <input type="hidden" id="svc-id" />
+        <div class="field">
+          <label>Título del servicio</label
+          ><input type="text" id="svc-title" placeholder="Ej: Corte + Barba" />
+        </div>
+        <div class="field">
+          <label>Precio (ARS)</label
+          ><input type="number" id="svc-price" placeholder="Ej: 12000" />
+        </div>
+        <div class="field">
+          <label>Duración (minutos)</label
+          ><input type="number" id="svc-duration" placeholder="Ej: 45" />
+        </div>
+        <div class="field">
+          <label>Categoría</label
+          ><input type="text" id="svc-category" placeholder="Ej: Barbería" />
+        </div>
+        <div class="field">
+          <label for="svc-image">Imagen del servicio (JPG o PNG)</label
+          ><input type="file" id="svc-image" accept="image/jpeg,image/png" />
+        </div>
+        <div class="image-upload-preview hidden" id="svc-image-preview-wrap">
+          <img
+            id="svc-image-preview"
+            alt="Vista previa de la imagen seleccionada"
+          /><span id="svc-image-name"></span>
+        </div>
+        <label class="checkbox-field">
+          <input type="checkbox" id="svc-is-combo" />
+          <span>Es un combo o pack (se destaca en su propia sección)</span>
+        </label>
+        <div class="modal-nav">
+          <button class="btn btn-ghost btn-block" onclick="closeServiceForm()">
+            Cancelar
+          </button>
+          <button class="btn btn-gold btn-block" onclick="saveService()">
+            Guardar servicio
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- MODAL FORMULARIO DE BARBERO -->
+    <!-- ============================================================ -->
+    <div class="overlay" id="team-overlay">
+      <div class="modal">
+        <div class="modal-head">
+          <h3 id="team-form-title">Nuevo barbero</h3>
+          <button class="close-x" onclick="closeTeamForm()">✕</button>
+        </div>
+        <input type="hidden" id="team-id" />
+        <div class="field">
+          <label>Nombre</label
+          ><input type="text" id="team-name" placeholder="Ej: Bruno Ríos" />
+        </div>
+        <div class="field">
+          <label>Especialidad</label
+          ><input
+            type="text"
+            id="team-specialty"
+            placeholder="Ej: Fade y diseño de barba"
+          />
+        </div>
+        <div class="field">
+          <label for="team-photo">Foto (JPG o PNG)</label
+          ><input type="file" id="team-photo" accept="image/jpeg,image/png" />
+        </div>
+        <div class="image-upload-preview hidden" id="team-photo-preview-wrap">
+          <img id="team-photo-preview" alt="Vista previa del barbero" /><span
+            id="team-photo-name"
+          ></span>
+        </div>
+        <div class="modal-nav">
+          <button class="btn btn-ghost btn-block" onclick="closeTeamForm()">
+            Cancelar
+          </button>
+          <button class="btn btn-gold btn-block" onclick="saveTeamMember()">
+            Guardar barbero
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- MODAL FORMULARIO DE PRODUCTO -->
+    <!-- ============================================================ -->
+    <div class="overlay" id="product-overlay">
+      <div class="modal">
+        <div class="modal-head">
+          <h3 id="product-form-title">Nuevo producto</h3>
+          <button class="close-x" onclick="closeProductForm()">✕</button>
+        </div>
+        <input type="hidden" id="product-id" />
+        <div class="field">
+          <label>Nombre del producto</label
+          ><input
+            type="text"
+            id="product-name"
+            placeholder="Ej: Pomada mate 100g"
+          />
+        </div>
+        <div class="field">
+          <label>Precio (ARS)</label
+          ><input type="number" id="product-price" placeholder="Ej: 8500" />
+        </div>
+        <div class="field" style="display: flex; gap: 12px">
+          <div style="flex: 1">
+            <label>Stock actual</label
+            ><input type="number" id="product-stock" placeholder="Ej: 10" />
+          </div>
+          <div style="flex: 1">
+            <label>Alertar con stock bajo de</label
+            ><input
+              type="number"
+              id="product-low-stock"
+              placeholder="Ej: 5"
+            />
+          </div>
+        </div>
+        <div class="field">
+          <label for="product-photo">Foto (JPG o PNG)</label
+          ><input
+            type="file"
+            id="product-photo"
+            accept="image/jpeg,image/png"
+          />
+        </div>
+        <div
+          class="image-upload-preview hidden"
+          id="product-photo-preview-wrap"
+        >
+          <img id="product-photo-preview" alt="Vista previa del producto" /><span
+            id="product-photo-name"
+          ></span>
+        </div>
+        <div class="modal-nav">
+          <button class="btn btn-ghost btn-block" onclick="closeProductForm()">
+            Cancelar
+          </button>
+          <button class="btn btn-gold btn-block" onclick="saveProduct()">
+            Guardar producto
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- MODAL FICHA DE CLIENTE (CRM) -->
+    <!-- ============================================================ -->
+    <div class="overlay" id="client-overlay">
+      <div class="modal">
+        <div class="modal-head">
+          <h3 id="client-modal-name">Cliente</h3>
+          <button class="close-x" onclick="closeClientModal()">✕</button>
+        </div>
+        <div class="summary-box" id="client-modal-summary"></div>
+        <div class="field" style="margin-top: 16px">
+          <label>Notas y preferencias (corte, alergias, gustos, etc.)</label>
+          <textarea
+            id="client-modal-notes"
+            rows="4"
+            placeholder="Ej: Prefiere fade bajo, alérgico a ciertas ceras..."
+          ></textarea>
+        </div>
+        <div class="modal-nav">
+          <button class="btn btn-ghost btn-block" onclick="closeClientModal()">
+            Cerrar
+          </button>
+          <button class="btn btn-gold btn-block" onclick="saveClientNote()">
+            Guardar notas
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
