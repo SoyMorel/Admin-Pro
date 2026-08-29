@@ -773,9 +773,12 @@ Expected output, in full:
   services, stock_movements, team, testimonials` (13 tables — 12 business
   tables + `profiles`). No `pedidos`, no `productos`.
 - `=== RLS STATUS ===`: every one of those 13 tables shows `ENABLED`.
-- `=== POLICIES ===`: every table except `bookings` has exactly 2 policies;
-  `bookings` has 2 as well (`public insert` + `staff read and manage`);
-  `profiles` has exactly 1 (`user reads own row` — no update policy).
+- `=== POLICIES ===`: 2 policies each on `business_config`, `services`,
+  `team`, `portfolio`, `testimonials`, `faq`, `products` (public read +
+  staff write) and on `bookings` (`public insert` + `staff read and
+  manage`); exactly 1 each on `attendance`, `client_notes`, `product_sales`,
+  `stock_movements` (staff only — no public policy at all) and on
+  `profiles` (`user reads own row` — no update policy).
 - `=== TRIGGERS ===`: `on_auth_user_created on users`.
 
 - [ ] **Step 4: Save**
