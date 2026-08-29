@@ -240,10 +240,16 @@ create policy "profiles: user reads own row"
   on public.profiles for select
   using (id = auth.uid());
 
+-- Deliberately NO update policy: `for update using (id = auth.uid())` with
+-- no `with check` would let a user overwrite every column of their own row
+-- from the client, including `role` — a self-promotion-to-admin hole (found
+-- in task review, see the spec's "RLS policy design" section). Nothing in
+-- this app needs a user to edit their own profile row client-side; role
+-- changes happen server-side only (Plan 3's admin API, via service_role,
+-- which bypasses RLS entirely). This line is a no-op on a fresh project and
+-- actively removes the policy if this file is re-run against a database
+-- where an earlier version of this migration already created it.
 drop policy if exists "profiles: user updates own row" on public.profiles;
-create policy "profiles: user updates own row"
-  on public.profiles for update
-  using (id = auth.uid());
 
 -- Inserts only ever happen via the trigger below (security definer, so it
 -- runs with the privileges of the function owner, not the calling user) —
@@ -276,9 +282,10 @@ Expected: `Applied supabase/migrations/0001_profiles_and_trigger.sql`
 
 Run: `npm run db:verify`
 Expected: `profiles` appears under `=== TABLES ===` with columns `id, email,
-role, created_at`; `profiles: ENABLED` under `=== RLS STATUS ===`; two
-policies listed under `profiles`; `on_auth_user_created on users` under
-`=== TRIGGERS ===`.
+role, created_at`; `profiles: ENABLED` under `=== RLS STATUS ===`; exactly
+one policy listed under `profiles` (`user reads own row` — no update policy,
+see the comment in the migration for why); `on_auth_user_created on users`
+under `=== TRIGGERS ===`.
 
 - [ ] **Step 4: Save**
 
@@ -764,7 +771,7 @@ Expected output, in full:
 - `=== RLS STATUS ===`: every one of those 13 tables shows `ENABLED`.
 - `=== POLICIES ===`: every table except `bookings` has exactly 2 policies;
   `bookings` has 2 as well (`public insert` + `staff read and manage`);
-  `profiles` has 2 (`user reads own row` + `user updates own row`).
+  `profiles` has exactly 1 (`user reads own row` — no update policy).
 - `=== TRIGGERS ===`: `on_auth_user_created on users`.
 
 - [ ] **Step 4: Save**

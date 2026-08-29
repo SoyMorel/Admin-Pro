@@ -303,9 +303,17 @@ Two access tiers, same shape on every business table except `profiles`:
    bookings) is wanted later, that's a second policy scoped to
    `role = 'admin'` in `profiles` — not in this first pass.
 
-`profiles` policy: a user can `select`/`update` their own row
-(`id = auth.uid()`); insert happens only via the trigger (`security definer`),
-never directly from the client.
+`profiles` policy: a user can `select` their own row (`id = auth.uid()`) —
+**no update policy**. Role changes only ever happen server-side (Plan 3's
+admin API, using the `service_role` key, which bypasses RLS) — there is no
+feature anywhere in this app where a user edits their own profile row from
+the client, so the safest shape is to not expose write access at all rather
+than try to scope it to "every column except `role`". (An earlier version of
+this spec had a same-row UPDATE policy with no column restriction — caught in
+task review as a privilege-escalation hole: `using (id = auth.uid())` with no
+`with check` lets a user set their own `role` to `'admin'`. Removed instead of
+narrowed.) Insert happens only via the trigger (`security definer`), never
+directly from the client.
 
 ## Auth trigger
 
