@@ -519,6 +519,10 @@ create table if not exists public.faq (
   created_at timestamptz not null default now()
 );
 
+-- Policy names are SQL identifiers, not string literals — %I (not %L)
+-- quotes them correctly (found necessary during implementation: %L would
+-- have produced `create policy 'team: public read' on ...`, a syntax
+-- error, since policy names can't be single-quoted string literals).
 do $$
 declare
   t text;
@@ -527,15 +531,15 @@ begin
   loop
     execute format('alter table public.%I enable row level security;', t);
 
-    execute format('drop policy if exists %L on public.%I;', t || ': public read', t);
+    execute format('drop policy if exists %I on public.%I;', t || ': public read', t);
     execute format(
-      'create policy %L on public.%I for select to anon, authenticated using (true);',
+      'create policy %I on public.%I for select to anon, authenticated using (true);',
       t || ': public read', t
     );
 
-    execute format('drop policy if exists %L on public.%I;', t || ': staff write', t);
+    execute format('drop policy if exists %I on public.%I;', t || ': staff write', t);
     execute format(
-      'create policy %L on public.%I for all to authenticated using (exists (select 1 from public.profiles where id = auth.uid())) with check (exists (select 1 from public.profiles where id = auth.uid()));',
+      'create policy %I on public.%I for all to authenticated using (exists (select 1 from public.profiles where id = auth.uid())) with check (exists (select 1 from public.profiles where id = auth.uid()));',
       t || ': staff write', t
     );
   end loop;
