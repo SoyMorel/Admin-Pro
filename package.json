@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "audit": "node --check server.js && node --check app.js"
+    "audit": "node --check server.js && node --check app.js",
+    "db:migrate": "node scripts/run-sql.mjs",
+    "db:verify": "node scripts/verify-schema.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -16,7 +18,8 @@
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "helmet": "^8.0.0"
-    ,"nodemailer": "^9.0.5"
+    "helmet": "^8.0.0",
+    "nodemailer": "^9.0.5",
+    "pg": "^8.23.0"
   }
 }
