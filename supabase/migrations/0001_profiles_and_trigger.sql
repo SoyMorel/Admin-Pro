@@ -29,9 +29,10 @@ create policy "profiles: user reads own row"
   using (id = auth.uid());
 
 drop policy if exists "profiles: user updates own row" on public.profiles;
-create policy "profiles: user updates own row"
-  on public.profiles for update
-  using (id = auth.uid());
+-- Deliberately no CREATE POLICY for update: clients should not be able to
+-- change their role. Role changes only happen via the admin Usuarios tab
+-- (Plan 3), which calls an admin-authenticated stored procedure that
+-- validates the role value before updating.
 
 -- Inserts only ever happen via the trigger below (security definer, so it
 -- runs with the privileges of the function owner, not the calling user) —
