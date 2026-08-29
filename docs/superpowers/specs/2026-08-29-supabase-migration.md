@@ -281,7 +281,29 @@ the key logic in `app.js:2031` (`b.clientPhone && b.clientPhone !== "-" ? b.clie
 |---|---|---|
 | client_key | text PK | phone number, or client name if no phone |
 | notes | text | |
-| updated_at | timestamptz not null default now() | |
+| updated_at | timestamptz not null default now() | auto-set on every update, see trigger below |
+
+`updated_at` needs a trigger to actually mean "last touched" — a plain
+`default now()` only fires on insert. (Found in the final whole-branch
+review of the schema plan: as first written, the column silently never
+updated.) One shared trigger function, reused by any future table that
+needs the same behavior:
+
+```sql
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+create trigger set_client_notes_updated_at
+  before update on public.client_notes
+  for each row execute function public.set_updated_at();
+```
 
 ## RLS policy design
 
