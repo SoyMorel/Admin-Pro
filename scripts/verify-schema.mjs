@@ -9,13 +9,19 @@
 import "dotenv/config";
 import pg from "pg";
 
+if (!process.env.SUPABASE_DB_URL) {
+  console.error("SUPABASE_DB_URL environment variable not set");
+  process.exit(1);
+}
+
 const client = new pg.Client({
   connectionString: process.env.SUPABASE_DB_URL,
   ssl: { rejectUnauthorized: false },
 });
 
 async function main() {
-  await client.connect();
+  try {
+    await client.connect();
 
   const tables = await client.query(`
     SELECT table_name FROM information_schema.tables
@@ -61,8 +67,9 @@ async function main() {
   console.log("\n=== TRIGGERS ===");
   if (triggers.rows.length === 0) console.log("  (none defined)");
   triggers.rows.forEach((t) => console.log(`  ${t.tgname} on ${t.relname}`));
-
-  await client.end();
+  } finally {
+    await client.end();
+  }
 }
 
 main().catch((err) => {

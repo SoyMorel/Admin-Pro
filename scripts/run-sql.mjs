@@ -15,7 +15,19 @@ if (!file) {
   process.exit(1);
 }
 
-const sql = readFileSync(file, "utf8");
+if (!process.env.SUPABASE_DB_URL) {
+  console.error("SUPABASE_DB_URL environment variable not set");
+  process.exit(1);
+}
+
+let sql;
+try {
+  sql = readFileSync(file, "utf8");
+} catch (err) {
+  console.error(`File not found: ${file}`);
+  process.exit(1);
+}
+
 const client = new pg.Client({
   connectionString: process.env.SUPABASE_DB_URL,
   ssl: { rejectUnauthorized: false },
