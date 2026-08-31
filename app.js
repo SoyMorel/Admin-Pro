@@ -1556,8 +1556,38 @@ async function openTeamForm(id) {
     ? "Editar barbero"
     : "Nuevo barbero";
   document.getElementById("team-id").value = t?.id || "";
-  document.getElementById("team-name").value = t?.name || "";
+
+  const team = await getTeam();
+  const usedNames = team.filter((x) => x.id !== id).map((x) => x.name);
+  let eligibleUsers = [];
+  try {
+    const response = await fetch("/api/admin/users", {
+      headers: { Authorization: `Bearer ${window.supabaseToken}` },
+    });
+    if (response.ok) eligibleUsers = await response.json();
+  } catch (e) {
+    console.error("Error cargando usuarios para el formulario de barbero:", e);
+  }
+  const options = eligibleUsers
+    .filter((u) => u.professional_name && !usedNames.includes(u.professional_name))
+    .map((u) => u.professional_name);
+  const nameSel = document.getElementById("team-name");
+  if (t && !options.includes(t.name)) options.unshift(t.name);
+  nameSel.innerHTML = options.length
+    ? options.map((n) => `<option value="${escapeHtml(n)}" ${n === t?.name ? "selected" : ""}>${escapeHtml(n)}</option>`).join("")
+    : `<option value="">No hay usuarios disponibles — creá uno en Usuarios primero</option>`;
+
   document.getElementById("team-specialty").value = t?.specialty || "";
+
+  const services = await getServices();
+  const selectedIds = t?.service_ids || [];
+  document.getElementById("team-services-list").innerHTML = services
+    .map(
+      (s) =>
+        `<label class="checkbox-field"><input type="checkbox" value="${s.id}" ${selectedIds.includes(s.id) ? "checked" : ""}><span>${escapeHtml(s.title)}</span></label>`,
+    )
+    .join("");
+
   document.getElementById("team-photo").value = "";
   const wrap = document.getElementById("team-photo-preview-wrap");
   wrap.classList.toggle("hidden", !t?.photo);
@@ -1597,7 +1627,15 @@ async function saveTeamMember() {
     toast("Completá el nombre del barbero");
     return;
   }
-  const row = { name, specialty, ...(pendingTeamPhoto ? { photo: pendingTeamPhoto } : id ? {} : { photo: "" }) };
+  const serviceIds = [...document.querySelectorAll("#team-services-list input:checked")].map(
+    (el) => el.value,
+  );
+  const row = {
+    name,
+    specialty,
+    service_ids: serviceIds,
+    ...(pendingTeamPhoto ? { photo: pendingTeamPhoto } : id ? {} : { photo: "" }),
+  };
   const ok = id ? await sbUpdate("team", id, row) : await sbInsert("team", row);
   if (!ok) return;
   closeTeamForm();
