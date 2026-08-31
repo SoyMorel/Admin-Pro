@@ -511,7 +511,7 @@ async function renderStep3() {
     serviceTitle: s.title,
     price: s.price,
     category: s.category,
-    duration: s.duration,
+    duration: s.duration || 30,
   });
   document.getElementById("booking-summary").innerHTML =
     `<div><b>Servicio:</b> ${escapeHtml(s.title)}</div><div><b>Fecha:</b> ${bookingDraft.date} &nbsp; <b>Hora:</b> ${bookingDraft.time}</div><div><b>Profesional:</b> ${escapeHtml(bookingDraft.professional)}</div><div><b>Precio:</b> $${Number(s.price || 0).toLocaleString("es-AR")}</div>`;
@@ -2324,7 +2324,10 @@ document
   .addEventListener("change", handleServiceImage);
 document
   .getElementById("pick-professional")
-  .addEventListener("change", checkStep2Complete);
+  .addEventListener("change", () => {
+    checkStep2Complete();
+    renderTimeGrid();
+  });
 // Supabase redirige acá después de un link de "recuperar contraseña" con
 // #access_token=...&type=recovery en el hash (no con "#admin" literal), así
 // que hay que detectar ambos casos o el link manda a la página pública.
