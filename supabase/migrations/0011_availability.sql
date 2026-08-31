@@ -16,6 +16,16 @@
 -- terminar las dos con el mismo peluquero en el mismo horario. btree_gist
 -- permite mezclar la igualdad de "professional" con el solapamiento de
 -- rango de tiempo en un mismo índice GiST.
+--
+-- NOTA TÉCNICA: La expresión tsrange inline del spec
+--   tsrange((date + time::time), (date + time::time) + (duration * interval '1 minute'))
+-- no funciona directamente en un EXCLUDE constraint porque PostgreSQL requiere que todas
+-- las funciones en una expresión de índice GiST sean IMMUTABLE (error 42P17: "functions in
+-- index expression must be marked IMMUTABLE"). Aunque los operadores individuales
+-- (date + time, text::time cast, interval * integer) son immutable, la evaluación de la
+-- expresión completa falla cuando se intenta crearla. Por eso usamos start_time como
+-- columna pre-computada mantenida por trigger: permite usar la misma tsrange en el
+-- constraint pero con operandos que ya son valores almacenados, no expresiones dinámicas.
 
 create extension if not exists btree_gist;
 
@@ -62,6 +72,13 @@ $$ language plpgsql;
 
 drop trigger if exists bookings_set_start_time on public.bookings;
 create trigger bookings_set_start_time
-  before insert or update on public.bookings
+  before insert on public.bookings
   for each row
+  execute function public.bookings_set_start_time();
+
+-- Update trigger: only recompute if date or time changed
+create trigger bookings_set_start_time_update
+  before update on public.bookings
+  for each row
+  when (new.date is distinct from old.date or new.time is distinct from old.time)
   execute function public.bookings_set_start_time();
