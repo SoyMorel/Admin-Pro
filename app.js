@@ -113,6 +113,12 @@ const mapBooking = (r) => ({
 });
 const getBookings = async () => (await sbList("bookings")).map(mapBooking);
 
+// Vista pública sin PII (ver migración 0012) — la usa getAvailableSlots()
+// para que un visitante anónimo también vea la agenda real, no solo staff
+// logueado. sbList por defecto ordena por "created_at", que esta vista no
+// tiene, por eso el segundo argumento.
+const getBookingsAvailability = () => sbList("bookings_availability", "date");
+
 const getTeam = () => sbList("team");
 // Los "profesionales" para elegir al reservar/filtrar son los nombres del
 // Equipo (Landing) — es la única lista de quién trabaja acá, no hay una
@@ -1010,7 +1016,7 @@ async function getAvailableSlots(date, professionalFilter, durationMinutes, qual
   const openMin = oh * 60 + om,
     closeMin = ch * 60 + cm;
 
-  const dayBookings = (await getBookings()).filter(
+  const dayBookings = (await getBookingsAvailability()).filter(
     (b) => b.date === date && b.status !== "cancelado",
   );
 
