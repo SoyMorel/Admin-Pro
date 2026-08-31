@@ -77,6 +77,7 @@ create trigger bookings_set_start_time
   execute function public.bookings_set_start_time();
 
 -- Update trigger: only recompute if date or time changed
+drop trigger if exists bookings_set_start_time_update on public.bookings;
 create trigger bookings_set_start_time_update
   before update on public.bookings
   for each row
