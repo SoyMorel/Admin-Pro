@@ -1220,6 +1220,11 @@ footer {
   border-color: var(--gold);
   color: var(--gold);
 }
+.time-chip.disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
 .summary-box {
   background: var(--card-2);
   border: 1px dashed var(--border);

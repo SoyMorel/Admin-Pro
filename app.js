@@ -456,7 +456,13 @@ async function renderStep2() {
     date.value = today;
     date.min = today;
   }
-  const p = ["Cualquiera disponible", ...(await getProfessionalNames())],
+  const service = (await getServices()).find((s) => s.id === bookingDraft.serviceId);
+  bookingDraft.duration = service?.duration || 30;
+  const team = await getTeam();
+  bookingDraft.qualifiedProfessionals = team
+    .filter((t) => !t.service_ids?.length || t.service_ids.includes(bookingDraft.serviceId))
+    .map((t) => t.name);
+  const p = ["Cualquiera disponible", ...bookingDraft.qualifiedProfessionals],
     sel = document.getElementById("pick-professional");
   sel.innerHTML = p.map((x) => `<option>${escapeHtml(x)}</option>`).join("");
   const preselected =
@@ -469,28 +475,17 @@ async function renderStep2() {
   checkStep2Complete();
 }
 async function renderTimeGrid() {
-  const cfg = await getConfig(),
-    [oh, om] = (cfg.openHour || "09:00").split(":").map(Number),
-    [ch, cm] = (cfg.closeHour || "19:00").split(":").map(Number),
-    taken = (await getBookings())
-      .filter(
-        (b) =>
-          b.date === document.getElementById("pick-date").value &&
-          b.status !== "cancelado",
-      )
-      .map((b) => b.time);
-  let slots = [],
-    cur = oh * 60 + om;
-  while (cur < ch * 60 + cm) {
-    slots.push(
-      `${String(Math.floor(cur / 60)).padStart(2, "0")}:${String(cur % 60).padStart(2, "0")}`,
-    );
-    cur += 30;
-  }
+  const dateVal = document.getElementById("pick-date").value;
+  const slots = await getAvailableSlots(
+    dateVal,
+    bookingDraft.professional,
+    bookingDraft.duration || 30,
+    bookingDraft.qualifiedProfessionals || (await getProfessionalNames()),
+  );
   document.getElementById("time-grid").innerHTML = slots
     .map(
-      (x) =>
-        `<div class="time-chip ${bookingDraft.time === x ? "selected" : ""} ${taken.includes(x) ? "hidden" : ""}" onclick="pickTime('${x}')">${x}</div>`,
+      (s) =>
+        `<div class="time-chip ${bookingDraft.time === s.time ? "selected" : ""} ${s.available ? "" : "disabled"}" onclick="${s.available ? `pickTime('${s.time}')` : ""}">${s.time}</div>`,
     )
     .join("");
 }
@@ -516,6 +511,7 @@ async function renderStep3() {
     serviceTitle: s.title,
     price: s.price,
     category: s.category,
+    duration: s.duration,
   });
   document.getElementById("booking-summary").innerHTML =
     `<div><b>Servicio:</b> ${escapeHtml(s.title)}</div><div><b>Fecha:</b> ${bookingDraft.date} &nbsp; <b>Hora:</b> ${bookingDraft.time}</div><div><b>Profesional:</b> ${escapeHtml(bookingDraft.professional)}</div><div><b>Precio:</b> $${Number(s.price || 0).toLocaleString("es-AR")}</div>`;
@@ -527,19 +523,41 @@ async function confirmBooking() {
     toast("Completá tu nombre y teléfono");
     return;
   }
+  let professional = bookingDraft.professional;
+  if (!professional || professional === "Cualquiera disponible") {
+    const slots = await getAvailableSlots(
+      bookingDraft.date,
+      null,
+      bookingDraft.duration || 30,
+      bookingDraft.qualifiedProfessionals || (await getProfessionalNames()),
+    );
+    const slot = slots.find((s) => s.time === bookingDraft.time);
+    const free = slot?.freeProfessionals || [];
+    if (!free.length) {
+      toast("Ese horario se acaba de ocupar, elegí otro");
+      renderTimeGrid();
+      return;
+    }
+    professional = free[Math.floor(Math.random() * free.length)];
+  }
   const b = await sbInsert("bookings", {
     service_id: bookingDraft.serviceId,
     service_title: bookingDraft.serviceTitle,
     category: bookingDraft.category,
     price: bookingDraft.price,
+    duration: bookingDraft.duration || 30,
     date: bookingDraft.date,
     time: bookingDraft.time,
-    professional: bookingDraft.professional,
+    professional,
     client_name: name,
     client_phone: phone,
     status: "pendiente",
   }, false);
-  if (!b) return;
+  if (!b) {
+    toast("Ese horario se acaba de ocupar, elegí otro");
+    renderTimeGrid();
+    return;
+  }
   const msg = `Hola! Quiero confirmar mi turno%0A%0A*Servicio:* ${bookingDraft.serviceTitle}%0A*Fecha:* ${bookingDraft.date}%0A*Hora:* ${bookingDraft.time}%0A*Nombre:* ${name}`;
   window.open(`https://wa.me/${(await getConfig()).whatsapp}?text=${msg}`, "_blank");
   ["step-1", "step-2", "step-3"].forEach((x) =>
