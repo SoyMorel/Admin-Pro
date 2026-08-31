@@ -1,271 +1,158 @@
 /* ================================================================
   ACCESO A DATOS
-  Centraliza la lectura y escritura de la configuración, los servicios
-  y los turnos. Actualmente utiliza localStorage del navegador.
+  Todo lo que antes vivía en localStorage (turnos, servicios, equipo,
+  etc.) ahora vive en Supabase Postgres, así lo ve cualquiera que entre
+  al panel, no solo el navegador de quien lo cargó. supabaseClient se
+  arma con las credenciales públicas en window.SUPABASE_CONFIG (ver
+  index.html) — es la MISMA conexión que usa el login.
+
+  Para adaptar esto a un cliente nuevo: no hay nada que tocar acá, las
+  credenciales van en window.SUPABASE_CONFIG (index.html) y en .env.
 ================================================================ */
-const DB = {
-  get(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (e) {
-      return fallback;
-    }
-  },
-  set(key, value) {
-    localStorage.setItem(key, JSON.stringify(value));
-  },
+
+let supabaseClient = null;
+const initSupabase = () => {
+  if (!window.SUPABASE_CONFIG?.url || !window.SUPABASE_CONFIG?.key) {
+    console.error("Faltan credenciales de Supabase en window.SUPABASE_CONFIG — nada va a funcionar.");
+    return;
+  }
+  const { createClient } = window.supabase;
+  supabaseClient = createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.key);
 };
-const KEYS = {
-  CONFIG: "sr_config",
-  SERVICES: "sr_services",
-  BOOKINGS: "sr_bookings",
-  TEAM: "sr_team",
-  PORTFOLIO: "sr_portfolio",
-  PRODUCTS: "sr_products",
-  TESTIMONIALS: "sr_testimonials",
-  FAQ: "sr_faq",
-  ATTENDANCE: "sr_attendance",
-  PRODUCT_SALES: "sr_product_sales",
-  STOCK_MOVEMENTS: "sr_stock_movements",
-  CLIENT_NOTES: "sr_client_notes",
-};
+
 function uid() {
   return "id" + Math.random().toString(36).slice(2, 10);
 }
-function seedIfEmpty() {
-  if (!localStorage.getItem(KEYS.CONFIG))
-    DB.set(KEYS.CONFIG, {
-      name: "Studio Nyx",
-      whatsapp: "5491122334455",
-      heroTitle: "Tu espacio de <em>belleza</em> y bienestar",
-      heroDesc:
-        "Elegí tu servicio, tu horario ideal y confirmá en segundos. Sin llamadas, sin esperas.",
-      professionals: ["Cualquiera disponible", "Ana Torres", "Bruno Ríos"],
-      openHour: "09:00",
-      closeHour: "19:00",
-      address: "Av. Corrientes 1234, CABA",
-      scheduleText: "Lun a Sáb de 9 a 19hs",
-      gallery: [
-        "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800",
-        "https://images.unsplash.com/photo-1522337660859-02fbefca4702?w=500",
-        "https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?w=500",
-      ],
-    });
-  if (!localStorage.getItem(KEYS.SERVICES))
-    DB.set(KEYS.SERVICES, [
-      {
-        id: "s1",
-        title: "Corte Clásico",
-        price: 9000,
-        duration: 30,
-        category: "Cortes",
-        image:
-          "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=500",
-      },
-      {
-        id: "s2",
-        title: "Corte + Barba",
-        price: 14000,
-        duration: 50,
-        category: "Barbería",
-        image:
-          "https://images.unsplash.com/photo-1621605815971-fbc98d665033?w=500",
-      },
-      {
-        id: "s3",
-        title: "Coloración",
-        price: 22000,
-        duration: 90,
-        category: "Color",
-        image:
-          "https://images.unsplash.com/photo-1522336284037-91f7da073525?w=500",
-      },
-      {
-        id: "s4",
-        title: "Manicura Spa",
-        price: 11000,
-        duration: 40,
-        category: "Uñas",
-        image:
-          "https://images.unsplash.com/photo-1604654894610-df63bc536371?w=500",
-      },
-    ]);
-  if (!localStorage.getItem(KEYS.BOOKINGS)) DB.set(KEYS.BOOKINGS, []);
-  if (!localStorage.getItem(KEYS.TEAM))
-    DB.set(KEYS.TEAM, [
-      {
-        id: "t1",
-        name: "Bruno Ríos",
-        specialty: "Fade y diseño de barba",
-        commissionRate: 40,
-        photo:
-          "https://images.unsplash.com/photo-1519345182560-3f2917c472ef?w=500",
-      },
-      {
-        id: "t2",
-        name: "Ana Torres",
-        specialty: "Cortes clásicos y coloración",
-        commissionRate: 45,
-        photo:
-          "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=500",
-      },
-      {
-        id: "t3",
-        name: "Facu Medina",
-        specialty: "Barbería tradicional a navaja",
-        commissionRate: 40,
-        photo:
-          "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=500",
-      },
-    ]);
-  if (!localStorage.getItem(KEYS.PORTFOLIO))
-    DB.set(KEYS.PORTFOLIO, [
-      {
-        id: "p1",
-        category: "Cortes",
-        image:
-          "https://images.unsplash.com/photo-1621605815971-fbc98d665033?w=500",
-      },
-      {
-        id: "p2",
-        category: "Cortes",
-        image:
-          "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=500",
-      },
-      {
-        id: "p3",
-        category: "Local",
-        image:
-          "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=500",
-      },
-      {
-        id: "p4",
-        category: "Equipo",
-        image:
-          "https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=500",
-      },
-      {
-        id: "p5",
-        category: "Cortes",
-        image:
-          "https://images.unsplash.com/photo-1599351431202-1e0f0137899a?w=500",
-      },
-      {
-        id: "p6",
-        category: "Local",
-        image:
-          "https://images.unsplash.com/photo-1622287162716-f311baa1a2b8?w=500",
-      },
-    ]);
-  if (!localStorage.getItem(KEYS.PRODUCTS))
-    DB.set(KEYS.PRODUCTS, [
-      {
-        id: "pr1",
-        name: "Pomada mate 100g",
-        price: 8500,
-        stock: 14,
-        lowStockThreshold: 5,
-        image:
-          "https://images.unsplash.com/photo-1621607512214-68297480165e?w=500",
-      },
-      {
-        id: "pr2",
-        name: "Aceite para barba",
-        price: 7200,
-        stock: 3,
-        lowStockThreshold: 5,
-        image:
-          "https://images.unsplash.com/photo-1585232004423-ee8e4c9a9c9a?w=500",
-      },
-      {
-        id: "pr3",
-        name: "Shampoo anticaída",
-        price: 6300,
-        stock: 9,
-        lowStockThreshold: 4,
-        image:
-          "https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=500",
-      },
-    ]);
-  if (!localStorage.getItem(KEYS.ATTENDANCE)) DB.set(KEYS.ATTENDANCE, []);
-  if (!localStorage.getItem(KEYS.PRODUCT_SALES)) DB.set(KEYS.PRODUCT_SALES, []);
-  if (!localStorage.getItem(KEYS.STOCK_MOVEMENTS)) DB.set(KEYS.STOCK_MOVEMENTS, []);
-  if (!localStorage.getItem(KEYS.CLIENT_NOTES)) DB.set(KEYS.CLIENT_NOTES, {});
-  if (!localStorage.getItem(KEYS.TESTIMONIALS))
-    DB.set(KEYS.TESTIMONIALS, [
-      {
-        id: "r1",
-        name: "Martín Gauna",
-        stars: 5,
-        comment:
-          "Excelente atención, el corte quedó perfecto y me explicaron todo el proceso. Vuelvo seguro.",
-      },
-      {
-        id: "r2",
-        name: "Lucas Fariña",
-        stars: 5,
-        comment:
-          "Reservé por la web en dos minutos y me atendieron puntual. Muy recomendable.",
-      },
-      {
-        id: "r3",
-        name: "Nicolás Paz",
-        stars: 4,
-        comment:
-          "Buen ambiente y buenos precios. El combo de corte y barba vale totalmente la pena.",
-      },
-    ]);
-  if (!localStorage.getItem(KEYS.FAQ))
-    DB.set(KEYS.FAQ, [
-      {
-        id: "f1",
-        q: "¿Necesito reservar turno con anticipación?",
-        a: "Podés reservar online cuando quieras. Para franjas horarias muy demandadas recomendamos hacerlo con 1 o 2 días de antelación.",
-      },
-      {
-        id: "f2",
-        q: "¿Puedo elegir con qué barbero atenderme?",
-        a: "Sí, en el paso 2 de la reserva podés elegir un profesional específico o dejar 'Cualquiera disponible'.",
-      },
-      {
-        id: "f3",
-        q: "¿Qué pasa si necesito cancelar mi turno?",
-        a: "Escribinos por WhatsApp con la mayor anticipación posible para liberar el horario y que otro cliente pueda tomarlo.",
-      },
-      {
-        id: "f4",
-        q: "¿Aceptan pagos con tarjeta?",
-        a: "Sí, aceptamos efectivo, tarjeta y transferencia en el local.",
-      },
-    ]);
+
+/* ---------- Helpers genéricos de lectura/escritura ----------
+   Todo el resto del archivo pasa por estas funciones en vez de llamar a
+   supabaseClient.from(...) directamente — así el manejo de errores (y el
+   toast que avisa si algo falla) vive en un solo lugar. */
+async function sbList(table, orderBy = "created_at") {
+  const { data, error } = await supabaseClient.from(table).select("*").order(orderBy);
+  if (error) {
+    console.error(`Error leyendo ${table}:`, error.message);
+    toast("No se pudieron cargar los datos");
+    return [];
+  }
+  return data;
 }
-// Carga datos de ejemplo únicamente cuando todavía no existen datos guardados.
-seedIfEmpty();
-const getConfig = () => DB.get(KEYS.CONFIG, {}),
-  getServices = () => DB.get(KEYS.SERVICES, []),
-  getBookings = () => DB.get(KEYS.BOOKINGS, []),
-  getTeam = () => DB.get(KEYS.TEAM, []),
-  getPortfolio = () => DB.get(KEYS.PORTFOLIO, []),
-  getProducts = () => DB.get(KEYS.PRODUCTS, []),
-  getTestimonials = () => DB.get(KEYS.TESTIMONIALS, []),
-  getFaq = () => DB.get(KEYS.FAQ, []),
-  getAttendance = () => DB.get(KEYS.ATTENDANCE, []),
-  getProductSales = () => DB.get(KEYS.PRODUCT_SALES, []),
-  getStockMovements = () => DB.get(KEYS.STOCK_MOVEMENTS, []),
-  getClientNotes = () => DB.get(KEYS.CLIENT_NOTES, {}),
-  saveConfig = (v) => DB.set(KEYS.CONFIG, v),
-  saveServices = (v) => DB.set(KEYS.SERVICES, v),
-  saveBookings = (v) => DB.set(KEYS.BOOKINGS, v),
-  saveTeam = (v) => DB.set(KEYS.TEAM, v),
-  savePortfolio = (v) => DB.set(KEYS.PORTFOLIO, v),
-  saveProducts = (v) => DB.set(KEYS.PRODUCTS, v),
-  saveTestimonials = (v) => DB.set(KEYS.TESTIMONIALS, v),
-  saveFaq = (v) => DB.set(KEYS.FAQ, v),
-  saveAttendance = (v) => DB.set(KEYS.ATTENDANCE, v),
-  saveProductSales = (v) => DB.set(KEYS.PRODUCT_SALES, v),
-  saveStockMovements = (v) => DB.set(KEYS.STOCK_MOVEMENTS, v),
-  saveClientNotes = (v) => DB.set(KEYS.CLIENT_NOTES, v);
+// returnRow=false evita el .select() posterior al insert — hace falta para
+// la reserva pública: un visitante sin login puede INSERTAR un turno (así
+// está pensado), pero no tiene permiso para LEER de vuelta la fila que
+// acaba de crear, así que pedir el .select() ahí tira error de RLS aunque
+// el insert haya funcionado.
+async function sbInsert(table, row, returnRow = true) {
+  const query = supabaseClient.from(table).insert(row);
+  const { data, error } = returnRow ? await query.select().single() : await query;
+  if (error) {
+    console.error(`Error creando en ${table}:`, error.message);
+    toast("No se pudo guardar");
+    return null;
+  }
+  return returnRow ? data : true;
+}
+async function sbUpdate(table, id, patch, idColumn = "id") {
+  const { error } = await supabaseClient.from(table).update(patch).eq(idColumn, id);
+  if (error) {
+    console.error(`Error actualizando ${table}:`, error.message);
+    toast("No se pudo guardar el cambio");
+    return false;
+  }
+  return true;
+}
+async function sbDelete(table, id, idColumn = "id") {
+  const { error } = await supabaseClient.from(table).delete().eq(idColumn, id);
+  if (error) {
+    console.error(`Error eliminando de ${table}:`, error.message);
+    toast("No se pudo eliminar");
+    return false;
+  }
+  return true;
+}
+// Portfolio, Reseñas y FAQ se editan como una lista completa ("borrador")
+// que se guarda toda junta — esto la sincroniza contra lo que ya había:
+// borra lo que sacaron, actualiza lo que cambió, inserta lo nuevo.
+async function sbSync(table, draftItems, originalIds) {
+  const keepIds = draftItems.filter((x) => x.id && originalIds.includes(x.id)).map((x) => x.id);
+  const toDelete = originalIds.filter((id) => !keepIds.includes(id));
+  if (toDelete.length) await supabaseClient.from(table).delete().in("id", toDelete);
+  for (const item of draftItems) {
+    const { id, ...row } = item;
+    if (id && originalIds.includes(id)) await supabaseClient.from(table).update(row).eq("id", id);
+    else await supabaseClient.from(table).insert(row);
+  }
+}
+
+/* ---------- Una función por dominio: lee de Supabase y adapta las
+   columnas (snake_case) a los nombres que ya usa el resto del código
+   (camelCase). Si agregás una columna nueva a una tabla, el mapeo va acá. */
+const getConfig = async () => {
+  const { data, error } = await supabaseClient.from("business_config").select("*").eq("id", 1).single();
+  if (error) { console.error("Error leyendo business_config:", error.message); return {}; }
+  return {
+    name: data.name, whatsapp: data.whatsapp, heroTitle: data.hero_title, heroDesc: data.hero_desc,
+    openHour: data.open_hour, closeHour: data.close_hour,
+    address: data.address, scheduleText: data.schedule_text, gallery: data.gallery || [],
+  };
+};
+const saveConfigDb = (c) => sbUpdate("business_config", 1, {
+  name: c.name, whatsapp: c.whatsapp, hero_title: c.heroTitle, hero_desc: c.heroDesc,
+  open_hour: c.openHour, close_hour: c.closeHour,
+  address: c.address, schedule_text: c.scheduleText, gallery: c.gallery,
+});
+
+const getServices = () => sbList("services");
+const svcToDb = (s) => ({ title: s.title, price: s.price, duration: s.duration, category: s.category, image: s.image, is_combo: s.isCombo });
+
+const mapBooking = (r) => ({
+  id: r.id, serviceId: r.service_id, serviceTitle: r.service_title, category: r.category,
+  price: r.price, date: r.date, time: r.time, professional: r.professional,
+  clientName: r.client_name, clientPhone: r.client_phone, status: r.status,
+  createdAt: new Date(r.created_at).getTime(),
+});
+const getBookings = async () => (await sbList("bookings")).map(mapBooking);
+
+const getTeam = () => sbList("team");
+// Los "profesionales" para elegir al reservar/filtrar son los nombres del
+// Equipo (Landing) — es la única lista de quién trabaja acá, no hay una
+// segunda lista de texto por separado.
+const getProfessionalNames = async () => (await getTeam()).map((t) => t.name);
+
+const getPortfolio = () => sbList("portfolio");
+const getTestimonials = () => sbList("testimonials");
+
+const mapProduct = (r) => ({ id: r.id, name: r.name, price: r.price, stock: r.stock, lowStockThreshold: r.low_stock_threshold, image: r.image });
+const getProducts = async () => (await sbList("products")).map(mapProduct);
+const productToDb = (p) => ({ name: p.name, price: p.price, stock: p.stock, low_stock_threshold: p.lowStockThreshold, image: p.image });
+
+const getFaqRaw = () => sbList("faq");
+const getFaq = async () => (await getFaqRaw()).map((r) => ({ id: r.id, q: r.question, a: r.answer }));
+
+const getAttendance = async () => (await sbList("attendance")).map((r) => ({
+  id: r.id, professional: r.professional, date: r.attendance_date,
+  checkIn: r.check_in, checkOut: r.check_out, createdAt: new Date(r.created_at).getTime(),
+}));
+
+const getProductSales = async () => (await sbList("product_sales")).map((r) => ({
+  id: r.id, productId: r.product_id, productName: r.product_name, price: r.price, qty: r.qty,
+  total: r.total, professional: r.professional, date: r.sale_date, createdAt: new Date(r.created_at).getTime(),
+}));
+
+const getStockMovements = async () => (await sbList("stock_movements")).map((r) => ({
+  id: r.id, productId: r.product_id, productName: r.product_name, type: r.type, quantity: r.quantity,
+  note: r.note, date: r.movement_date, createdAt: new Date(r.created_at).getTime(),
+}));
+
+const getClientNotes = async () => {
+  const { data, error } = await supabaseClient.from("client_notes").select("*");
+  if (error) { console.error("Error leyendo client_notes:", error.message); return {}; }
+  return Object.fromEntries(data.map((r) => [r.client_key, r.notes]));
+};
+const saveClientNoteDb = async (clientKey, notes) => {
+  const { error } = await supabaseClient.from("client_notes").upsert({ client_key: clientKey, notes });
+  if (error) { console.error("Error guardando nota:", error.message); toast("No se pudo guardar la nota"); }
+};
 const escapeHtml = (str) =>
   String(str ?? "").replace(
     /[&<>"']/g,
@@ -281,50 +168,68 @@ function toast(msg) {
   clearTimeout(window.toastTimer);
   window.toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
 }
+// Saca el loader de pantalla completa apenas hay algo real para mostrar
+// (sitio público listo, o login/panel admin visible). Llamarlo de más no
+// hace nada raro: si ya no está en el DOM, no hace nada.
+function hidePageLoader() {
+  const el = document.getElementById("page-loader");
+  if (!el || el.classList.contains("fade-out")) return;
+  el.classList.add("fade-out");
+  setTimeout(() => el.remove(), 450);
+}
 /* ================================================================
   VISTA PUBLICA
   Actualiza el sitio visible para clientes usando la configuración y
   los servicios almacenados.
 ================================================================ */
-function renderPublic() {
-  const cfg = getConfig();
+// Carrusel automático de fondo del Hero: crossfade entre todas las fotos
+// de la galería cada 6s. clearInterval() primero por si renderPublic() se
+// vuelve a llamar (ej: después de guardar contenido de la landing).
+let heroCarouselTimer;
+function startHeroCarousel(count) {
+  clearInterval(heroCarouselTimer);
+  if (count <= 1) return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  let i = 0;
+  heroCarouselTimer = setInterval(() => {
+    const imgs = document.querySelectorAll("#hero-gallery .gallery-main img");
+    if (!imgs.length) return;
+    imgs[i].classList.remove("active");
+    i = (i + 1) % imgs.length;
+    imgs[i].classList.add("active");
+  }, 6000);
+}
+async function renderPublic() {
+  const [cfg, services] = await Promise.all([getConfig(), getServices()]);
   document.getElementById("nav-brand-name").textContent = cfg.name || "Studio";
   document.getElementById("footer-brand").textContent = cfg.name || "Studio";
   document.getElementById("footer-year").textContent = new Date().getFullYear();
   document.getElementById("hero-title").innerHTML = cfg.heroTitle || "";
   document.getElementById("hero-desc").textContent = cfg.heroDesc || "";
+  // Las fotos de la galería del panel (Landing > Datos del negocio) se
+  // usan de fondo en dos secciones de la landing: el Hero ("Reservá
+  // online") las muestra todas en un carrusel automático con crossfade;
+  // Reseñas usa la segunda como foto fija (background-attachment:fixed,
+  // no se mueve al scrollear).
   const gallery = cfg.gallery || [],
     g = document.getElementById("hero-gallery");
-  // Muestra la primera foto en grande y el resto como miniaturas seleccionables.
-  if (gallery.length) {
-    g.innerHTML = `
-      <div class="gallery-main">
-        <img id="hero-main-image" src="${gallery[0]}" alt="Foto 1 del local">
-      </div>
-      <div class="gallery-thumbnails" role="list" aria-label="Fotos del local">
-        ${gallery
-          .map(
-            (image, index) => `
-              <button
-                class="gallery-thumbnail ${index === 0 ? "active" : ""}"
-                type="button"
-                role="listitem"
-                aria-label="Mostrar foto ${index + 1}"
-                aria-pressed="${index === 0}"
-                onclick="selectHeroImage(${index})"
-              >
-                <img src="${image}" alt="Miniatura ${index + 1} del local">
-              </button>
-            `,
-          )
-          .join("")}
-      </div>
-    `;
-  } else {
-    g.innerHTML = "";
+  g.innerHTML = gallery.length
+    ? `<div class="gallery-main">${gallery
+        .map(
+          (src, i) =>
+            `<img src="${src}" alt="Foto de fondo ${i + 1}" class="${i === 0 ? "active" : ""}">`,
+        )
+        .join("")}</div>`
+    : "";
+  startHeroCarousel(gallery.length);
+  const opiniones = document.getElementById("opiniones"),
+    opinionesPhoto = gallery[1] || gallery[0];
+  if (opiniones) {
+    opiniones.style.backgroundImage = opinionesPhoto
+      ? `linear-gradient(rgba(28,28,28,.82), rgba(28,28,28,.88)), url('${opinionesPhoto}')`
+      : "";
   }
-  const grid = document.getElementById("services-grid"),
-    services = getServices();
+  const grid = document.getElementById("services-grid");
   grid.innerHTML = services.length
     ? services
         .filter((s) => !s.isCombo)
@@ -343,6 +248,7 @@ function renderPublic() {
   renderProducts();
   renderFaqPublic();
   renderMap(cfg);
+  hidePageLoader();
 }
 
 function renderInfoBar(cfg) {
@@ -368,26 +274,63 @@ function renderCombos(services) {
 }
 
 let portfolioFilter = "Todos";
+// Título de la sección Portfolio: cambia según el filtro elegido, con un
+// efecto de tipeo (una letra a la vez, fundido suave, 0.2s de por medio).
+const PORTFOLIO_TITLES = { Todos: "Nuestro trabajo", Cortes: "Cortes", Equipo: "Equipo", Local: "Local" };
+function typeTitle(el, text, stepMs) {
+  if (!el) return;
+  clearInterval(el._typeTimer);
+  el.innerHTML = "";
+  let i = 0;
+  el._typeTimer = setInterval(() => {
+    if (i >= text.length) {
+      clearInterval(el._typeTimer);
+      return;
+    }
+    const letter = document.createElement("span");
+    letter.textContent = text[i];
+    letter.style.opacity = "0";
+    letter.style.transition = "opacity .18s ease";
+    el.appendChild(letter);
+    requestAnimationFrame(() => {
+      letter.style.opacity = "1";
+    });
+    i++;
+  }, stepMs);
+}
 function setPortfolioFilter(cat) {
   portfolioFilter = cat;
-  document
-    .querySelectorAll("#portfolio-filters .filter-chip")
-    .forEach((x) => x.classList.toggle("active", x.dataset.f === cat));
-  document.querySelectorAll("#portfolio-masonry .portfolio-item").forEach((el) => {
-    el.classList.toggle(
-      "filtered-out",
-      cat !== "Todos" && el.dataset.category !== cat,
-    );
-  });
+  const applyFilter = () => {
+    document
+      .querySelectorAll("#portfolio-filters .filter-chip")
+      .forEach((x) => x.classList.toggle("active", x.dataset.f === cat));
+    document.querySelectorAll("#portfolio-masonry .portfolio-item").forEach((el) => {
+      el.classList.toggle(
+        "filtered-out",
+        cat !== "Todos" && el.dataset.category !== cat,
+      );
+    });
+  };
+  // View Transitions anima solo el reacomodo de cada foto a su nueva
+  // posición (usa el view-transition-name único que le puso renderPortfolio).
+  // Si el navegador no lo soporta, se aplica el filtro directo — igual se ve
+  // bien gracias al fundido que ya tiene .filtered-out en CSS.
+  if (document.startViewTransition) document.startViewTransition(applyFilter);
+  else applyFilter();
+  typeTitle(document.querySelector("#portfolio h2"), PORTFOLIO_TITLES[cat] || cat, 70);
 }
-function renderPortfolio() {
-  const items = getPortfolio();
+async function renderPortfolio() {
+  const items = await getPortfolio();
   const el = document.getElementById("portfolio-masonry");
   el.innerHTML = items.length
     ? items
         .map(
+          // El view-transition-name único por foto es lo que le permite al
+          // navegador animar el reacomodo al cambiar de filtro (ver
+          // setPortfolioFilter). Sin esto, View Transitions solo haría un
+          // fundido general de toda la sección, no el reacomodo de cada foto.
           (p) =>
-            `<div class="portfolio-item" data-category="${escapeHtml(p.category)}"><img src="${p.image}" alt="${escapeHtml(p.category)}" loading="lazy"></div>`,
+            `<div class="portfolio-item" data-category="${escapeHtml(p.category)}" style="view-transition-name: portfolio-item-${p.id}"><img src="${p.image}" alt="${escapeHtml(p.category)}" loading="lazy"></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay fotos en el portfolio.</div>';
@@ -397,20 +340,20 @@ function renderPortfolio() {
     .forEach((x) => x.classList.toggle("active", x.dataset.f === "Todos"));
 }
 
-function renderTeam() {
-  const team = getTeam();
+async function renderTeam() {
+  const team = await getTeam();
   document.getElementById("team-grid").innerHTML = team.length
     ? team
         .map(
           (t) =>
-            `<div class="team-card"><div class="photo" style="background-image:url('${t.photo || ""}')"></div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(t.specialty || "")}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" onclick="openBooking(null, ${JSON.stringify(t.name)})">Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
+            `<div class="team-card"><div class="photo" style="background-image:url('${t.photo || ""}')"></div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(t.specialty || "")}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" onclick="openBooking(null, ${escapeHtml(JSON.stringify(t.name))})">Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste el equipo.</div>';
 }
 
-function renderTestimonials() {
-  const list = getTestimonials();
+async function renderTestimonials() {
+  const list = await getTestimonials();
   document.getElementById("testimonials-grid").innerHTML = list.length
     ? list
         .map(
@@ -421,9 +364,8 @@ function renderTestimonials() {
     : '<div class="empty-state">Todavía no hay reseñas cargadas.</div>';
 }
 
-function renderProducts() {
-  const list = getProducts();
-  const cfg = getConfig();
+async function renderProducts() {
+  const [list, cfg] = await Promise.all([getProducts(), getConfig()]);
   document.getElementById("products-grid").innerHTML = list.length
     ? list
         .map(
@@ -434,8 +376,8 @@ function renderProducts() {
     : '<div class="empty-state">Todavía no cargaste productos.</div>';
 }
 
-function renderFaqPublic() {
-  const list = getFaq();
+async function renderFaqPublic() {
+  const list = await getFaq();
   document.getElementById("faq-list").innerHTML = list.length
     ? list
         .map(
@@ -462,22 +404,6 @@ function renderMap(cfg) {
   }
 }
 
-function selectHeroImage(index) {
-  const gallery = getConfig().gallery || [];
-  const image = gallery[index];
-  const mainImage = document.getElementById("hero-main-image");
-
-  if (!image || !mainImage) return;
-
-  mainImage.src = image;
-  mainImage.alt = `Foto ${index + 1} del local`;
-
-  document.querySelectorAll(".gallery-thumbnail").forEach((thumbnail, i) => {
-    const isActive = i === index;
-    thumbnail.classList.toggle("active", isActive);
-    thumbnail.setAttribute("aria-pressed", String(isActive));
-  });
-}
 /* ================================================================
   RESERVAS
   Controla el asistente de reserva: servicio, fecha, horario y datos
@@ -495,9 +421,9 @@ function openBooking(id, preselectProfessional) {
 function closeBooking() {
   document.getElementById("booking-overlay").classList.remove("active");
 }
-function renderStep1(preselect) {
+async function renderStep1(preselect) {
   const list = document.getElementById("service-pick-list");
-  list.innerHTML = getServices()
+  list.innerHTML = (await getServices())
     .map(
       (s) =>
         `<div class="pick-item ${preselect === s.id ? "selected" : ""}" data-id="${s.id}" onclick="pickService('${s.id}')"><div><div class="t">${escapeHtml(s.title)}</div><div class="s">${s.duration} min · ${escapeHtml(s.category)}</div></div><div class="price">$${Number(s.price).toLocaleString("es-AR")}</div></div>`,
@@ -523,14 +449,14 @@ function goStep(n) {
   if (n === 2) renderStep2();
   if (n === 3) renderStep3();
 }
-function renderStep2() {
+async function renderStep2() {
   const date = document.getElementById("pick-date"),
     today = new Date().toISOString().slice(0, 10);
   if (!date.value) {
     date.value = today;
     date.min = today;
   }
-  const p = getConfig().professionals || ["Cualquiera disponible"],
+  const p = ["Cualquiera disponible", ...(await getProfessionalNames())],
     sel = document.getElementById("pick-professional");
   sel.innerHTML = p.map((x) => `<option>${escapeHtml(x)}</option>`).join("");
   const preselected =
@@ -542,11 +468,11 @@ function renderStep2() {
   renderTimeGrid();
   checkStep2Complete();
 }
-function renderTimeGrid() {
-  const cfg = getConfig(),
+async function renderTimeGrid() {
+  const cfg = await getConfig(),
     [oh, om] = (cfg.openHour || "09:00").split(":").map(Number),
     [ch, cm] = (cfg.closeHour || "19:00").split(":").map(Number),
-    taken = getBookings()
+    taken = (await getBookings())
       .filter(
         (b) =>
           b.date === document.getElementById("pick-date").value &&
@@ -584,8 +510,8 @@ function checkStep2Complete() {
     document.getElementById("pick-professional").value;
   document.getElementById("step2-next").disabled = !bookingDraft.time;
 }
-function renderStep3() {
-  const s = getServices().find((x) => x.id === bookingDraft.serviceId) || {};
+async function renderStep3() {
+  const s = (await getServices()).find((x) => x.id === bookingDraft.serviceId) || {};
   Object.assign(bookingDraft, {
     serviceTitle: s.title,
     price: s.price,
@@ -594,26 +520,28 @@ function renderStep3() {
   document.getElementById("booking-summary").innerHTML =
     `<div><b>Servicio:</b> ${escapeHtml(s.title)}</div><div><b>Fecha:</b> ${bookingDraft.date} &nbsp; <b>Hora:</b> ${bookingDraft.time}</div><div><b>Profesional:</b> ${escapeHtml(bookingDraft.professional)}</div><div><b>Precio:</b> $${Number(s.price || 0).toLocaleString("es-AR")}</div>`;
 }
-function confirmBooking() {
+async function confirmBooking() {
   const name = document.getElementById("client-name").value.trim(),
     phone = document.getElementById("client-phone").value.trim();
   if (!name || !phone) {
     toast("Completá tu nombre y teléfono");
     return;
   }
-  const b = {
-    ...bookingDraft,
-    id: uid(),
-    clientName: name,
-    clientPhone: phone,
+  const b = await sbInsert("bookings", {
+    service_id: bookingDraft.serviceId,
+    service_title: bookingDraft.serviceTitle,
+    category: bookingDraft.category,
+    price: bookingDraft.price,
+    date: bookingDraft.date,
+    time: bookingDraft.time,
+    professional: bookingDraft.professional,
+    client_name: name,
+    client_phone: phone,
     status: "pendiente",
-    createdAt: Date.now(),
-  };
-  const all = getBookings();
-  all.push(b);
-  saveBookings(all);
-  const msg = `Hola! Quiero confirmar mi turno%0A%0A*Servicio:* ${b.serviceTitle}%0A*Fecha:* ${b.date}%0A*Hora:* ${b.time}%0A*Nombre:* ${b.clientName}`;
-  window.open(`https://wa.me/${getConfig().whatsapp}?text=${msg}`, "_blank");
+  }, false);
+  if (!b) return;
+  const msg = `Hola! Quiero confirmar mi turno%0A%0A*Servicio:* ${bookingDraft.serviceTitle}%0A*Fecha:* ${bookingDraft.date}%0A*Hora:* ${bookingDraft.time}%0A*Nombre:* ${name}`;
+  window.open(`https://wa.me/${(await getConfig()).whatsapp}?text=${msg}`, "_blank");
   ["step-1", "step-2", "step-3"].forEach((x) =>
     document.getElementById(x).classList.add("hidden"),
   );
@@ -622,23 +550,29 @@ function confirmBooking() {
 /* ================================================================
   NAVEGACION Y AUTENTICACION
 ================================================================ */
-function goAdmin() {
+async function goAdmin() {
   document.getElementById("public-view").classList.add("hidden");
   document.getElementById("admin-view").classList.remove("hidden");
   document.getElementById("admin-login").classList.remove("hidden");
   document.getElementById("admin-shell").classList.add("hidden");
-  const resetMode = new URLSearchParams(location.search).has("token");
-  document.querySelector(".auth-mode-row").classList.toggle("hidden", resetMode);
+  hidePageLoader();
+  const employeeShell = document.getElementById("employee-shell");
+  if (employeeShell) employeeShell.classList.add("hidden");
+  // Supabase manda el link de "recuperar contraseña" con esto en el hash
+  // de la URL (no en ?query=), y supabase-js ya lo toma solo al cargar.
+  const resetMode = location.hash.includes("type=recovery");
   document.getElementById("admin-email").classList.toggle("hidden", resetMode);
+  document.getElementById("admin-email").previousElementSibling.classList.toggle("hidden", resetMode);
   document.getElementById("auth-submit").classList.toggle("hidden", resetMode);
+  document.getElementById("forgot-submit").classList.toggle("hidden", resetMode);
   document.getElementById("reset-submit").classList.toggle("hidden", !resetMode);
-  document.querySelector("#admin-email").previousElementSibling.classList.toggle("hidden", resetMode);
-  document.querySelector("#admin-pass").previousElementSibling.textContent = resetMode ? "Nueva contraseña" : "Clave de acceso";
+  document.getElementById("admin-pass").previousElementSibling.textContent = resetMode ? "Nueva contraseña" : "Clave de acceso";
   document.getElementById("admin-pass").placeholder = resetMode ? "Mínimo 8 caracteres" : "••••••••";
-  fetch("/api/auth/session", { credentials: "same-origin" })
-    .then((response) => (response.ok ? response.json() : Promise.reject()))
-    .then((session) => ["admin", "employee"].includes(session.user.role) ? showAdminShell() : showLoginError())
-    .catch(() => {});
+  if (resetMode) return;
+  // Si ya había una sesión activa (supabase-js la guarda en el navegador),
+  // entra directo sin pedir login de nuevo.
+  const { data } = await supabaseClient.auth.getSession();
+  if (data.session) await applySessionAndEnter(data.session);
 }
 function goPublic() {
   document.getElementById("admin-view").classList.add("hidden");
@@ -646,38 +580,52 @@ function goPublic() {
   renderPublic();
   location.hash = "";
 }
+async function applySessionAndEnter(session) {
+  window.supabaseToken = session.access_token;
+  window.supabaseUser = session.user;
+  const { data: profile, error } = await supabaseClient
+    .from("profiles")
+    .select("role, professional_name")
+    .eq("id", session.user.id)
+    .single();
+  if (error || !profile) {
+    showLoginError();
+    return;
+  }
+  window.userRole = profile.role;
+  window.userProfessionalName = profile.professional_name || "";
+  const usuariosBtn = document.getElementById("tab-usuarios-btn");
+  if (usuariosBtn) usuariosBtn.style.display = profile.role === "admin" ? "flex" : "none";
+  showAdminShell();
+}
 async function tryAdminLogin() {
   const email = document.getElementById("admin-email").value.trim();
   const password = document.getElementById("admin-pass").value;
+  document.getElementById("admin-err").style.display = "none";
   try {
-    const endpoint = window.authMode === "register" ? "/api/auth/register" : "/api/auth/login";
-    const response = await fetch(endpoint, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    if (!response.ok) throw new Error();
-    document.getElementById("admin-err").style.display = "none";
-    showAdminShell();
-  } catch {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    await applySessionAndEnter(data.session);
+  } catch (error) {
+    console.error("Error de login:", error);
     showLoginError();
   }
 }
-function setAuthMode(mode) {
-  window.authMode = mode;
-  const register = mode === "register";
-  document.getElementById("auth-login-mode").classList.toggle("active", !register);
-  document.getElementById("auth-register-mode").classList.toggle("active", register);
-  document.getElementById("auth-submit").textContent = register ? "Crear usuario" : "Ingresar";
-  document.getElementById("admin-pass").setAttribute("autocomplete", register ? "new-password" : "current-password");
-  document.getElementById("admin-err").style.display = "none";
-}
+
 function showLoginError() {
   document.getElementById("admin-err").style.display = "block";
 }
+
 async function logoutAdmin() {
-  await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+  try {
+    await supabaseClient.auth.signOut();
+  } catch (error) {
+    console.error("Error al cerrar sesión:", error);
+  }
+  window.supabaseToken = null;
+  window.supabaseUser = null;
+  window.userRole = null;
+  window.userProfessionalName = null;
   goPublic();
 }
 async function requestPasswordReset() {
@@ -686,45 +634,64 @@ async function requestPasswordReset() {
     toast("Ingresá el correo con el que creaste tu cuenta");
     return;
   }
-  const response = await fetch("/api/auth/forgot-password", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
+  const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+    // Sin "#admin" acá: Supabase le pega su propio #access_token=...&type=recovery
+    // directo atrás de esta URL. Si esta URL ya trajera un "#", quedarían dos
+    // "#" pegados y el parser de supabase-js no logra leer el token de sesión.
+    redirectTo: window.location.origin + window.location.pathname,
   });
-  const result = await response.json().catch(() => ({}));
-  toast(result.error || "Si la cuenta existe, recibirás instrucciones para recuperarla");
+  toast(error ? "No se pudo enviar el correo. Probá más tarde." : "Si la cuenta existe, recibirás instrucciones para recuperarla");
 }
 async function resetPassword() {
-  const token = new URLSearchParams(location.search).get("token");
   const password = document.getElementById("admin-pass").value;
-  if (!token || password.length < 8) {
+  if (password.length < 8) {
     toast("La nueva contraseña debe tener al menos 8 caracteres");
     return;
   }
-  const response = await fetch("/api/auth/reset-password", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token, password }),
-  });
-  if (!response.ok) return showLoginError();
-  history.replaceState({}, "", "/#admin");
+  const { error } = await supabaseClient.auth.updateUser({ password });
+  if (error) {
+    console.error("Error actualizando contraseña:", error);
+    return showLoginError();
+  }
+  history.replaceState({}, "", window.location.pathname + "#admin");
   document.getElementById("admin-err").style.display = "none";
   toast("Contraseña actualizada. Ya podés ingresar");
   goAdmin();
 }
 function showAdminShell() {
   document.getElementById("admin-login").classList.add("hidden");
-  document.getElementById("admin-shell").classList.remove("hidden");
-  setAdminTab("dashboard");
+  const isAdmin = window.userRole === "admin";
+  // No depende de que quien llame haya limpiado el estado anterior —
+  // siempre deja un solo panel visible, sea cual sea el rol previo.
+  document.getElementById("admin-shell").classList.toggle("hidden", !isAdmin);
+  document.getElementById("employee-shell").classList.toggle("hidden", isAdmin);
+  if (isAdmin) setAdminTab("dashboard");
+  else renderMyTurnosToday(); // Un empleado no ve el panel completo — solo sus turnos de hoy.
+}
+async function renderMyTurnosToday() {
+  const today = new Date().toISOString().slice(0, 10);
+  const mine = (await getBookings()).filter(
+    (b) =>
+      b.date === today &&
+      b.status !== "cancelado" &&
+      (!window.userProfessionalName || b.professional === window.userProfessionalName),
+  );
+  document.getElementById("employee-turnos-list").innerHTML = mine.length
+    ? mine
+        .sort((a, b) => (a.time < b.time ? -1 : 1))
+        .map(
+          (b) =>
+            `<div class="admin-service-card"><div class="body"><div class="top-row"><div><b>${escapeHtml(b.time)} — ${escapeHtml(b.clientName)}</b><div>${escapeHtml(b.serviceTitle)}${b.clientPhone ? " · " + escapeHtml(b.clientPhone) : ""}</div></div><span class="badge ${b.status}">${b.status}</span></div></div></div>`,
+        )
+        .join("")
+    : '<div class="empty-state">No tenés turnos asignados para hoy.</div>';
 }
 /* ================================================================
   PANEL ADMINISTRADOR
   Cambia entre las pestañas del panel y actualiza su contenido.
 ================================================================ */
 function setAdminTab(tab) {
-  ["dashboard", "turnos", "servicios", "landing", "barberos", "stock", "clientes", "config"].forEach((x) =>
+  ["dashboard", "turnos", "servicios", "landing", "barberos", "stock", "clientes", "usuarios"].forEach((x) =>
     document.getElementById("tab-" + x).classList.toggle("hidden", x !== tab),
   );
   document
@@ -734,21 +701,27 @@ function setAdminTab(tab) {
   if (tab === "dashboard") renderDashboard();
   if (tab === "turnos") renderTurnos();
   if (tab === "servicios") renderAdminServices();
-  if (tab === "landing") renderLandingTab();
+  // Configuración se fusionó dentro de Página principal (Landing) — la
+  // pestaña "config" independiente se eliminó, pero sus campos siguen
+  // usando los mismos ids, así que renderSettingsForm() se sigue llamando
+  // igual, ahora al abrir "landing" en vez de una pestaña propia.
+  if (tab === "landing") {
+    renderLandingTab();
+    renderSettingsForm();
+  }
   if (tab === "barberos") renderBarberosTab();
   if (tab === "stock") renderStockTab();
   if (tab === "clientes") renderClientesTab();
-  if (tab === "config") renderSettingsForm();
+  if (tab === "usuarios") loadUsersList();
 }
 // Referencias a los gráficos para destruirlos antes de volver a dibujarlos.
 let chartRevenue, chartCategory;
-function renderDashboard() {
-  const bs = getBookings(),
+async function renderDashboard() {
+  const bs = await getBookings(),
     valid = bs.filter((b) => b.status !== "cancelado"),
     month = new Date().toISOString().slice(0, 7),
-    revenue = valid
-      .filter((b) => b.date.startsWith(month))
-      .reduce((a, b) => a + Number(b.price), 0),
+    monthBookings = valid.filter((b) => b.date.startsWith(month)),
+    revenue = monthBookings.reduce((a, b) => a + Number(b.price), 0),
     today = new Date().toISOString().slice(0, 10);
   document.getElementById("kpi-revenue").textContent =
     "$" + revenue.toLocaleString("es-AR");
@@ -761,12 +734,68 @@ function renderDashboard() {
           (bs.filter((b) => b.status === "cancelado").length / bs.length) * 100,
         )
       : 0) + "%";
+  document.getElementById("kpi-avg-ticket").textContent =
+    "$" +
+    Math.round(monthBookings.length ? revenue / monthBookings.length : 0).toLocaleString(
+      "es-AR",
+    );
   const counts = {};
   valid.forEach(
     (b) => (counts[b.serviceTitle] = (counts[b.serviceTitle] || 0) + 1),
   );
   document.getElementById("kpi-top-service").textContent =
     Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || "—";
+
+  // Ranking de profesionales del mes (por turnos atendidos, con ingresos generados).
+  const profStats = {};
+  monthBookings.forEach((b) => {
+    const name = b.professional || "Sin asignar";
+    if (!profStats[name]) profStats[name] = { count: 0, revenue: 0 };
+    profStats[name].count++;
+    profStats[name].revenue += Number(b.price) || 0;
+  });
+  const ranking = Object.entries(profStats)
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, 5);
+  document.getElementById("ranking-profesionales-list").innerHTML = ranking
+    .map(
+      ([name, s], i) =>
+        `<div class="rank-item"><span class="rank-num">${i + 1}</span><span class="rank-name">${escapeHtml(name)}</span><span class="rank-stat">${s.count} turnos · $${s.revenue.toLocaleString("es-AR")}</span></div>`,
+    )
+    .join("");
+
+  // Clientes con más de un turno este mes (nombre y teléfono).
+  const clientStats = {};
+  monthBookings.forEach((b) => {
+    const key = b.clientPhone && b.clientPhone !== "-" ? b.clientPhone : b.clientName;
+    if (!clientStats[key]) clientStats[key] = { name: b.clientName, phone: b.clientPhone, count: 0 };
+    clientStats[key].count++;
+  });
+  const recurring = Object.values(clientStats)
+    .filter((c) => c.count > 1)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+  document.getElementById("recurring-clients-list").innerHTML = recurring
+    .map(
+      (c) =>
+        `<div class="recurring-item"><span class="rec-name">${escapeHtml(c.name)}</span><span class="rec-phone">${escapeHtml(c.phone && c.phone !== "-" ? c.phone : "Sin teléfono")}</span></div>`,
+    )
+    .join("");
+
+  // Alertas de stock bajo (mismo criterio que la pestaña Stock).
+  const lowStock = (await getProducts()).filter(isStockAlert);
+  document
+    .getElementById("dashboard-stock-alert-card")
+    .classList.toggle("hidden", lowStock.length === 0);
+  document.getElementById("dashboard-stock-alert-count").textContent =
+    `${lowStock.length} ${lowStock.length === 1 ? "producto" : "productos"}`;
+  document.getElementById("dashboard-stock-alert-list").innerHTML = lowStock
+    .map(
+      (p) =>
+        `<div class="stock-alert-item"><b>${escapeHtml(p.name)}</b><strong>${Number(p.stock)} u.</strong><button class="btn btn-danger btn-sm" onclick="goRestockProduct('${p.id}')">Reponer</button></div>`,
+    )
+    .join("");
+
   if (typeof Chart === "undefined") return;
   const labels = [],
     data = [];
@@ -836,6 +865,44 @@ function renderDashboard() {
 /* ================================================================
   GESTION DE TURNOS (Lista, Día, Semana + Walk-ins)
 ================================================================ */
+// Selector de estado del turno: reemplaza el <select> nativo por un ícono
+// único (el estado actual) que, al hacer clic, se expande en los 4 íconos
+// para elegir uno nuevo. Elegir uno llama a changeStatus(), que ya dispara
+// renderTurnos() — el re-render vuelve a mostrar el selector colapsado con
+// el nuevo estado, sin necesidad de manejar el colapso a mano.
+const STATUS_META = {
+  pendiente: { icon: "🕐", label: "Pendiente" },
+  confirmado: { icon: "✓", label: "Confirmado" },
+  atendido: { icon: "✓✓", label: "Atendido" },
+  cancelado: { icon: "✕", label: "Cancelado" },
+};
+// El slot exterior (id fijo, tamaño fijo) reserva siempre el mismo lugar
+// en la celda de la tabla. La fila de botones (.status-picker) vive adentro
+// y, al expandirse/cerrarse, pasa a position:absolute sobre el slot — así
+// crece/anima por encima del contenido sin correr la columna ni la fila.
+function statusPickerHtml(b) {
+  return `<span class="status-picker-slot" id="status-picker-${b.id}"><span class="status-picker"><button class="status-icon-btn status-${b.status}" onclick="toggleStatusPicker('${b.id}')" title="${STATUS_META[b.status].label}">${STATUS_META[b.status].icon}</button></span></span>`;
+}
+function toggleStatusPicker(id) {
+  const slot = document.getElementById(`status-picker-${id}`);
+  const row = slot?.querySelector(".status-picker");
+  if (!row || slot.classList.contains("expanded")) return;
+  slot.classList.add("expanded");
+  row.innerHTML = Object.entries(STATUS_META)
+    .map(
+      ([key, m]) =>
+        `<button class="status-icon-btn status-${key}" onclick="selectStatus('${id}','${key}')" title="${m.label}"><span>${m.icon}</span></button>`,
+    )
+    .join("");
+}
+// Reproduce la animación de salida antes de aplicar el cambio: si se
+// llamara a changeStatus() directamente, el re-render de renderTurnos()
+// reemplazaría los 4 botones al instante, sin dar tiempo a animar el cierre.
+function selectStatus(id, key) {
+  const slot = document.getElementById(`status-picker-${id}`);
+  if (slot) slot.classList.add("closing");
+  setTimeout(() => changeStatus(id, key), 220);
+}
 let turnoFilter = "todos";
 let turnoView = "lista";
 let barberoFilter = "todos";
@@ -852,8 +919,8 @@ function setBarberoFilter(v) {
   barberoFilter = v;
   renderTurnos();
 }
-function populateBarberoFilter() {
-  const profs = getConfig().professionals || [];
+async function populateBarberoFilter() {
+  const profs = await getProfessionalNames();
   const sel = document.getElementById("turnos-barbero-filter");
   const current = barberoFilter;
   sel.innerHTML =
@@ -896,8 +963,8 @@ function getWeekDates(date) {
     return x;
   });
 }
-function generateAgendaSlots() {
-  const cfg = getConfig();
+async function generateAgendaSlots() {
+  const cfg = await getConfig();
   const [oh, om] = (cfg.openHour || "09:00").split(":").map(Number);
   const [ch, cm] = (cfg.closeHour || "19:00").split(":").map(Number);
   let slots = [],
@@ -933,15 +1000,15 @@ function renderTurnos() {
   else renderWeekView();
 }
 
-function renderTurnosLista() {
-  let bs = getBookings();
+async function renderTurnosLista() {
+  let bs = await getBookings();
   if (turnoFilter !== "todos") bs = bs.filter((b) => b.status === turnoFilter);
   if (barberoFilter !== "todos") bs = bs.filter((b) => b.professional === barberoFilter);
   document.getElementById("turnos-tbody").innerHTML = bs.length
     ? bs
         .map(
           (b) =>
-            `<tr><td><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td>${escapeHtml(b.serviceTitle)}</td><td>${b.date}<br>${b.time}</td><td>${escapeHtml(b.professional)}</td><td>$${Number(b.price).toLocaleString("es-AR")}</td><td><span class="badge ${b.status}">${b.status}</span><br><select class="status-select" onchange="changeStatus('${b.id}',this.value)"><option ${b.status === "pendiente" ? "selected" : ""}>pendiente</option><option ${b.status === "confirmado" ? "selected" : ""}>confirmado</option><option ${b.status === "atendido" ? "selected" : ""}>atendido</option><option ${b.status === "cancelado" ? "selected" : ""}>cancelado</option></select></td><td><div class="row-actions"><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
+            `<tr><td><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td>${escapeHtml(b.serviceTitle)}</td><td>${b.date}<br>${b.time}</td><td>${escapeHtml(b.professional)}</td><td class="col-center">$${Number(b.price).toLocaleString("es-AR")}</td><td class="col-center">${statusPickerHtml(b)}</td><td><div class="row-actions"><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="7"><div class="empty-state">No hay turnos en esta categoría.</div></td></tr>';
@@ -951,21 +1018,16 @@ function agendaChipHtml(b) {
   return `<div class="agenda-chip status-${b.status}">
     <div class="info"><b>${escapeHtml(b.clientName)}</b><span>${escapeHtml(b.serviceTitle)} · ${escapeHtml(b.professional || "")}</span></div>
     <div class="row-actions">
-      <select class="status-select" onchange="changeStatus('${b.id}',this.value)">
-        <option ${b.status === "pendiente" ? "selected" : ""}>pendiente</option>
-        <option ${b.status === "confirmado" ? "selected" : ""}>confirmado</option>
-        <option ${b.status === "atendido" ? "selected" : ""}>atendido</option>
-        <option ${b.status === "cancelado" ? "selected" : ""}>cancelado</option>
-      </select>
+      ${statusPickerHtml(b)}
       <button class="icon-btn" onclick="sendReminder('${b.id}')" title="Recordatorio WhatsApp">💬</button>
       <button class="icon-btn" onclick="deleteBooking('${b.id}')" title="Eliminar">✕</button>
     </div>
   </div>`;
 }
-function renderDayView() {
+async function renderDayView() {
   const dateKey = fmtDateKey(agendaDate);
-  const slots = generateAgendaSlots();
-  let bookings = getBookings().filter((b) => b.date === dateKey);
+  const slots = await generateAgendaSlots();
+  let bookings = (await getBookings()).filter((b) => b.date === dateKey);
   if (barberoFilter !== "todos") bookings = bookings.filter((b) => b.professional === barberoFilter);
   document.getElementById("day-timeline").innerHTML = slots.length
     ? slots
@@ -977,10 +1039,10 @@ function renderDayView() {
     : '<div class="empty-state">No hay horario de atención configurado.</div>';
 }
 
-function renderWeekView() {
+async function renderWeekView() {
   const dates = getWeekDates(agendaDate);
-  const slots = generateAgendaSlots();
-  let bookings = getBookings();
+  const slots = await generateAgendaSlots();
+  let bookings = await getBookings();
   if (barberoFilter !== "todos") bookings = bookings.filter((b) => b.professional === barberoFilter);
   let html =
     `<div class="week-cell time-col head"></div>` +
@@ -1010,23 +1072,15 @@ function jumpToDayFromWeek(dateKey) {
   setTurnoView("dia");
 }
 
-function changeStatus(id, status) {
-  const bs = getBookings(),
-    b = bs.find((x) => x.id === id);
-  if (b) {
-    b.status = status;
-    saveBookings(bs);
-    renderTurnos();
-  }
+async function changeStatus(id, status) {
+  if (await sbUpdate("bookings", id, { status })) renderTurnos();
 }
-function deleteBooking(id) {
-  if (confirm("¿Eliminar este turno definitivamente?")) {
-    saveBookings(getBookings().filter((x) => x.id !== id));
-    renderTurnos();
-  }
+async function deleteBooking(id) {
+  if (!confirm("¿Eliminar este turno definitivamente?")) return;
+  if (await sbDelete("bookings", id)) renderTurnos();
 }
-function sendReminder(id) {
-  const b = getBookings().find((x) => x.id === id);
+async function sendReminder(id) {
+  const b = (await getBookings()).find((x) => x.id === id);
   if (!b) return;
   if (!b.clientPhone || b.clientPhone === "-") {
     toast("Este turno no tiene teléfono cargado");
@@ -1037,13 +1091,13 @@ function sendReminder(id) {
 }
 
 /* ---------- Walk-ins (cliente en puerta) ---------- */
-function openWalkinForm() {
+async function openWalkinForm() {
   document.getElementById("walkin-overlay").classList.add("active");
-  const services = getServices();
+  const services = await getServices();
   document.getElementById("walkin-service").innerHTML = services
     .map((s) => `<option value="${s.id}">${escapeHtml(s.title)} — $${Number(s.price).toLocaleString("es-AR")}</option>`)
     .join("");
-  const profs = getConfig().professionals || ["Cualquiera disponible"];
+  const profs = ["Cualquiera disponible", ...(await getProfessionalNames())];
   document.getElementById("walkin-professional").innerHTML = profs
     .map((p) => `<option>${escapeHtml(p)}</option>`)
     .join("");
@@ -1054,10 +1108,10 @@ function openWalkinForm() {
   renderWalkinTimeOptions();
 }
 function onWalkinServiceChange() {}
-function renderWalkinTimeOptions() {
-  const slots = generateAgendaSlots();
+async function renderWalkinTimeOptions() {
+  const slots = await generateAgendaSlots();
   const dateVal = document.getElementById("walkin-date").value;
-  const taken = getBookings()
+  const taken = (await getBookings())
     .filter((b) => b.date === dateVal && b.status !== "cancelado")
     .map((b) => b.time);
   const sel = document.getElementById("walkin-time");
@@ -1073,8 +1127,8 @@ function renderWalkinTimeOptions() {
 function closeWalkinForm() {
   document.getElementById("walkin-overlay").classList.remove("active");
 }
-function saveWalkin() {
-  const service = getServices().find((s) => s.id === document.getElementById("walkin-service").value);
+async function saveWalkin() {
+  const service = (await getServices()).find((s) => s.id === document.getElementById("walkin-service").value);
   const professional = document.getElementById("walkin-professional").value;
   const date = document.getElementById("walkin-date").value;
   const time = document.getElementById("walkin-time").value;
@@ -1093,23 +1147,19 @@ function saveWalkin() {
     toast("Elegí fecha y hora");
     return;
   }
-  const bs = getBookings();
-  bs.push({
-    id: uid(),
-    serviceId: service.id,
-    serviceTitle: service.title,
+  const b = await sbInsert("bookings", {
+    service_id: service.id,
+    service_title: service.title,
     category: service.category,
     price: service.price,
     date,
     time,
     professional,
-    clientName: name,
-    clientPhone: phone || "-",
+    client_name: name,
+    client_phone: phone || "-",
     status: attended ? "atendido" : "confirmado",
-    createdAt: Date.now(),
-    isWalkin: true,
   });
-  saveBookings(bs);
+  if (!b) return;
   closeWalkinForm();
   renderTurnos();
   toast("Walk-in registrado");
@@ -1118,9 +1168,9 @@ function saveWalkin() {
   GESTION DE SERVICIOS
   Permite crear, editar y eliminar servicios desde el administrador.
 ================================================================ */
-function renderAdminServices() {
+async function renderAdminServices() {
   document.getElementById("admin-services-grid").innerHTML =
-    getServices()
+    (await getServices())
       .map(
         (s) =>
           `<div class="admin-service-card"><div class="img" style="background-image:url('${s.image || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(s.title)}</b><div>${escapeHtml(s.category)} · ${s.duration} min</div></div><div class="price">$${Number(s.price).toLocaleString("es-AR")}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openServiceForm('${s.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteService('${s.id}')">Eliminar</button></div></div></div>`,
@@ -1130,10 +1180,10 @@ function renderAdminServices() {
 }
 // Contiene temporalmente la imagen seleccionada como una data URL.
 let pendingImage = null;
-function openServiceForm(id) {
+async function openServiceForm(id) {
   document.getElementById("service-overlay").classList.add("active");
   pendingImage = null;
-  const s = id && getServices().find((x) => x.id === id);
+  const s = id && (await getServices()).find((x) => x.id === id);
   document.getElementById("service-form-title").textContent = s
     ? "Editar servicio"
     : "Nuevo servicio";
@@ -1165,17 +1215,20 @@ function handleServiceImage(event) {
     event.target.value = "";
     return;
   }
-  const reader = new FileReader();
-  reader.onload = () => {
-    pendingImage = reader.result;
-    showImagePreview(pendingImage, file.name);
-  };
-  reader.readAsDataURL(file);
+  compressImage(file)
+    .then((data) => {
+      pendingImage = data;
+      showImagePreview(pendingImage, file.name);
+    })
+    .catch(() => {
+      toast("No se pudo subir la imagen");
+      event.target.value = "";
+    });
 }
 function closeServiceForm() {
   document.getElementById("service-overlay").classList.remove("active");
 }
-function saveService() {
+async function saveService() {
   const id = document.getElementById("svc-id").value,
     title = document.getElementById("svc-title").value.trim(),
     price = Number(document.getElementById("svc-price").value),
@@ -1186,40 +1239,18 @@ function saveService() {
     toast("Completá título, precio y duración");
     return;
   }
-  let ss = getServices();
-  if (id)
-    ss = ss.map((s) =>
-      s.id === id
-        ? {
-            ...s,
-            title,
-            price,
-            duration,
-            category,
-            isCombo,
-            image: pendingImage || s.image || "",
-          }
-        : s,
-    );
-  else
-    ss.push({
-      id: uid(),
-      title,
-      price,
-      duration,
-      category,
-      isCombo,
-      image: pendingImage || "",
-    });
-  saveServices(ss);
+  const row = svcToDb({ title, price, duration, category, isCombo, image: pendingImage || undefined });
+  if (!id) row.image = row.image || "";
+  const ok = id ? await sbUpdate("services", id, row) : await sbInsert("services", row);
+  if (!ok) return;
   closeServiceForm();
   renderAdminServices();
   renderPublic();
   toast("Servicio guardado");
 }
-function deleteService(id) {
-  if (confirm("¿Eliminar este servicio?")) {
-    saveServices(getServices().filter((s) => s.id !== id));
+async function deleteService(id) {
+  if (!confirm("¿Eliminar este servicio?")) return;
+  if (await sbDelete("services", id)) {
     renderAdminServices();
     renderPublic();
   }
@@ -1227,8 +1258,8 @@ function deleteService(id) {
 /* ================================================================
   CONFIGURACION DEL NEGOCIO
 ================================================================ */
-function renderSettingsForm() {
-  const c = getConfig();
+async function renderSettingsForm() {
+  const c = await getConfig();
   document.getElementById("cfg-name").value = c.name || "";
   document.getElementById("cfg-whatsapp").value = c.whatsapp || "";
   document.getElementById("cfg-hero-title").value = (c.heroTitle || "").replace(
@@ -1236,9 +1267,6 @@ function renderSettingsForm() {
     "",
   );
   document.getElementById("cfg-hero-desc").value = c.heroDesc || "";
-  document.getElementById("cfg-professionals").value = (
-    c.professionals || []
-  ).join(", ");
   document.getElementById("cfg-address").value = c.address || "";
   document.getElementById("cfg-schedule-text").value = c.scheduleText || "";
   document.getElementById("cfg-open").value = c.openHour || "09:00";
@@ -1320,8 +1348,22 @@ function handleGalleryImage(event, index, row) {
     });
 }
 
-// Reduce el peso de las fotos antes de guardarlas en localStorage.
-// El formato visual se mantiene compatible con JPG y PNG en el selector.
+// Reduce el peso de la foto (máx 1600px, JPEG calidad .82) y la sube al
+// bucket "photos" de Supabase Storage (ver migración 0010) — devuelve la
+// URL pública del archivo, no un data URL en base64. Antes ese base64 se
+// guardaba directo en la fila (portfolio.image, products.image, etc.), lo
+// que hacía lentísima cualquier consulta que trajera varias fotos a la
+// vez. Las columnas siguen siendo texto: solo cambia qué texto guardan.
+const PHOTOS_BUCKET = "photos";
+async function uploadPhoto(blob) {
+  const path = `${crypto.randomUUID()}.jpg`;
+  const { error } = await supabaseClient.storage
+    .from(PHOTOS_BUCKET)
+    .upload(path, blob, { contentType: "image/jpeg" });
+  if (error) throw error;
+  return supabaseClient.storage.from(PHOTOS_BUCKET).getPublicUrl(path).data
+    .publicUrl;
+}
 function compressImage(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1339,7 +1381,17 @@ function compressImage(file) {
         canvas
           .getContext("2d")
           .drawImage(image, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.82));
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              reject(new Error("No se pudo comprimir la imagen"));
+              return;
+            }
+            uploadPhoto(blob).then(resolve, reject);
+          },
+          "image/jpeg",
+          0.82,
+        );
       };
       image.onerror = reject;
       image.src = reader.result;
@@ -1349,28 +1401,18 @@ function compressImage(file) {
   });
 }
 
-function saveSettings() {
-  const c = getConfig();
+async function saveSettings() {
+  const c = await getConfig();
   c.name = document.getElementById("cfg-name").value.trim() || c.name;
   c.whatsapp = document.getElementById("cfg-whatsapp").value.trim();
   c.heroTitle = document.getElementById("cfg-hero-title").value.trim();
   c.heroDesc = document.getElementById("cfg-hero-desc").value.trim();
-  c.professionals = document
-    .getElementById("cfg-professionals")
-    .value.split(",")
-    .map((x) => x.trim())
-    .filter(Boolean);
   c.address = document.getElementById("cfg-address").value.trim();
   c.scheduleText = document.getElementById("cfg-schedule-text").value.trim();
   c.openHour = document.getElementById("cfg-open").value;
   c.closeHour = document.getElementById("cfg-close").value;
   c.gallery = galleryImages.filter(Boolean);
-  try {
-    saveConfig(c);
-  } catch (error) {
-    toast("No hay espacio suficiente para guardar más fotos");
-    return;
-  }
+  if (!(await saveConfigDb(c))) return;
   renderPublic();
   toast("Configuración guardada");
 }
@@ -1380,22 +1422,29 @@ function saveSettings() {
   Productos usan modal con foto (igual patrón que Servicios).
   Portfolio, Reseñas y FAQ se editan como listas repetibles inline.
 ================================================================ */
-function renderLandingTab() {
+let portfolioOriginalIds = [], testimonialsOriginalIds = [], faqOriginalIds = [];
+async function renderLandingTab() {
   renderAdminTeam();
-  portfolioDraft = [...getPortfolio()];
+  const portfolio = await getPortfolio();
+  portfolioOriginalIds = portfolio.map((x) => x.id);
+  portfolioDraft = [...portfolio];
   renderPortfolioFields();
   renderAdminProducts();
-  testimonialsDraft = [...getTestimonials()];
+  const testimonials = await getTestimonials();
+  testimonialsOriginalIds = testimonials.map((x) => x.id);
+  testimonialsDraft = [...testimonials];
   renderTestimonialFields();
-  faqDraft = [...getFaq()];
+  const faq = await getFaq();
+  faqOriginalIds = faq.map((x) => x.id);
+  faqDraft = [...faq];
   renderFaqFields();
 }
 
 /* ---------- Equipo ---------- */
 let pendingTeamPhoto = null;
-function renderAdminTeam() {
+async function renderAdminTeam() {
   document.getElementById("admin-team-grid").innerHTML =
-    getTeam()
+    (await getTeam())
       .map(
         (t) =>
           `<div class="admin-service-card"><div class="img" style="background-image:url('${t.photo || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(t.name)}</b><div>${escapeHtml(t.specialty || "")}</div></div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openTeamForm('${t.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteTeamMember('${t.id}')">Eliminar</button></div></div></div>`,
@@ -1403,10 +1452,10 @@ function renderAdminTeam() {
       .join("") ||
     '<div class="empty-state">Todavía no cargaste barberos.</div>';
 }
-function openTeamForm(id) {
+async function openTeamForm(id) {
   document.getElementById("team-overlay").classList.add("active");
   pendingTeamPhoto = null;
-  const t = id && getTeam().find((x) => x.id === id);
+  const t = id && (await getTeam()).find((x) => x.id === id);
   document.getElementById("team-form-title").textContent = t
     ? "Editar barbero"
     : "Nuevo barbero";
@@ -1432,14 +1481,19 @@ document.getElementById("team-photo").addEventListener("change", (event) => {
     event.target.value = "";
     return;
   }
-  compressImage(file).then((data) => {
-    pendingTeamPhoto = data;
-    document.getElementById("team-photo-preview-wrap").classList.remove("hidden");
-    document.getElementById("team-photo-preview").src = data;
-    document.getElementById("team-photo-name").textContent = file.name;
-  });
+  compressImage(file)
+    .then((data) => {
+      pendingTeamPhoto = data;
+      document.getElementById("team-photo-preview-wrap").classList.remove("hidden");
+      document.getElementById("team-photo-preview").src = data;
+      document.getElementById("team-photo-name").textContent = file.name;
+    })
+    .catch(() => {
+      toast("No se pudo subir la imagen");
+      event.target.value = "";
+    });
 });
-function saveTeamMember() {
+async function saveTeamMember() {
   const id = document.getElementById("team-id").value,
     name = document.getElementById("team-name").value.trim(),
     specialty = document.getElementById("team-specialty").value.trim();
@@ -1447,37 +1501,27 @@ function saveTeamMember() {
     toast("Completá el nombre del barbero");
     return;
   }
-  let team = getTeam();
-  if (id)
-    team = team.map((t) =>
-      t.id === id
-        ? { ...t, name, specialty, photo: pendingTeamPhoto || t.photo || "" }
-        : t,
-    );
-  else team.push({ id: uid(), name, specialty, photo: pendingTeamPhoto || "" });
-  try {
-    saveTeam(team);
-  } catch (e) {
-    toast("No hay espacio suficiente para guardar la foto");
-    return;
-  }
+  const row = { name, specialty, ...(pendingTeamPhoto ? { photo: pendingTeamPhoto } : id ? {} : { photo: "" }) };
+  const ok = id ? await sbUpdate("team", id, row) : await sbInsert("team", row);
+  if (!ok) return;
   closeTeamForm();
   renderAdminTeam();
   renderPublic();
   toast("Barbero guardado");
 }
-function deleteTeamMember(id) {
+async function deleteTeamMember(id) {
   if (!confirm("¿Eliminar este barbero?")) return;
-  saveTeam(getTeam().filter((t) => t.id !== id));
-  renderAdminTeam();
-  renderPublic();
+  if (await sbDelete("team", id)) {
+    renderAdminTeam();
+    renderPublic();
+  }
 }
 
 /* ---------- Productos ---------- */
 let pendingProductPhoto = null;
-function renderAdminProducts() {
+async function renderAdminProducts() {
   document.getElementById("admin-products-grid").innerHTML =
-    getProducts()
+    (await getProducts())
       .map(
         (p) =>
           `<div class="admin-service-card"><div class="img" style="background-image:url('${p.image || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.name)}</b></div><div class="price">$${Number(p.price).toLocaleString("es-AR")}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openProductForm('${p.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Eliminar</button></div></div></div>`,
@@ -1485,10 +1529,10 @@ function renderAdminProducts() {
       .join("") ||
     '<div class="empty-state">Todavía no cargaste productos.</div>';
 }
-function openProductForm(id) {
+async function openProductForm(id) {
   document.getElementById("product-overlay").classList.add("active");
   pendingProductPhoto = null;
-  const p = id && getProducts().find((x) => x.id === id);
+  const p = id && (await getProducts()).find((x) => x.id === id);
   document.getElementById("product-form-title").textContent = p
     ? "Editar producto"
     : "Nuevo producto";
@@ -1520,16 +1564,21 @@ document
       event.target.value = "";
       return;
     }
-    compressImage(file).then((data) => {
-      pendingProductPhoto = data;
-      document
-        .getElementById("product-photo-preview-wrap")
-        .classList.remove("hidden");
-      document.getElementById("product-photo-preview").src = data;
-      document.getElementById("product-photo-name").textContent = file.name;
-    });
+    compressImage(file)
+      .then((data) => {
+        pendingProductPhoto = data;
+        document
+          .getElementById("product-photo-preview-wrap")
+          .classList.remove("hidden");
+        document.getElementById("product-photo-preview").src = data;
+        document.getElementById("product-photo-name").textContent = file.name;
+      })
+      .catch(() => {
+        toast("No se pudo subir la imagen");
+        event.target.value = "";
+      });
   });
-function saveProduct() {
+async function saveProduct() {
   const id = document.getElementById("product-id").value,
     name = document.getElementById("product-name").value.trim(),
     price = Number(document.getElementById("product-price").value),
@@ -1540,47 +1589,22 @@ function saveProduct() {
     toast("Completá nombre y precio del producto");
     return;
   }
-  let products = getProducts();
-  if (id)
-    products = products.map((p) =>
-      p.id === id
-        ? {
-            ...p,
-            name,
-            price,
-            stock,
-            lowStockThreshold,
-            image: pendingProductPhoto || p.image || "",
-          }
-        : p,
-    );
-  else
-    products.push({
-      id: uid(),
-      name,
-      price,
-      stock,
-      lowStockThreshold,
-      image: pendingProductPhoto || "",
-    });
-  try {
-    saveProducts(products);
-  } catch (e) {
-    toast("No hay espacio suficiente para guardar la foto");
-    return;
-  }
+  const row = productToDb({ name, price, stock, lowStockThreshold, image: pendingProductPhoto || (id ? undefined : "") });
+  const ok = id ? await sbUpdate("products", id, row) : await sbInsert("products", row);
+  if (!ok) return;
   closeProductForm();
   renderAdminProducts();
   renderStockTab();
   renderPublic();
   toast("Producto guardado");
 }
-function deleteProduct(id) {
+async function deleteProduct(id) {
   if (!confirm("¿Eliminar este producto?")) return;
-  saveProducts(getProducts().filter((p) => p.id !== id));
-  renderAdminProducts();
-  renderStockTab();
-  renderPublic();
+  if (await sbDelete("products", id)) {
+    renderAdminProducts();
+    renderStockTab();
+    renderPublic();
+  }
 }
 
 /* ---------- Portfolio (fotos de trabajos, equipo y local) ---------- */
@@ -1626,14 +1650,19 @@ function addPortfolioField(item = { image: "", category: "Cortes" }, index = por
       event.target.value = "";
       return;
     }
-    compressImage(file).then((data) => {
-      portfolioDraft[index] = { ...portfolioDraft[index], image: data };
-      const preview = row.querySelector(".gallery-preview");
-      preview.classList.remove("hidden");
-      preview.querySelector("img").src = data;
-      preview.querySelector("span").textContent = file.name;
-      updatePortfolioCount();
-    });
+    compressImage(file)
+      .then((data) => {
+        portfolioDraft[index] = { ...portfolioDraft[index], image: data };
+        const preview = row.querySelector(".gallery-preview");
+        preview.classList.remove("hidden");
+        preview.querySelector("img").src = data;
+        preview.querySelector("span").textContent = file.name;
+        updatePortfolioCount();
+      })
+      .catch(() => {
+        toast("No se pudo subir la imagen");
+        event.target.value = "";
+      });
   });
   select.addEventListener("change", () => {
     portfolioDraft[index] = { ...portfolioDraft[index], category: select.value };
@@ -1723,30 +1752,20 @@ function addFaqField() {
 }
 
 /* ---------- Guardado conjunto de Portfolio + Reseñas + FAQ ---------- */
-function saveLandingContent() {
+async function saveLandingContent() {
   const portfolio = portfolioDraft
     .filter((x) => x?.image)
-    .map((x) => ({ id: x.id || uid(), image: x.image, category: x.category || "Cortes" }));
+    .map((x) => ({ id: x.id, image: x.image, category: x.category || "Cortes" }));
   const testimonials = testimonialsDraft
     .filter((x) => x?.name && x?.comment)
-    .map((x) => ({ id: x.id || uid(), name: x.name, stars: x.stars || 5, comment: x.comment }));
+    .map((x) => ({ id: x.id, name: x.name, stars: x.stars || 5, comment: x.comment }));
   const faq = faqDraft
     .filter((x) => x?.q && x?.a)
-    .map((x) => ({ id: x.id || uid(), q: x.q, a: x.a }));
-  try {
-    savePortfolio(portfolio);
-    saveTestimonials(testimonials);
-    saveFaq(faq);
-  } catch (e) {
-    toast("No hay espacio suficiente para guardar todas las fotos");
-    return;
-  }
-  portfolioDraft = [...portfolio];
-  testimonialsDraft = [...testimonials];
-  faqDraft = [...faq];
-  renderPortfolioFields();
-  renderTestimonialFields();
-  renderFaqFields();
+    .map((x) => ({ id: x.id, question: x.q, answer: x.a }));
+  await sbSync("portfolio", portfolio, portfolioOriginalIds);
+  await sbSync("testimonials", testimonials, testimonialsOriginalIds);
+  await sbSync("faq", faq, faqOriginalIds);
+  await renderLandingTab();
   renderPublic();
   toast("Contenido de la landing guardado");
 }
@@ -1781,11 +1800,11 @@ function populateCommissionMonthSelect() {
   sel.value = months.some((m) => m.value === current) ? current : months[0].value;
 }
 
-function renderCommissions() {
+async function renderCommissions() {
   const month = document.getElementById("commission-month").value;
-  const team = getTeam();
-  const bookings = getBookings().filter((b) => b.status === "atendido" && b.date.startsWith(month));
-  const sales = getProductSales().filter((s) => s.date.startsWith(month));
+  const [team, allBookings, allSales] = await Promise.all([getTeam(), getBookings(), getProductSales()]);
+  const bookings = allBookings.filter((b) => b.status === "atendido" && b.date.startsWith(month));
+  const sales = allSales.filter((s) => s.date.startsWith(month));
   document.getElementById("commissions-tbody").innerHTML = team.length
     ? team
         .map((t) => {
@@ -1800,17 +1819,16 @@ function renderCommissions() {
         .join("")
     : '<tr><td colspan="6"><div class="empty-state">Todavía no cargaste barberos en la pestaña Landing.</div></td></tr>';
 }
-function updateCommissionRate(id, value) {
-  saveTeam(getTeam().map((t) => (t.id === id ? { ...t, commissionRate: Number(value) } : t)));
-  renderCommissions();
+async function updateCommissionRate(id, value) {
+  if (await sbUpdate("team", id, { commission_rate: Number(value) })) renderCommissions();
 }
 
-function populateSaleAndAttendanceSelects() {
-  const products = getProducts();
+async function populateSaleAndAttendanceSelects() {
+  const products = await getProducts();
   document.getElementById("sale-product").innerHTML = products
     .map((p) => `<option value="${p.id}">${escapeHtml(p.name)} (stock: ${p.stock})</option>`)
     .join("");
-  const profs = getConfig().professionals || [];
+  const profs = await getProfessionalNames();
   document.getElementById("sale-professional").innerHTML = profs
     .map((p) => `<option>${escapeHtml(p)}</option>`)
     .join("");
@@ -1818,12 +1836,11 @@ function populateSaleAndAttendanceSelects() {
     .map((p) => `<option>${escapeHtml(p)}</option>`)
     .join("");
 }
-function registerProductSale() {
+async function registerProductSale() {
   const productId = document.getElementById("sale-product").value;
   const qty = Number(document.getElementById("sale-qty").value) || 1;
   const professional = document.getElementById("sale-professional").value;
-  const products = getProducts();
-  const product = products.find((p) => p.id === productId);
+  const product = (await getProducts()).find((p) => p.id === productId);
   if (!product) {
     toast("Cargá al menos un producto en la pestaña Landing");
     return;
@@ -1832,33 +1849,30 @@ function registerProductSale() {
     toast("No hay stock suficiente para esa cantidad");
     return;
   }
-  const total = product.price * qty;
-  const sales = getProductSales();
-  sales.push({
-    id: uid(),
-    productId,
-    productName: product.name,
+  const sale = await sbInsert("product_sales", {
+    product_id: productId,
+    product_name: product.name,
     price: product.price,
     qty,
-    total,
+    total: product.price * qty,
     professional,
-    date: new Date().toISOString().slice(0, 10),
-    createdAt: Date.now(),
+    sale_date: new Date().toISOString().slice(0, 10),
   });
-  saveProductSales(sales);
-  saveProducts(products.map((p) => (p.id === productId ? { ...p, stock: p.stock - qty } : p)));
+  if (!sale) return;
+  await sbUpdate("products", productId, { stock: product.stock - qty });
   document.getElementById("sale-qty").value = 1;
   renderBarberosTab();
   toast("Venta registrada, stock actualizado");
 }
-function deleteProductSale(id) {
+async function deleteProductSale(id) {
   if (!confirm("¿Eliminar este registro de venta? El stock no se repone automáticamente.")) return;
-  saveProductSales(getProductSales().filter((s) => s.id !== id));
-  renderProductSalesTable();
-  renderCommissions();
+  if (await sbDelete("product_sales", id)) {
+    renderProductSalesTable();
+    renderCommissions();
+  }
 }
-function renderProductSalesTable() {
-  const sales = getProductSales().slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 25);
+async function renderProductSalesTable() {
+  const sales = (await getProductSales()).slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 25);
   document.getElementById("product-sales-tbody").innerHTML = sales.length
     ? sales
         .map(
@@ -1869,7 +1883,7 @@ function renderProductSalesTable() {
     : '<tr><td colspan="6"><div class="empty-state">Todavía no se registraron ventas.</div></td></tr>';
 }
 
-function registerAttendance() {
+async function registerAttendance() {
   const professional = document.getElementById("attendance-professional").value;
   const date = document.getElementById("attendance-date").value;
   const checkIn = document.getElementById("attendance-checkin").value;
@@ -1882,27 +1896,20 @@ function registerAttendance() {
     toast("Cargá al menos un horario de entrada o salida");
     return;
   }
-  const records = getAttendance();
-  records.push({
-    id: uid(),
-    professional,
-    date,
-    checkIn: checkIn || "-",
-    checkOut: checkOut || "-",
-    createdAt: Date.now(),
+  const record = await sbInsert("attendance", {
+    professional, attendance_date: date, check_in: checkIn || "-", check_out: checkOut || "-",
   });
-  saveAttendance(records);
+  if (!record) return;
   document.getElementById("attendance-checkin").value = "";
   document.getElementById("attendance-checkout").value = "";
   renderAttendanceTable();
   toast("Asistencia registrada");
 }
-function deleteAttendance(id) {
-  saveAttendance(getAttendance().filter((a) => a.id !== id));
-  renderAttendanceTable();
+async function deleteAttendance(id) {
+  if (await sbDelete("attendance", id)) renderAttendanceTable();
 }
-function renderAttendanceTable() {
-  const records = getAttendance().slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 30);
+async function renderAttendanceTable() {
+  const records = (await getAttendance()).slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 30);
   document.getElementById("attendance-tbody").innerHTML = records.length
     ? records
         .map(
@@ -1914,9 +1921,8 @@ function renderAttendanceTable() {
 }
 
 /* ---------- Stock ---------- */
-function renderStockTab() {
-  const products = getProducts();
-  const sales = getProductSales();
+async function renderStockTab() {
+  const [products, sales] = await Promise.all([getProducts(), getProductSales()]);
   const low = products.filter(isStockAlert);
   const stockValue = products.reduce((sum, p) => sum + Number(p.stock) * Number(p.price), 0);
   const month = new Date().toISOString().slice(0, 7);
@@ -1935,7 +1941,7 @@ function renderStockTab() {
   alertCard.classList.toggle("hidden", low.length === 0);
   document.getElementById("stock-alert-count").textContent = `${low.length} ${low.length === 1 ? "producto" : "productos"}`;
   document.getElementById("stock-alert-grid").innerHTML = low
-    .map((p) => `<div class="stock-alert-item"><b>${escapeHtml(p.name)}</b><strong>${Number(p.stock)} u.</strong><span>Mínimo: ${Number(p.lowStockThreshold)}</span><button class="btn btn-danger btn-sm" onclick="goRestockProduct('${p.id}')">Reponer</button></div>`)
+    .map((p) => `<div class="stock-alert-item"><b>${escapeHtml(p.name)}</b><strong>${Number(p.stock)} u.</strong><button class="btn btn-danger btn-sm" onclick="goRestockProduct('${p.id}')">Reponer</button></div>`)
     .join("");
 
   const productSelect = document.getElementById("stock-movement-product");
@@ -1945,7 +1951,7 @@ function renderStockTab() {
   document.getElementById("stock-products-grid").innerHTML = products.length
     ? products.map((p) => {
         const isLow = isStockAlert(p);
-        return `<div class="stock-item ${isLow ? "is-low" : ""}"><div><b>${escapeHtml(p.name)}</b><span> Mínimo: ${p.lowStockThreshold}</span></div><strong>${p.stock} u.</strong><small>${isLow ? "Reponer pronto" : "Stock disponible"}</small></div>`;
+        return `<div class="stock-item ${isLow ? "is-low" : ""}"><div><b>${escapeHtml(p.name)}</b></div><strong>${p.stock} u.</strong><small>${isLow ? "Reponer pronto" : "Stock disponible"}</small></div>`;
       }).join("")
     : '<div class="empty-state">Todavía no cargaste productos en Landing.</div>';
   renderStockMovements();
@@ -1957,22 +1963,21 @@ function isStockAlert(product) {
   return stock <= 0 || (Number.isFinite(threshold) && threshold > 0 && stock <= threshold);
 }
 
-function updateStockMovementHint() {
+async function updateStockMovementHint() {
   const isAdjustment = document.getElementById("stock-movement-type").value === "ajuste";
   const label = document.getElementById("stock-movement-quantity-label");
   const input = document.getElementById("stock-movement-quantity");
   label.textContent = isAdjustment ? "Nuevo stock contado" : "Cantidad a ingresar";
   input.min = isAdjustment ? "0" : "1";
-  input.value = isAdjustment ? getProducts().find((p) => p.id === document.getElementById("stock-movement-product").value)?.stock || 0 : 1;
+  input.value = isAdjustment ? (await getProducts()).find((p) => p.id === document.getElementById("stock-movement-product").value)?.stock || 0 : 1;
 }
 
-function registerStockMovement() {
+async function registerStockMovement() {
   const productId = document.getElementById("stock-movement-product").value;
   const type = document.getElementById("stock-movement-type").value;
   const quantity = Number(document.getElementById("stock-movement-quantity").value);
   const note = document.getElementById("stock-movement-note").value.trim();
-  const products = getProducts();
-  const product = products.find((p) => p.id === productId);
+  const product = (await getProducts()).find((p) => p.id === productId);
   if (!product || !Number.isFinite(quantity) || quantity < 0 || (type === "ingreso" && quantity < 1)) {
     toast("Completá un movimiento válido");
     return;
@@ -1983,19 +1988,21 @@ function registerStockMovement() {
     toast("El stock contado no cambió");
     return;
   }
-  saveProducts(products.map((p) => (p.id === productId ? { ...p, stock: currentStock + delta } : p)));
-  const movements = getStockMovements();
-  movements.push({ id: uid(), productId, productName: product.name, type, quantity: delta, note, date: new Date().toISOString().slice(0, 10), createdAt: Date.now() });
-  saveStockMovements(movements);
+  await sbUpdate("products", productId, { stock: currentStock + delta });
+  await sbInsert("stock_movements", {
+    product_id: productId, product_name: product.name, type, quantity: delta, note,
+    movement_date: new Date().toISOString().slice(0, 10),
+  });
   document.getElementById("stock-movement-note").value = "";
   renderStockTab();
   toast("Stock actualizado");
 }
 
-function renderStockMovements() {
+async function renderStockMovements() {
+  const [stockMovs, sales] = await Promise.all([getStockMovements(), getProductSales()]);
   const movements = [
-    ...getStockMovements(),
-    ...getProductSales().map((sale) => ({ ...sale, type: "venta", quantity: -Number(sale.qty), note: `Barberos · ${sale.professional}` })),
+    ...stockMovs,
+    ...sales.map((sale) => ({ ...sale, type: "venta", quantity: -Number(sale.qty), note: `Barberos · ${sale.professional}` })),
   ].sort((a, b) => b.createdAt - a.createdAt).slice(0, 30);
   document.getElementById("stock-movements-tbody").innerHTML = movements.length
     ? movements.map((movement) => `<tr><td>${movement.date}</td><td>${escapeHtml(movement.productName)}</td><td><span class="stock-movement-type ${movement.type}">${movement.type === "ingreso" ? "Ingreso" : movement.type === "ajuste" ? "Ajuste" : "Venta"}</span></td><td class="${movement.quantity < 0 ? "stock-out" : "stock-in"}">${movement.quantity > 0 ? "+" : ""}${movement.quantity}</td><td>${escapeHtml(movement.note || "-")}</td></tr>`).join("")
@@ -2003,29 +2010,18 @@ function renderStockMovements() {
 }
 
 /* ================================================================
-  CLIENTES (CRM) E INVENTARIO
+  CLIENTES (CRM)
 ================================================================ */
 function renderClientesTab() {
-  renderLowStockAlerts();
   renderClients();
-}
-function renderLowStockAlerts() {
-  const low = getProducts().filter((p) => Number(p.stock) <= Number(p.lowStockThreshold));
-  document.getElementById("low-stock-card").classList.toggle("hidden", low.length === 0);
-  document.getElementById("low-stock-grid").innerHTML = low
-    .map(
-      (p) =>
-        `<div class="admin-service-card"><div class="img" style="background-image:url('${p.image || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.name)}</b><div style="color:var(--danger);font-size:.78rem;margin-top:4px;">Stock: ${p.stock} (mínimo ${p.lowStockThreshold})</div></div></div><div class="actions"><button class="btn btn-gold btn-sm" onclick="goRestockProduct('${p.id}')">Reponer stock</button></div></div></div>`,
-    )
-    .join("");
 }
 function goRestockProduct(id) {
   setAdminTab("landing");
   setTimeout(() => openProductForm(id), 60);
 }
 
-function getClientsList() {
-  const bookings = getBookings().filter((b) => b.status !== "cancelado");
+async function getClientsList() {
+  const bookings = (await getBookings()).filter((b) => b.status !== "cancelado");
   const map = {};
   bookings.forEach((b) => {
     const key = b.clientPhone && b.clientPhone !== "-" ? b.clientPhone : b.clientName;
@@ -2049,9 +2045,172 @@ function getClientsList() {
     };
   });
 }
-function renderClients() {
+
+/* ================================================================
+  PLAN 3: GESTIÓN DE USUARIOS (Supabase Auth)
+  Admin puede crear, editar y eliminar empleados.
+================================================================ */
+
+async function createUser() {
+  if (window.userRole !== "admin") {
+    toast("Solo admins pueden crear usuarios");
+    return;
+  }
+
+  const email = document.getElementById("new-user-email").value.trim();
+  const password = document.getElementById("new-user-password").value;
+  const role = document.getElementById("new-user-role").value;
+  const professionalName = document.getElementById("new-user-professional-name").value.trim();
+
+  if (!email || !password) {
+    document.getElementById("user-err").textContent = "Completa email y contraseña";
+    document.getElementById("user-err").style.display = "block";
+    return;
+  }
+
+  if (password.length < 8) {
+    document.getElementById("user-err").textContent = "La contraseña debe tener mín. 8 caracteres";
+    document.getElementById("user-err").style.display = "block";
+    return;
+  }
+
+  try {
+    const response = await fetch("/api/admin/users", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${window.supabaseToken}`,
+      },
+      body: JSON.stringify({ email, password, role, professionalName }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || "Error creando usuario");
+    }
+
+    document.getElementById("user-err").style.display = "none";
+    document.getElementById("new-user-email").value = "";
+    document.getElementById("new-user-password").value = "";
+    document.getElementById("new-user-role").value = "employee";
+    document.getElementById("new-user-professional-name").value = "";
+
+    toast(`✅ Usuario ${email} creado con rol ${role}`);
+    loadUsersList();
+  } catch (error) {
+    console.error("Error creando usuario:", error);
+    document.getElementById("user-err").textContent = error.message;
+    document.getElementById("user-err").style.display = "block";
+  }
+}
+
+async function deleteUser(userId, email) {
+  if (window.userRole !== "admin") {
+    toast("Solo admins pueden eliminar usuarios");
+    return;
+  }
+
+  if (!confirm(`¿Estás seguro de que querés eliminar a ${email}?`)) return;
+
+  try {
+    const response = await fetch(`/api/admin/users/${userId}`, {
+      method: "DELETE",
+      headers: {
+        "Authorization": `Bearer ${window.supabaseToken}`,
+      },
+    });
+
+    if (!response.ok) throw new Error("Error eliminando usuario");
+
+    toast(`✅ Usuario ${email} eliminado`);
+    loadUsersList();
+  } catch (error) {
+    console.error("Error eliminando usuario:", error);
+    toast("❌ Error al eliminar usuario");
+  }
+}
+
+async function changeUserRole(userId, newRole, email) {
+  if (window.userRole !== "admin") {
+    toast("Solo admins pueden cambiar roles");
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/admin/users/${userId}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${window.supabaseToken}`,
+      },
+      body: JSON.stringify({ role: newRole }),
+    });
+
+    if (!response.ok) throw new Error("Error cambiando rol");
+
+    toast(`✅ Rol de ${email} actualizado a ${newRole}`);
+    loadUsersList();
+  } catch (error) {
+    console.error("Error cambiando rol:", error);
+    toast("❌ Error al cambiar rol");
+  }
+}
+
+async function loadUsersList() {
+  if (window.userRole !== "admin") return;
+
+  try {
+    const response = await fetch("/api/admin/users", {
+      headers: {
+        "Authorization": `Bearer ${window.supabaseToken}`,
+      },
+    });
+
+    if (!response.ok) throw new Error("Error cargando usuarios");
+
+    const users = await response.json();
+    updateUsersList(users);
+  } catch (error) {
+    console.error("Error cargando usuarios:", error);
+    document.getElementById("users-list").innerHTML = `<p style="color: var(--danger)">Error cargando usuarios</p>`;
+  }
+}
+
+function updateUsersList(users) {
+  const container = document.getElementById("users-list");
+
+  if (!users || users.length === 0) {
+    container.innerHTML = "<p style='color: var(--text-dim)'>No hay usuarios</p>";
+    return;
+  }
+
+  container.innerHTML = users
+    .map(
+      (user) =>
+        `<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px">
+      <div>
+        <p style="margin: 0; font-weight: 500">${escapeHtml(user.email)}</p>
+        <p style="margin: 4px 0 0; font-size: 12px; color: var(--text-dim)">Rol: ${user.role}${user.professional_name ? " · " + escapeHtml(user.professional_name) : ""}</p>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <select style="padding: 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--card-2); color: var(--text)" onchange="changeUserRole('${user.id}', this.value, '${escapeHtml(user.email)}')">
+          <option value="">Cambiar rol...</option>
+          <option value="employee" ${user.role === "employee" ? "selected" : ""}>Empleado</option>
+          <option value="admin" ${user.role === "admin" ? "selected" : ""}>Admin</option>
+        </select>
+        <button class="btn btn-danger btn-sm" onclick="deleteUser('${user.id}', '${escapeHtml(user.email)}')">
+          Eliminar
+        </button>
+      </div>
+    </div>`,
+    )
+    .join("");
+}
+
+// Cargar usuarios cuando se abre el tab
+async function renderClients() {
   const search = (document.getElementById("client-search").value || "").toLowerCase();
-  let clients = getClientsList();
+  let clients = await getClientsList();
   if (search)
     clients = clients.filter(
       (c) => c.name.toLowerCase().includes(search) || (c.phone || "").includes(search),
@@ -2068,9 +2227,9 @@ function renderClients() {
 }
 
 let currentClientKey = null;
-function openClientModal(encodedKey) {
+async function openClientModal(encodedKey) {
   currentClientKey = decodeURIComponent(encodedKey);
-  const client = getClientsList().find((c) => (c.phone || c.name) === currentClientKey);
+  const client = (await getClientsList()).find((c) => (c.phone || c.name) === currentClientKey);
   if (!client) return;
   document.getElementById("client-modal-name").textContent = client.name;
   document.getElementById("client-modal-summary").innerHTML =
@@ -2079,19 +2238,19 @@ function openClientModal(encodedKey) {
     `<div><b>Servicio preferido:</b> ${escapeHtml(client.preferredService)}</div>` +
     `<div><b>Última visita:</b> ${client.lastVisitDate}</div>` +
     `<div><b>Total gastado:</b> $${Number(client.totalSpent).toLocaleString("es-AR")}</div>`;
-  document.getElementById("client-modal-notes").value = getClientNotes()[currentClientKey] || "";
+  document.getElementById("client-modal-notes").value = (await getClientNotes())[currentClientKey] || "";
   document.getElementById("client-overlay").classList.add("active");
 }
 function closeClientModal() {
   document.getElementById("client-overlay").classList.remove("active");
 }
-function saveClientNote() {
-  const notes = getClientNotes();
-  notes[currentClientKey] = document.getElementById("client-modal-notes").value.trim();
-  saveClientNotes(notes);
+async function saveClientNote() {
+  await saveClientNoteDb(currentClientKey, document.getElementById("client-modal-notes").value.trim());
   closeClientModal();
   toast("Notas guardadas");
 }
+
+initSupabase();
 
 document
   .getElementById("svc-image")
@@ -2099,8 +2258,18 @@ document
 document
   .getElementById("pick-professional")
   .addEventListener("change", checkStep2Complete);
-window.addEventListener("hashchange", () =>
-  location.hash === "#admin" ? goAdmin() : goPublic(),
-);
-if (location.hash === "#admin") goAdmin();
+// Supabase redirige acá después de un link de "recuperar contraseña" con
+// #access_token=...&type=recovery en el hash (no con "#admin" literal), así
+// que hay que detectar ambos casos o el link manda a la página pública.
+const isAdminOrRecoveryHash = () =>
+  location.hash === "#admin" || location.hash.includes("type=recovery");
+window.addEventListener("hashchange", () => {
+  if (isAdminOrRecoveryHash()) goAdmin();
+  // Un hash vacío NO manda al sitio público acá: supabase-js limpia el
+  // hash solo (window.location.hash = "") apenas termina de procesar un
+  // link de recuperación, y eso no debe sacarte de la pantalla de "nueva
+  // contraseña". goPublic() ya se llama directo desde los botones que
+  // realmente quieren salir (Volver al sitio, Cerrar sesión).
+});
+if (isAdminOrRecoveryHash()) goAdmin();
 else renderPublic();

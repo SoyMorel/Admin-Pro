@@ -8,14 +8,20 @@
     />
     <title>Studio Reservas — Sistema de Turnos</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&display=swap"
       rel="stylesheet"
     />
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <!-- Loader de pantalla completa mientras carga Supabase/la sesión.
+         hidePageLoader() (app.js) lo saca apenas hay algo para mostrar. -->
+    <div id="page-loader"><div class="loader"></div></div>
+
     <!--
       La estructura se divide en tres zonas: sitio público, asistente de
       reservas y panel de administración. La interacción vive en app.js.
@@ -42,13 +48,23 @@
           <div class="brand">
             <span class="dot"></span><span id="nav-brand-name">Studio</span>
           </div>
+          <div class="nav-links">
+            <a href="#hero">Reservá online</a>
+            <a href="#servicios">Catálogo</a>
+            <a href="#portfolio">Portfolio</a>
+            <a href="#equipo">El equipo</a>
+            <a href="#opiniones">Reseñas</a>
+            <a href="#productos">Tienda</a>
+            <a href="#ubicacion">Encontranos</a>
+          </div>
           <button class="btn btn-gold btn-sm nav-cta" onclick="openBooking()">
             Reservar turno
           </button>
         </div>
       </nav>
 
-      <header class="hero">
+      <header class="hero" id="hero">
+        <div class="gallery" id="hero-gallery"></div>
         <div class="container hero-grid">
           <div>
             <span class="eyebrow">Reservá online</span>
@@ -64,7 +80,6 @@
               <a class="btn btn-ghost" href="#servicios">Ver servicios</a>
             </div>
           </div>
-          <div class="gallery" id="hero-gallery"></div>
         </div>
       </header>
 
@@ -113,13 +128,6 @@
                 onclick="setPortfolioFilter('Cortes')"
               >
                 Cortes
-              </button>
-              <button
-                class="filter-chip"
-                data-f="Equipo"
-                onclick="setPortfolioFilter('Equipo')"
-              >
-                Equipo
               </button>
               <button
                 class="filter-chip"
@@ -343,10 +351,6 @@
               onkeydown="if (event.key === 'Enter') tryAdminLogin();"
             />
           </div>
-          <div class="auth-mode-row">
-            <button class="filter-chip active" id="auth-login-mode" onclick="setAuthMode('login')">Ingresar</button>
-            <button class="filter-chip" id="auth-register-mode" onclick="setAuthMode('register')">Crear usuario</button>
-          </div>
           <span class="err-msg" id="admin-err"
             >No se pudo completar la operación. Revisá los datos.</span
           >
@@ -362,6 +366,7 @@
             class="btn btn-ghost btn-block"
             style="margin-top: 10px"
             onclick="requestPasswordReset()"
+            id="forgot-submit"
           >
             Recuperar contraseña
           </button>
@@ -395,7 +400,6 @@
             <option value="barberos">Barberos</option>
             <option value="stock">Stock</option>
             <option value="clientes">Clientes</option>
-            <option value="config">Configuración</option>
           </select>
         </div>
         <aside class="admin-sidebar">
@@ -426,7 +430,7 @@
             data-tab="landing"
             onclick="setAdminTab('landing')"
           >
-            🖼️ Landing
+            🖼️ Pagina principal
           </button>
           <button
             class="admin-tab-btn"
@@ -451,10 +455,12 @@
           </button>
           <button
             class="admin-tab-btn"
-            data-tab="config"
-            onclick="setAdminTab('config')"
+            id="tab-usuarios-btn"
+            data-tab="usuarios"
+            onclick="setAdminTab('usuarios')"
+            style="display: none"
           >
-            ⚙️ Configuración
+            👨‍💼 Usuarios
           </button>
           <div class="exit">
             <button class="admin-tab-btn" onclick="goPublic()">
@@ -482,7 +488,7 @@
                 <div class="label">Turnos hoy</div>
                 <div class="value" id="kpi-today">0</div>
               </div>
-              <div class="kpi-card">
+              <div class="kpi-card wa">
                 <div class="label">Servicio más vendido</div>
                 <div
                   class="value"
@@ -492,9 +498,13 @@
                   —
                 </div>
               </div>
-              <div class="kpi-card wa">
+              <div class="kpi-card danger">
                 <div class="label">Tasa de cancelación</div>
                 <div class="value" id="kpi-cancel">0%</div>
+              </div>
+              <div class="kpi-card gold">
+                <div class="label">Ticket promedio</div>
+                <div class="value" id="kpi-avg-ticket">$0</div>
               </div>
             </div>
             <div class="charts-grid">
@@ -505,6 +515,33 @@
               <div class="chart-card">
                 <h4>Ventas por categoría</h4>
                 <div class="wrap"><canvas id="chart-category"></canvas></div>
+              </div>
+            </div>
+            <div class="dashboard-lists-grid">
+              <div class="chart-card list-card">
+                <h4>Ranking de profesionales (este mes)</h4>
+                <div id="ranking-profesionales-list"></div>
+              </div>
+              <div class="chart-card list-card">
+                <h4>Clientes recurrentes (este mes)</h4>
+                <div id="recurring-clients-list"></div>
+              </div>
+              <div
+                class="stock-alert-card hidden"
+                id="dashboard-stock-alert-card"
+              >
+                <div class="stock-alert-heading">
+                  <strong>⚠ Stock bajo: requiere reposición</strong>
+                  <span id="dashboard-stock-alert-count"></span>
+                </div>
+                <div class="stock-alert-grid" id="dashboard-stock-alert-list"></div>
+                <button
+                  class="btn btn-ghost btn-sm"
+                  style="margin-top: 12px"
+                  onclick="setAdminTab('stock')"
+                >
+                  Ver stock completo
+                </button>
               </div>
             </div>
           </section>
@@ -616,8 +653,8 @@
                       <th>Servicio</th>
                       <th>Fecha / Hora</th>
                       <th>Profesional</th>
-                      <th>Precio</th>
-                      <th>Estado</th>
+                      <th class="col-center">Precio</th>
+                      <th class="col-center">Estado</th>
                       <th>Acciones</th>
                     </tr>
                   </thead>
@@ -658,69 +695,167 @@
 
           <!-- TAB: LANDING -->
           <section id="tab-landing" class="hidden">
-            <h1 class="page-title">Contenido de la landing</h1>
+            <h1 class="page-title">Página principal</h1>
             <p class="page-sub">
               Equipo, portfolio, productos, reseñas y preguntas frecuentes que
               se muestran en tu sitio público.
             </p>
 
-            <div class="settings-card">
-              <div class="toolbar" style="margin-bottom: 14px">
-                <h4 style="margin-bottom: 0">Equipo de barberos</h4>
-                <button class="btn btn-gold btn-sm" onclick="openTeamForm()">
-                  + Nuevo barbero
-                </button>
+            <div class="landing-grid">
+              <div class="landing-col">
+                <div class="settings-card">
+                  <div class="gallery-manager-head">
+                    <div>
+                      <h4>Portfolio de trabajos</h4>
+                      <p class="gallery-help">
+                        Subí fotos de cortes, del equipo o del local y
+                        asignales una categoría para que se puedan filtrar en
+                        la web.
+                      </p>
+                    </div>
+                    <span class="gallery-count" id="portfolio-count"
+                      >0 fotos</span
+                    >
+                  </div>
+                  <div id="portfolio-inputs"></div>
+                  <button
+                    class="btn btn-gallery-add"
+                    onclick="addPortfolioField()"
+                  >
+                    + Adjuntar foto
+                  </button>
+                </div>
+
+                <div class="settings-card">
+                  <h4>Reseñas de clientes</h4>
+                  <div id="testimonial-inputs"></div>
+                  <button
+                    class="btn btn-ghost btn-sm"
+                    onclick="addTestimonialField()"
+                  >
+                    + Agregar reseña
+                  </button>
+                </div>
               </div>
-              <div class="admin-services-grid" id="admin-team-grid"></div>
+
+              <div class="landing-col">
+                <div class="settings-card">
+                  <div class="toolbar" style="margin-bottom: 14px">
+                    <h4 style="margin-bottom: 0">Productos a la venta</h4>
+                    <button
+                      class="btn btn-gold btn-sm"
+                      onclick="openProductForm()"
+                    >
+                      + Nuevo producto
+                    </button>
+                  </div>
+                  <div class="admin-services-grid" id="admin-products-grid"></div>
+                </div>
+
+                <div class="settings-card">
+                  <div class="toolbar" style="margin-bottom: 14px">
+                    <h4 style="margin-bottom: 0">Equipo de barberos</h4>
+                    <button
+                      class="btn btn-gold btn-sm"
+                      onclick="openTeamForm()"
+                    >
+                      + Nuevo barbero
+                    </button>
+                  </div>
+                  <div class="admin-services-grid" id="admin-team-grid"></div>
+                </div>
+
+                <div class="settings-card">
+                  <h4>Preguntas frecuentes</h4>
+                  <div id="faq-inputs"></div>
+                  <button class="btn btn-ghost btn-sm" onclick="addFaqField()">
+                    + Agregar pregunta
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <h4>Datos del negocio</h4>
+              <div class="field">
+                <label>Nombre de la empresa</label
+                ><input type="text" id="cfg-name" />
+              </div>
+              <div class="field">
+                <label
+                  >WhatsApp de notificaciones (con código de país, sin +)</label
+                ><input
+                  type="text"
+                  id="cfg-whatsapp"
+                  placeholder="Ej: 5491122334455"
+                />
+              </div>
+              <div class="field">
+                <label>Título del Hero</label
+                ><input type="text" id="cfg-hero-title" />
+              </div>
+              <div class="field">
+                <label>Descripción del Hero</label
+                ><textarea id="cfg-hero-desc" rows="3"></textarea>
+              </div>
+              <div class="field">
+                <label>Dirección exacta</label
+                ><input
+                  type="text"
+                  id="cfg-address"
+                  placeholder="Ej: Av. Corrientes 1234, CABA"
+                />
+              </div>
+              <div class="field">
+                <label>Horario a mostrar en la barra superior</label
+                ><input
+                  type="text"
+                  id="cfg-schedule-text"
+                  placeholder="Ej: Lun a Sáb de 9 a 19hs"
+                />
+              </div>
+              <div class="field" style="display: flex; gap: 12px">
+                <div style="flex: 1">
+                  <label>Horario apertura</label
+                  ><input type="time" id="cfg-open" />
+                </div>
+                <div style="flex: 1">
+                  <label>Horario cierre</label
+                  ><input type="time" id="cfg-close" />
+                </div>
+              </div>
+              <button class="btn btn-gold" onclick="saveSettings()">
+                Guardar cambios
+              </button>
             </div>
 
             <div class="settings-card">
               <div class="gallery-manager-head">
                 <div>
-                  <h4>Portfolio de trabajos</h4>
+                  <h4>Galería de fotos del local</h4>
                   <p class="gallery-help">
-                    Subí fotos de cortes, del equipo o del local y asignales
-                    una categoría para que se puedan filtrar en la web.
+                    Estas fotos se usan de fondo en la landing: la primera en
+                    "Reservá online" y la segunda en "Reseñas". Se aceptan
+                    archivos JPG o PNG sin límite de cantidad.
                   </p>
                 </div>
-                <span class="gallery-count" id="portfolio-count">0 fotos</span>
+                <span class="gallery-count" id="gallery-count">0 fotos</span>
               </div>
-              <div id="portfolio-inputs"></div>
-              <button
-                class="btn btn-gallery-add"
-                onclick="addPortfolioField()"
-              >
-                + Adjuntar foto
+              <div id="gallery-inputs"></div>
+              <button class="btn btn-gallery-add" onclick="addGalleryField()">
+                + Adjuntar imagen
               </button>
-            </div>
-
-            <div class="settings-card">
-              <div class="toolbar" style="margin-bottom: 14px">
-                <h4 style="margin-bottom: 0">Productos a la venta</h4>
-                <button class="btn btn-gold btn-sm" onclick="openProductForm()">
-                  + Nuevo producto
+              <div style="margin-top: 14px">
+                <button class="btn btn-gold" onclick="saveSettings()">
+                  Guardar galería
                 </button>
               </div>
-              <div class="admin-services-grid" id="admin-products-grid"></div>
             </div>
 
-            <div class="settings-card">
-              <h4>Reseñas de clientes</h4>
-              <div id="testimonial-inputs"></div>
-              <button class="btn btn-ghost btn-sm" onclick="addTestimonialField()">
-                + Agregar reseña
-              </button>
-            </div>
-
-            <div class="settings-card">
-              <h4>Preguntas frecuentes</h4>
-              <div id="faq-inputs"></div>
-              <button class="btn btn-ghost btn-sm" onclick="addFaqField()">
-                + Agregar pregunta
-              </button>
-            </div>
-
-            <button class="btn btn-gold btn-block" onclick="saveLandingContent()">
+            <button
+              class="btn btn-gold btn-block landing-save-btn"
+              onclick="saveLandingContent()"
+            >
               Guardar contenido de la landing
             </button>
           </section>
@@ -929,18 +1064,10 @@
             </div>
           </section>
 
-          <!-- TAB: CLIENTES (CRM + inventario) -->
+          <!-- TAB: CLIENTES (CRM) -->
           <section id="tab-clientes" class="hidden">
-            <h1 class="page-title">Clientes e inventario</h1>
-            <p class="page-sub">
-              Historial de visitas por cliente y alertas de stock de tus
-              productos.
-            </p>
-
-            <div class="settings-card hidden" id="low-stock-card">
-              <h4 style="color: var(--danger)">⚠️ Stock bajo</h4>
-              <div class="admin-services-grid" id="low-stock-grid"></div>
-            </div>
+            <h1 class="page-title">Clientes</h1>
+            <p class="page-sub">Historial de visitas y ficha de cada cliente.</p>
 
             <div class="settings-card">
               <div class="toolbar" style="margin-bottom: 14px">
@@ -979,97 +1106,63 @@
             </div>
           </section>
 
-          <!-- TAB: CONFIG -->
-          <section id="tab-config" class="hidden">
-            <h1 class="page-title">Configuración del local</h1>
+          <!-- TAB: USUARIOS (solo visible para admins) -->
+          <section id="tab-usuarios" class="hidden">
+            <h1 class="page-title">Usuarios</h1>
             <p class="page-sub">
-              Datos generales, contacto y galería de fotos.
+              Crear, editar y eliminar cuentas de empleados y encargados.
             </p>
 
             <div class="settings-card">
-              <h4>Datos del negocio</h4>
+              <h4>Crear nuevo usuario</h4>
               <div class="field">
-                <label>Nombre de la empresa</label
-                ><input type="text" id="cfg-name" />
-              </div>
-              <div class="field">
-                <label
-                  >WhatsApp de notificaciones (con código de país, sin +)</label
-                ><input
-                  type="text"
-                  id="cfg-whatsapp"
-                  placeholder="Ej: 5491122334455"
-                />
+                <label>Correo</label>
+                <input type="email" id="new-user-email" placeholder="empleado@negocio.com" />
               </div>
               <div class="field">
-                <label>Título del Hero</label
-                ><input type="text" id="cfg-hero-title" />
+                <label>Contraseña temporal</label>
+                <input type="password" id="new-user-password" placeholder="Mín. 8 caracteres" />
               </div>
               <div class="field">
-                <label>Descripción del Hero</label
-                ><textarea id="cfg-hero-desc" rows="3"></textarea>
+                <label>Rol</label>
+                <select id="new-user-role">
+                  <option value="employee">Empleado</option>
+                  <option value="admin">Administrador</option>
+                </select>
               </div>
               <div class="field">
-                <label>Profesionales (separados por coma)</label
-                ><input
-                  type="text"
-                  id="cfg-professionals"
-                  placeholder="Ana, Bruno, Cualquiera disponible"
-                />
+                <label>Nombre para turnos (solo si es Empleado)</label>
+                <input type="text" id="new-user-professional-name" placeholder="Ej: Ana Torres — igual que en Configuración → Profesionales" />
               </div>
-              <div class="field">
-                <label>Dirección exacta</label
-                ><input
-                  type="text"
-                  id="cfg-address"
-                  placeholder="Ej: Av. Corrientes 1234, CABA"
-                />
-              </div>
-              <div class="field">
-                <label>Horario a mostrar en la barra superior</label
-                ><input
-                  type="text"
-                  id="cfg-schedule-text"
-                  placeholder="Ej: Lun a Sáb de 9 a 19hs"
-                />
-              </div>
-              <div class="field" style="display: flex; gap: 12px">
-                <div style="flex: 1">
-                  <label>Horario apertura</label
-                  ><input type="time" id="cfg-open" />
-                </div>
-                <div style="flex: 1">
-                  <label>Horario cierre</label
-                  ><input type="time" id="cfg-close" />
-                </div>
-              </div>
-              <button class="btn btn-gold" onclick="saveSettings()">
-                Guardar cambios
+              <button class="btn btn-gold" onclick="createUser()">
+                Crear usuario
               </button>
+              <span class="err-msg" id="user-err" style="display: none"></span>
             </div>
 
             <div class="settings-card">
-              <div class="gallery-manager-head">
-                <div>
-                  <h4>Galería de fotos del local</h4>
-                  <p class="gallery-help">
-                    Adjuntá todas las fotos que quieras mostrar en tu página. Se
-                    aceptan archivos JPG o PNG sin límite de cantidad.
-                  </p>
-                </div>
-                <span class="gallery-count" id="gallery-count">0 fotos</span>
-              </div>
-              <div id="gallery-inputs"></div>
-              <button class="btn btn-gallery-add" onclick="addGalleryField()">
-                + Adjuntar imagen
-              </button>
-              <div style="margin-top: 14px">
-                <button class="btn btn-gold" onclick="saveSettings()">
-                  Guardar galería
-                </button>
-              </div>
+              <h4>Usuarios activos</h4>
+              <div id="users-list"></div>
             </div>
           </section>
+        </main>
+      </div>
+
+      <!-- VISTA EMPLEADO: solo sus turnos de hoy, nada más -->
+      <div class="admin-shell hidden" id="employee-shell">
+        <main class="admin-main" style="max-width: 640px; margin: 0 auto; width: 100%">
+          <div class="toolbar">
+            <div>
+              <h1 class="page-title">Turnos de hoy</h1>
+              <p class="page-sub" style="margin-bottom: 0">
+                Estos son los turnos que te tocan hoy.
+              </p>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="logoutAdmin()">
+              🔒 Cerrar sesión
+            </button>
+          </div>
+          <div id="employee-turnos-list"></div>
         </main>
       </div>
     </div>
@@ -1309,8 +1402,21 @@
       </div>
     </div>
 
+
     <div class="toast" id="toast"></div>
 
+    <script>
+      // Configurar credenciales de Supabase si están disponibles.
+      // Obtenerlas desde: Supabase Dashboard → Settings → API
+      // URL: https://your-project.supabase.co
+      // Anon Key: (visible en el dashboard)
+      // 
+      // Configuración de Supabase (Plan 3: Supabase Auth)
+      window.SUPABASE_CONFIG = {
+        url: 'https://lzjezebbvzbdrmtgmphk.supabase.co',
+        key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6amV6ZWJidnpiZHJtdGdtcGhrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgwMTM3OTQsImV4cCI6MjEwMzU4OTc5NH0.ML8xniBuZSRImaCByI0yUFYkZ6Bj4jhunGh85sM9k7Y',
+      };
+    </script>
     <script src="app.js"></script>
   </body>
 </html>

@@ -2,12 +2,13 @@
   "name": "studio-reservas-admin",
   "private": true,
   "version": "1.0.0",
-  "description": "Studio Reservas with server-side authentication",
+  "description": "Studio Reservas — panel de turnos con Supabase (Auth + datos)",
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
     "audit": "node --check server.js && node --check app.js",
+    "bootstrap": "node scripts/bootstrap-admin.mjs",
     "db:migrate": "node scripts/run-sql.mjs",
     "db:migrate:all": "node scripts/migrate-all.mjs",
     "db:verify": "node scripts/verify-schema.mjs"
@@ -16,11 +17,10 @@
     "node": ">=20"
   },
   "dependencies": {
-    "cookie-parser": "^1.4.7",
+    "@supabase/supabase-js": "^2.38.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "helmet": "^8.0.0",
-    "nodemailer": "^9.0.5",
     "pg": "^8.23.0"
   }
 }

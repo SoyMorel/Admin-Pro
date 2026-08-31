@@ -1,19 +1,30 @@
-/* Variables globales y valores reutilizables del diseño. */
+/* Variables globales y valores reutilizables del diseño.
+   Look editorial: fondos oscuros y crema alternados en el sitio público,
+   esquinas rectas, líneas finas en vez de sombras. El panel admin (#admin-view)
+   reutiliza --card/--card-2 como superficies de trabajo — ahí sí conviene
+   una superficie propia, es una herramienta, no la landing. */
 :root {
-  --bg: #07080a; /* Fondo general */
-  --card: #12151c; /* Superficies principales */
-  --card-2: #171b24; /* Superficies secundarias */
-  --border: #232838; /* Bordes y divisores */
-  --gold: #d4af37; /* Color de accion principal */
+  --bg: #1c1c1c; /* Fondo oscuro principal (secciones públicas oscuras + shell admin) */
+  --bg-alt: #fffef7; /* Fondo crema — secciones públicas alternadas */
+  --card: #232323; /* Superficies del panel admin (oscuro, ligeramente más claro que --bg) */
+  --card-2: #2a2a2a; /* Superficies secundarias del panel admin */
+  --border: rgba(255, 254, 247, 0.14); /* Línea fina sobre fondo oscuro */
+  --border-on-alt: rgba(28, 28, 28, 0.14); /* Línea fina sobre fondo crema */
+  --gold: #d4af37; /* Color de acción principal */
+  --gold-muted: #9c7d1f; /* Dorado apagado — labels/eyebrows sobre fondo crema */
   --gold-soft: rgba(212, 175, 55, 0.14); /* Fondo suave dorado */
   --whatsapp: #25d366; /* Estado positivo y WhatsApp */
   --neon: #3b82f6; /* Estado informativo */
-  --text: #f2f2f0; /* Texto principal */
-  --text-dim: #9aa0ac; /* Texto secundario */
-  --text-faint: #5e6472; /* Texto auxiliar */
+  --text: #fffef7; /* Texto principal sobre fondo oscuro */
+  --text-on-alt: #1c1c1c; /* Texto principal sobre fondo crema */
+  --text-dim: #b7b6ac; /* Texto secundario sobre fondo oscuro */
+  --text-dim-on-alt: #55544c; /* Texto secundario sobre fondo crema */
+  --text-faint: #85847a; /* Texto auxiliar sobre fondo oscuro */
   --danger: #e5484d; /* Alertas y acciones destructivas */
-  --radius: 16px; /* Radio de tarjetas */
-  --radius-sm: 10px; /* Radio de controles */
+  --radius: 0px; /* Esquinas rectas — look editorial */
+  --radius-sm: 0px; /* Ídem, controles */
+  --radius-admin: 4px; /* El panel admin no necesita el mismo rigor editorial */
+  --section-pad: clamp(64px, 9vw, 120px); /* Padding vertical de secciones públicas */
 }
 * {
   box-sizing: border-box;
@@ -24,11 +35,23 @@ html {
   scroll-behavior: smooth;
 }
 body {
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: "Jost", sans-serif;
+  font-weight: 400;
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+}
+/* Titulares del sitio público en serif editorial. El admin usa Jost para
+   densidad de datos (ver reglas de #admin-view más abajo). */
+#public-view h1,
+#public-view h2,
+#public-view h3,
+#public-view .brand,
+.modal h3 {
+  font-family: "Playfair Display", serif;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 img {
   max-width: 100%;
@@ -51,6 +74,66 @@ a {
 .hidden {
   display: none !important;
 }
+/* Loader de pantalla completa (Uiverse by gharsh11032000, recoloreado con
+   la paleta dorada de la página). Vive fijo en #page-loader hasta que
+   hidePageLoader() (app.js) le suma .fade-out y lo saca del DOM. */
+#page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  transition: opacity 0.4s ease;
+}
+#page-loader.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+#page-loader .loader {
+  position: relative;
+  width: 5em;
+  height: 5em;
+  background: linear-gradient(
+    135deg,
+    var(--gold),
+    var(--gold-muted),
+    var(--gold)
+  );
+  animation: page-loader-spin 3s infinite;
+}
+#page-loader .loader::before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    var(--gold),
+    var(--gold-muted),
+    var(--gold)
+  );
+  transform: translate3d(0, 0, 0) scale(0.95);
+  filter: blur(20px);
+}
+@keyframes page-loader-spin {
+  0% {
+    transform: rotate(-45deg);
+  }
+  50% {
+    transform: rotate(-360deg);
+    border-radius: 50%;
+  }
+  100% {
+    transform: rotate(-45deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #page-loader .loader {
+    animation: none;
+  }
+}
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -65,47 +148,58 @@ a {
   padding: 0 20px;
 }
 .eyebrow {
-  font-size: 0.72rem;
-  letter-spacing: 0.18em;
+  font-size: 11px;
+  letter-spacing: 0.32em;
   text-transform: uppercase;
   color: var(--gold);
-  font-weight: 700;
-  margin-bottom: 10px;
+  font-weight: 500;
+  margin-bottom: 14px;
   display: block;
+}
+/* Sobre fondo crema (secciones alternadas), el dorado pleno pierde
+   contraste — usamos la variante apagada ahí. Ver .section-alt más abajo. */
+.section-alt .eyebrow {
+  color: var(--gold-muted);
 }
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 14px 22px;
-  border-radius: 999px;
-  font-weight: 700;
-  font-size: 0.92rem;
-  transition:
-    transform 0.15s ease,
-    opacity 0.15s ease;
+  padding: 15px 28px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-weight: 500;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  transition: all 0.25s ease;
   white-space: nowrap;
 }
 .btn:active {
   transform: scale(0.97);
 }
+/* Botón dorado: contorno que se rellena sólido al pasar el mouse — el
+   tratamiento general de la referencia (nav, hero, footer). Dentro del
+   modal de reserva y del panel admin se pisa más abajo con su propio
+   tratamiento (sólido), donde hace falta más peso visual. */
 .btn-gold {
-  background: linear-gradient(135deg, #e6c158, var(--gold));
-  color: #161207;
+  background: transparent;
+  border-color: var(--gold);
+  color: var(--gold);
 }
 .btn-gold:hover {
-  opacity: 0.92;
+  background: var(--gold);
+  color: var(--bg);
 }
 .btn-gallery-add {
-  background: linear-gradient(135deg, #e6c158, var(--gold));
-  color: #161207;
-  border: 1px solid #f0d477;
-  box-shadow: 0 6px 18px rgba(212, 175, 55, 0.2);
+  background: transparent;
+  border: 1px solid var(--gold);
+  color: var(--gold);
 }
 .btn-gallery-add:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 9px 24px rgba(212, 175, 55, 0.32);
+  background: var(--gold);
+  color: var(--bg);
 }
 .btn-ghost {
   background: transparent;
@@ -119,20 +213,28 @@ a {
 .btn-whatsapp {
   background: var(--whatsapp);
   color: #04120a;
+  border-color: var(--whatsapp);
+}
+.btn-whatsapp:hover {
+  opacity: 0.88;
 }
 .btn-danger {
-  background: rgba(229, 72, 77, 0.14);
+  background: transparent;
   color: var(--danger);
-  border: 1px solid rgba(229, 72, 77, 0.3);
+  border: 1px solid var(--danger);
+}
+.btn-danger:hover {
+  background: var(--danger);
+  color: var(--bg);
 }
 .btn-neon {
-  background: rgba(59, 130, 246, 0.14);
+  background: transparent;
   color: var(--neon);
-  border: 1px solid rgba(59, 130, 246, 0.3);
+  border: 1px solid var(--neon);
 }
 .btn-sm {
-  padding: 8px 14px;
-  font-size: 0.78rem;
+  padding: 9px 16px;
+  font-size: 0.68rem;
 }
 .btn-block {
   width: 100%;
@@ -141,30 +243,62 @@ a {
   opacity: 0.4;
   pointer-events: none;
 }
-/* Barra superior de datos rápidos (horario, dirección, whatsapp). */
+/* Panel admin: acá sí conviene un botón sólido y directo — es una
+   herramienta de trabajo, prioriza que la acción principal se note. */
+#admin-view .btn-gold,
+#admin-view .btn-gallery-add {
+  background: var(--gold);
+  color: #161207;
+  border-color: var(--gold);
+}
+#admin-view .btn-gold:hover,
+#admin-view .btn-gallery-add:hover {
+  opacity: 0.85;
+  background: var(--gold);
+  color: #161207;
+}
+/* Modal de reserva y formularios modales: tarjeta clara, botón de
+   confirmar sólido oscuro que pasa a dorado en hover. */
+.modal .btn-gold {
+  background: var(--text-on-alt);
+  color: var(--gold);
+  border-color: var(--text-on-alt);
+}
+.modal .btn-gold:hover {
+  background: var(--gold);
+  color: var(--text-on-alt);
+  border-color: var(--gold);
+}
+/* Barra superior de datos rápidos (horario, dirección, whatsapp).
+   Oculta a pedido — se mantiene en el DOM (display:none, no display
+   removido del HTML) porque app.js escribe estos campos en cada carga
+   de la página vía renderInfoBar(); borrar el elemento rompería eso. */
 .info-bar {
-  background: var(--card-2);
+  display: none;
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
-  font-size: 0.76rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--text-dim);
 }
 .info-bar-row {
   display: flex;
   align-items: center;
   gap: 22px;
-  padding: 8px 0;
+  padding: 11px 0;
   flex-wrap: wrap;
 }
 .info-item {
   white-space: nowrap;
 }
 .info-wa {
-  color: var(--whatsapp);
-  font-weight: 700;
+  color: var(--gold);
+  font-weight: 500;
   margin-left: auto;
 }
 .info-wa:hover {
-  text-decoration: underline;
+  color: var(--text);
 }
 @media (max-width: 640px) {
   .info-bar-row {
@@ -179,68 +313,109 @@ a {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(7, 8, 10, 0.85);
-  backdrop-filter: blur(14px);
+  background: rgba(28, 28, 28, 0.92);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
 .public-nav .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 0;
+  padding: 22px 0;
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-weight: 800;
-  font-size: 1.05rem;
+  gap: 12px;
+  font-weight: 500;
+  font-size: 1.3rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .brand .dot {
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--gold);
-  box-shadow: 0 0 12px var(--gold);
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 30px;
+}
+.nav-links a {
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+.nav-links a:hover {
+  color: var(--gold);
+}
+@media (max-width: 980px) {
+  .nav-links {
+    display: none;
+  }
 }
 .hero {
-  padding: 64px 0 40px;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 96px 0 40px;
   position: relative;
   overflow: hidden;
+  scroll-margin-top: 90px;
 }
+.hero .container {
+  width: 100%;
+}
+/* Overlay oscuro sobre la foto de fondo (la galería, ver .gallery más abajo)
+   para que el texto centrado se lea bien sin importar la imagen. */
 .hero::before {
   content: "";
   position: absolute;
-  top: -140px;
-  right: -120px;
-  width: 420px;
-  height: 420px;
-  background: radial-gradient(circle, var(--gold-soft), transparent 70%);
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(28, 28, 28, 0.6),
+    rgba(28, 28, 28, 0.85) 65%,
+    var(--bg) 100%
+  );
+  z-index: 1;
   pointer-events: none;
 }
 .hero-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 34px;
   position: relative;
-  z-index: 1;
+  z-index: 2;
+  max-width: 720px;
+  margin: 0 auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 .hero h1 {
-  font-size: clamp(2rem, 6vw, 3.1rem);
-  font-weight: 800;
-  line-height: 1.08;
-  margin-bottom: 16px;
+  font-size: clamp(2.4rem, 6.5vw, 4.2rem);
+  font-weight: 500;
+  line-height: 1.12;
+  margin-bottom: 20px;
 }
 .hero h1 em {
-  font-style: normal;
+  font-style: italic;
   color: var(--gold);
 }
 .hero p.desc {
   color: var(--text-dim);
-  font-size: 1.02rem;
+  font-size: 1.05rem;
   line-height: 1.6;
   max-width: 520px;
-  margin-bottom: 26px;
+  margin: 0 auto 30px;
 }
 .hero-actions,
 .row-actions {
@@ -248,61 +423,69 @@ a {
   gap: 12px;
   flex-wrap: wrap;
 }
+.hero-actions {
+  justify-content: center;
+}
+/* La galería es la imagen de fondo del hero, a pantalla completa detrás
+   del contenido (ver .hero::before para el degradé oscuro por encima).
+   Hijo directo de .hero (no de .hero-grid, que es angosto y centrado) para
+   que el inset:0 llene toda la sección y no solo la columna de texto. */
 .gallery {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
 }
 .gallery-main {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: 340px;
+  height: 100%;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card-2);
+  border: none;
+  border-radius: 0;
+  background: var(--bg);
 }
+/* Todas las fotos apiladas una sobre otra; startHeroCarousel() (app.js)
+   alterna la clase .active para el crossfade automático. */
 .gallery-main img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: opacity 0.2s ease;
+  opacity: 0;
+  transition: opacity 1.4s ease;
 }
-.gallery-thumbnails {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px 2px 6px;
-}
-.gallery-thumbnail {
-  width: 72px;
-  height: 54px;
-  flex: 0 0 auto;
-  padding: 0;
-  overflow: hidden;
-  border: 2px solid transparent;
-  border-radius: 8px;
-  background: var(--card-2);
-  opacity: 0.55;
-  transition:
-    border-color 0.2s ease,
-    opacity 0.2s ease,
-    transform 0.2s ease;
-}
-.gallery-thumbnail:hover,
-.gallery-thumbnail.active {
-  border-color: var(--gold);
+.gallery-main img.active {
   opacity: 1;
 }
-.gallery-thumbnail.active {
-  transform: translateY(-2px);
-}
-.gallery-thumbnail img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+@media (prefers-reduced-motion: reduce) {
+  .gallery-main img {
+    transition: none;
+  }
 }
 .section {
-  padding: 56px 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: var(--section-pad) 0;
+  background: var(--bg);
+  scroll-margin-top: 90px;
+}
+.section .container {
+  width: 100%;
+}
+/* Fondo crema alternado (look editorial de la referencia). Redefine las
+   variables de color/borde dentro de su alcance — todo lo que ya usa
+   var(--text-dim)/var(--border)/etc. se re-tematiza solo, sin tocar cada
+   selector hijo. */
+.section-alt {
+  background: var(--bg-alt);
+  color: var(--text-on-alt);
+  --text: var(--text-on-alt);
+  --text-dim: var(--text-dim-on-alt);
+  --text-faint: var(--text-dim-on-alt);
+  --border: var(--border-on-alt);
 }
 .section-head,
 .toolbar {
@@ -314,8 +497,8 @@ a {
   gap: 12px;
 }
 .section-head h2 {
-  font-size: clamp(1.5rem, 3.5vw, 2rem);
-  font-weight: 800;
+  font-size: clamp(1.7rem, 4vw, 2.6rem);
+  font-weight: 500;
 }
 .services-grid,
 .admin-services-grid {
@@ -378,6 +561,24 @@ a {
   color: var(--text-dim);
   font-size: 0.8rem;
 }
+/* Catálogo de servicios: grid de tarjetas, 2 columnas fijas (imagen
+   arriba, categoría/título/precio abajo) — usa el mismo look que
+   .service-card ya trae de la regla base (fondo --card, borde fino, sin
+   radio por --radius:0). Solo se fuerza el número de columnas y un poco
+   más de alto en la foto. */
+#servicios .services-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+}
+#servicios .service-card .img {
+  height: 200px;
+}
+@media (max-width: 640px) {
+  #servicios .services-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Combos y packs destacados (reutiliza .services-grid / .service-card). */
 .combos-grid .service-card {
   border-color: rgba(212, 175, 55, 0.4);
@@ -405,17 +606,29 @@ a {
   columns: 4 220px;
   column-gap: 10px;
 }
+/* Timing de la animación nativa de reacomodo (View Transitions) al cambiar
+   de filtro — el default del navegador es .25s, esto lo hace más suave. */
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 0.45s;
+  animation-timing-function: ease;
+}
 .portfolio-item {
+  position: relative;
   break-inside: avoid;
   margin-bottom: 10px;
-  border: 3px solid #fff;
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: 0;
   overflow: hidden;
   background: var(--card-2);
   transition:
-    transform 0.2s ease,
-    opacity 0.2s ease;
+    transform 0.35s ease,
+    opacity 0.35s ease;
 }
+/* Tiene que salir del flujo de verdad (display:none) para que las demás
+   fotos reacomoden el hueco — View Transitions (ver setPortfolioFilter en
+   app.js) es lo que convierte este cambio brusco en una animación suave de
+   fundido + reacomodo, no esta regla. */
 .portfolio-item.filtered-out {
   display: none;
 }
@@ -425,6 +638,39 @@ a {
 }
 .portfolio-item:hover {
   transform: translateY(-3px);
+}
+/* Overlay con degradé oscuro + label de la categoría en mayúscula, solo al
+   pasar el mouse. Usa el data-category que ya trae cada item desde app.js. */
+.portfolio-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 45%, rgba(28, 28, 28, 0.88));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  z-index: 1;
+}
+.portfolio-item::after {
+  content: attr(data-category);
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  z-index: 2;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #fffef7;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+.portfolio-item:hover::before,
+.portfolio-item:hover::after {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 /* Equipo de barberos. */
@@ -458,6 +704,36 @@ a {
   margin-bottom: 14px;
   padding: 0 14px;
 }
+/* Sitio público: sin card, foto con borde fino, rol en mayúscula chica. */
+#equipo .team-grid {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 36px 28px;
+}
+#equipo .team-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding-bottom: 0;
+}
+#equipo .team-card .photo {
+  height: 260px;
+  border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+#equipo .team-card h3 {
+  font-size: 1.2rem;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+#equipo .team-card .specialty {
+  font-size: 0.68rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  margin-bottom: 18px;
+  padding: 0;
+}
 
 /* Testimonios con puntuación de estrellas. */
 .testimonials-grid {
@@ -486,6 +762,75 @@ a {
 .testimonial-card .author {
   font-weight: 700;
   font-size: 0.85rem;
+}
+/* Foto de fondo oscurecida (segunda foto de la galería del panel, ver
+   renderPublic() en app.js) con background-attachment:fixed — la imagen
+   queda fija en pantalla mientras el resto de la página scrollea, efecto
+   parallax. Sin foto cargada, background-image queda vacío y se ve el
+   var(--bg) sólido de .section como siempre. */
+#opiniones {
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+/* Sitio público: cita centrada sin card, en un carrusel de deriva continua
+   (va y vuelve, infinito) — el porcentaje en el keyframe es relativo al
+   ancho propio de la fila, así funciona sea cual sea la cantidad de
+   reseñas cargadas, sin medir nada por JS. Se pausa al pasar el mouse. */
+#opiniones .container {
+  overflow: hidden;
+}
+#opiniones .testimonials-grid {
+  display: flex;
+  width: fit-content;
+  gap: 150px;
+  grid-template-columns: none;
+  animation: testimonialDrift 28s ease-in-out infinite alternate;
+}
+#opiniones .testimonials-grid:hover {
+  animation-play-state: paused;
+}
+@keyframes testimonialDrift {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-32%);
+  }
+}
+#opiniones .testimonial-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  flex-shrink: 0;
+  width: 360px;
+  text-align: center;
+}
+#opiniones .stars {
+  font-size: 1rem;
+  letter-spacing: 3px;
+  margin-bottom: 18px;
+}
+#opiniones .testimonial-card p {
+  font-family: "Playfair Display", serif;
+  font-style: italic;
+  font-size: 1.3rem;
+  line-height: 1.55;
+  color: var(--text);
+  margin-bottom: 22px;
+}
+#opiniones .testimonial-card .author {
+  font-weight: 500;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+}
+@media (prefers-reduced-motion: reduce) {
+  #opiniones .testimonials-grid {
+    animation: none;
+  }
 }
 
 /* Productos a la venta. */
@@ -518,6 +863,65 @@ a {
   align-items: center;
   justify-content: space-between;
   margin-top: 12px;
+}
+
+/* Tienda: mismo criterio editorial que Servicios (línea fina en vez de
+   card pesada), pero conserva el grid — el catálogo de productos necesita
+   comparar varias fotos a la vez, a diferencia de la lista de Servicios. */
+#productos .products-grid {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 40px 28px;
+}
+#productos .product-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+}
+#productos .product-card .img {
+  height: 240px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background-color: var(--card-2);
+  background-size: cover;
+  margin-bottom: 18px;
+  transition: border-color 0.3s ease, transform 0.3s ease;
+}
+#productos .product-card:hover .img {
+  border-color: var(--gold);
+  transform: scale(1.03);
+}
+#productos .product-card .body {
+  padding: 0;
+}
+#productos .product-card h3 {
+  font-size: 0.92rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding-bottom: 14px;
+  border-bottom: 1px dotted var(--border);
+  transition: color 0.25s ease;
+}
+#productos .product-card:hover h3 {
+  color: var(--gold);
+}
+#productos .product-card .meta {
+  margin-top: 14px;
+}
+#productos .product-card .price {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--gold);
+}
+#productos .product-card .btn-whatsapp {
+  background: transparent;
+  border: 1px solid var(--whatsapp);
+  color: var(--whatsapp);
+}
+#productos .product-card .btn-whatsapp:hover {
+  background: var(--whatsapp);
+  color: #04120a;
 }
 
 /* Ubicación y preguntas frecuentes. */
@@ -580,6 +984,31 @@ a {
   .portfolio-masonry {
     columns: 2 160px;
   }
+}
+/* Ubicación: mismo criterio editorial — el mapa mantiene su borde fino,
+   el FAQ pasa de cajas con fondo a una lista con línea divisoria. */
+#ubicacion .location-grid {
+  gap: 48px;
+}
+#ubicacion .map-card iframe {
+  border-radius: 0;
+}
+#ubicacion .faq-list {
+  gap: 0;
+}
+#ubicacion .faq-item {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 20px 0;
+}
+#ubicacion .faq-item .q {
+  font-weight: 500;
+  font-size: 1.08rem;
+}
+#ubicacion .faq-item .a {
+  font-size: 0.92rem;
 }
 
 /* Checkbox del formulario de servicio (combo). */
@@ -823,7 +1252,105 @@ footer {
   gap: 10px;
   margin-top: 22px;
 }
-/* Panel de administración: login, navegación y contenido. */
+/* Wizard de reserva (público): mismo criterio editorial que el resto del
+   sitio — esquinas rectas, líneas finas en vez de cajas rellenas. Se
+   escopea a #booking-overlay porque .modal/.field/.pick-item/.time-chip
+   son compartidos con los modales del panel admin (walk-in, servicio,
+   barbero, producto, cliente), que se rediseñan en su propia etapa. */
+#booking-overlay .modal {
+  border-radius: 0;
+}
+#booking-overlay .close-x {
+  border-radius: 0;
+  background: transparent;
+  border: 1px solid var(--border);
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+#booking-overlay .close-x:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#booking-overlay .steps-track span {
+  border-radius: 0;
+}
+#booking-overlay .field label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+#booking-overlay .field input,
+#booking-overlay .field select {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 10px 2px;
+}
+#booking-overlay .field input:focus,
+#booking-overlay .field select:focus {
+  border-bottom-color: var(--gold);
+}
+#booking-overlay .field select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--gold) 50%),
+    linear-gradient(135deg, var(--gold) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 28px;
+}
+#booking-overlay .field select option {
+  background: var(--card);
+  color: var(--text);
+}
+#booking-overlay .pick-item {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  border-left: 2px solid transparent;
+  padding: 14px 12px 14px 14px;
+  transition: border-left-color 0.2s ease;
+}
+#booking-overlay .pick-item.selected {
+  background: transparent;
+  border-left-color: var(--gold);
+}
+#booking-overlay .pick-item.selected .t {
+  color: var(--gold);
+}
+#booking-overlay .time-chip {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 0;
+}
+#booking-overlay .time-chip.selected {
+  background: transparent;
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#booking-overlay .summary-box {
+  border-radius: 0;
+}
+/* Panel de administración: login, navegación y contenido.
+   Es una herramienta de trabajo, no la landing — recupera esquinas con
+   radio (--radius-admin) en vez del look editorial sin bordes redondeados
+   del sitio público. Se re-escopean las variables --radius/--radius-sm acá
+   (mismo truco que .section-alt) para no tener que tocar cada regla que
+   ya las usa (kpi-card, table-wrap, badges, inputs, botones, etc.). Los
+   modales del admin (walk-in/servicio/barbero/producto/cliente) quedan
+   fuera del DOM de #admin-view, así que se listan aparte. */
+#admin-view,
+#walkin-overlay,
+#service-overlay,
+#team-overlay,
+#product-overlay,
+#client-overlay {
+  --radius: var(--radius-admin);
+  --radius-sm: var(--radius-admin);
+}
 .admin-login {
   min-height: 100vh;
   display: flex;
@@ -835,9 +1362,11 @@ footer {
   padding: 34px;
   width: 100%;
   max-width: 380px;
+  border-top: 3px solid var(--gold);
 }
 .login-card h2 {
   font-size: 1.3rem;
+  font-weight: 600;
   margin-bottom: 6px;
 }
 .login-card p {
@@ -877,15 +1406,22 @@ footer {
   gap: 10px;
   padding: 12px 14px;
   border-radius: var(--radius-sm);
+  border-left: 2px solid transparent;
   color: var(--text-dim);
   font-weight: 600;
   font-size: 0.88rem;
   background: transparent;
   width: 100%;
   text-align: left;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.admin-tab-btn:hover {
+  background: var(--card-2);
+  color: var(--text);
 }
 .admin-tab-btn.active {
   background: var(--gold-soft);
+  border-left-color: var(--gold);
   color: var(--gold);
 }
 .admin-sidebar .exit {
@@ -893,7 +1429,7 @@ footer {
 }
 .admin-main {
   flex: 1;
-  padding: 26px 22px 60px;
+  padding: 80px 100px 100px;
   overflow-x: hidden;
 }
 .admin-topbar {
@@ -933,6 +1469,19 @@ footer {
 }
 .kpi-card {
   padding: 18px;
+  border-top: 3px solid var(--border);
+}
+.kpi-card.gold {
+  border-top-color: var(--gold);
+}
+.kpi-card.neon {
+  border-top-color: var(--neon);
+}
+.kpi-card.wa {
+  border-top-color: var(--whatsapp);
+}
+.kpi-card.danger {
+  border-top-color: var(--danger);
 }
 .kpi-card .label {
   font-size: 0.74rem;
@@ -973,6 +1522,84 @@ footer {
   height: 250px;
   position: relative;
 }
+.dashboard-lists-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.dashboard-lists-grid .stock-alert-card {
+  margin-bottom: 0;
+}
+.dashboard-lists-grid .stock-alert-grid {
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+}
+.dashboard-lists-grid .stock-alert-item {
+  padding: 8px;
+  gap: 4px;
+}
+.dashboard-lists-grid .stock-alert-item strong {
+  font-size: 1rem;
+}
+.dashboard-lists-grid .stock-alert-item .btn-sm {
+  padding: 6px 8px;
+  font-size: 0.6rem;
+}
+.chart-card.list-card {
+  height: auto;
+}
+.rank-item,
+.recurring-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.rank-item:last-child,
+.recurring-item:last-child {
+  border-bottom: none;
+}
+.rank-item .rank-num {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+}
+.rank-item .rank-name,
+.recurring-item .rec-name {
+  flex: 1;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.rank-item .rank-stat {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  text-align: right;
+}
+.recurring-item .rec-phone {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+#ranking-profesionales-list:empty::after,
+#recurring-clients-list:empty::after {
+  content: "Todavía no hay datos suficientes este mes.";
+  color: var(--text-faint);
+  font-size: 0.82rem;
+}
+@media (max-width: 900px) {
+  .dashboard-lists-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .filter-row {
   display: flex;
   gap: 8px;
@@ -987,11 +1614,38 @@ footer {
   background: var(--card);
   border: 1px solid var(--border);
   color: var(--text-dim);
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+.filter-chip:not(.active):hover {
+  border-color: var(--gold);
+  color: var(--text);
 }
 .filter-chip.active {
   background: var(--gold);
   color: #161207;
   border-color: var(--gold);
+}
+/* Sitio público: filtros como botones de texto, sin píldora — el admin
+   (turnos, servicios, etc.) mantiene su tratamiento de píldora funcional. */
+#public-view .filter-row {
+  gap: 26px;
+}
+#public-view .filter-chip {
+  padding: 4px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
+}
+#public-view .filter-chip.active {
+  background: transparent;
+  color: var(--gold);
+  border-bottom-color: var(--gold);
 }
 .table-wrap {
   overflow-x: auto;
@@ -1015,6 +1669,9 @@ td {
   border-bottom: 1px solid var(--border);
   font-size: 0.86rem;
   vertical-align: middle;
+}
+.col-center {
+  text-align: center;
 }
 .badge {
   padding: 5px 11px;
@@ -1047,6 +1704,126 @@ td {
   border-radius: 8px;
   font-size: 0.75rem;
 }
+/* Selector de estado del turno: 1 ícono colapsado que se abre en 4 al
+   hacer clic (ver toggleStatusPicker en app.js). El slot reserva siempre
+   el mismo espacio (38x30) en la celda de la tabla; la fila de botones
+   pasa a position:absolute sobre el slot al expandirse/cerrarse, así
+   crece y anima por encima del contenido en vez de correr la columna. */
+.status-picker-slot {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 30px;
+  vertical-align: middle;
+}
+.status-picker {
+  display: inline-flex;
+  gap: 4px;
+}
+.status-picker-slot.expanded .status-picker,
+.status-picker-slot.closing .status-picker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+}
+.status-icon-btn {
+  width: 38px;
+  height: 30px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  transition: transform 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.status-picker-slot:not(.expanded) .status-icon-btn:hover {
+  transform: scale(1.08);
+}
+/* Botones expandidos: efecto acordeón (Uiverse by joe-watson-sbf) — cada
+   ícono crece al pasar el mouse (sin rotar). El color y el glifo de cada
+   botón no cambian, solo se le suma esta interacción. */
+.status-picker-slot.expanded .status-icon-btn {
+  width: auto;
+  flex: 1;
+  overflow: hidden;
+  transition: flex 0.5s;
+}
+.status-picker-slot.expanded .status-icon-btn:hover {
+  flex: 4;
+}
+.status-icon-btn.status-pendiente {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.status-icon-btn.status-confirmado {
+  color: var(--neon);
+  border-color: var(--neon);
+}
+.status-icon-btn.status-atendido {
+  color: var(--whatsapp);
+  border-color: var(--whatsapp);
+}
+.status-icon-btn.status-cancelado {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+/* Al expandir el selector, los 4 íconos entran de a uno, izquierda a
+   derecha, con un ease de sobrepaso suave (efecto "premium"). Se anima
+   solo al insertarse en el DOM (toggleStatusPicker reemplaza el
+   innerHTML), no hace falta disparar la animación a mano. */
+.status-picker-slot.expanded .status-icon-btn {
+  animation: statusBtnIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.status-picker-slot.expanded .status-icon-btn:nth-child(1) {
+  animation-delay: 0s;
+}
+.status-picker-slot.expanded .status-icon-btn:nth-child(2) {
+  animation-delay: 0.07s;
+}
+.status-picker-slot.expanded .status-icon-btn:nth-child(3) {
+  animation-delay: 0.14s;
+}
+.status-picker-slot.expanded .status-icon-btn:nth-child(4) {
+  animation-delay: 0.21s;
+}
+@keyframes statusBtnIn {
+  from {
+    opacity: 0;
+    transform: translateX(-10px) scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+/* Al elegir un estado, los 4 íconos se desvanecen antes de que
+   selectStatus() (app.js) aplique el cambio real — así la salida también
+   queda smooth en vez de que renderTurnos() los reemplace de golpe. */
+.status-picker-slot.closing .status-icon-btn {
+  animation: statusBtnOut 0.2s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+@keyframes statusBtnOut {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.75);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-picker-slot.expanded .status-icon-btn,
+  .status-picker-slot.closing .status-icon-btn {
+    animation: none;
+  }
+}
 .empty-state {
   padding: 50px 20px;
   text-align: center;
@@ -1075,6 +1852,11 @@ td {
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 700;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.view-switch-btn:not(.active):hover {
+  color: var(--text);
+  background: var(--card-2);
 }
 .view-switch-btn.active {
   background: var(--gold);
@@ -1136,6 +1918,10 @@ td {
   background: var(--card);
   cursor: pointer;
   font-size: 0.82rem;
+  transition: background 0.2s ease;
+}
+.agenda-chip:hover {
+  background: var(--card-2);
 }
 .agenda-chip .info b {
   display: block;
@@ -1210,6 +1996,10 @@ td {
   margin-bottom: 4px;
   cursor: pointer;
   line-height: 1.3;
+  transition: filter 0.2s ease;
+}
+.week-chip:hover {
+  filter: brightness(1.25);
 }
 .week-chip.status-pendiente {
   border-left-color: var(--gold);
@@ -1254,6 +2044,64 @@ td {
 .settings-card {
   padding: 22px;
   margin-bottom: 18px;
+}
+/* Página principal (Landing): dos columnas independientes — Portfolio +
+   Reseñas a la izquierda, Productos + Equipo + Preguntas frecuentes a la
+   derecha — cada una apila sus tarjetas por altura real (no una grilla de
+   filas parejas), para que se vea como un tablero tipo Pinterest/masonry. */
+.landing-grid {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+.landing-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.landing-grid .settings-card {
+  margin-bottom: 0;
+}
+#tab-landing .settings-card {
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+#tab-landing .settings-card:hover {
+  border-color: var(--gold);
+  box-shadow: 0 0 24px rgba(212, 175, 55, 0.16);
+}
+@media (max-width: 860px) {
+  .landing-grid {
+    flex-direction: column;
+  }
+}
+/* Flota sobre el contenido mientras se scrollea la pestaña, para no tener
+   que bajar hasta el final de una página ya bastante larga. */
+/* position:sticky no "pegaba" acá porque .admin-main tiene overflow-x:hidden
+   (necesario para el resto del panel) y eso lo vuelve su propio contenedor
+   de scroll en algunos navegadores, así que la barra lateral (sticky,
+   height:100vh) terminaba ganando el cálculo. position:fixed anclado al
+   ancho de la columna de contenido es más predecible acá. */
+.landing-save-btn {
+  position: fixed;
+  left: calc(230px + 36px);
+  right: 36px;
+  bottom: 24px;
+  z-index: 20;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+@media (max-width: 860px) {
+  .landing-save-btn {
+    left: 20px;
+    right: 20px;
+  }
+}
+/* Espacio extra abajo para que la última tarjeta no quede tapada por el
+   botón flotante al llegar al final del scroll. */
+#tab-landing {
+  padding-bottom: 90px;
 }
 .settings-card h4 {
   font-size: 1rem;
@@ -1343,6 +2191,11 @@ td {
   background: var(--card-2);
   border: 1px solid var(--border);
   color: var(--text-dim);
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+.icon-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
 }
 .image-upload-preview {
   display: flex;
@@ -1511,7 +2364,7 @@ td {
     display: flex;
   }
   .admin-main {
-    padding: 18px 14px 60px;
+    padding: 24px 20px 60px;
   }
 }
 @media (max-width: 800px) {
@@ -1523,15 +2376,5 @@ td {
   .gallery-manager-head {
     flex-direction: column;
     gap: 10px;
-  }
-  .gallery {
-    gap: 10px;
-  }
-  .gallery-main {
-    height: 260px;
-  }
-  .gallery-thumbnail {
-    width: 64px;
-    height: 48px;
   }
 }
