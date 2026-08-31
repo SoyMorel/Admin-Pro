@@ -1180,21 +1180,24 @@ async function openWalkinForm() {
   document.getElementById("walkin-attended").checked = false;
   renderWalkinTimeOptions();
 }
-function onWalkinServiceChange() {}
 async function renderWalkinTimeOptions() {
-  const slots = await generateAgendaSlots();
   const dateVal = document.getElementById("walkin-date").value;
-  const taken = (await getBookings())
-    .filter((b) => b.date === dateVal && b.status !== "cancelado")
-    .map((b) => b.time);
+  const serviceId = document.getElementById("walkin-service").value;
+  const service = (await getServices()).find((s) => s.id === serviceId);
+  const professional = document.getElementById("walkin-professional").value;
+  const team = await getTeam();
+  const qualified = team
+    .filter((t) => !t.service_ids?.length || t.service_ids.includes(serviceId))
+    .map((t) => t.name);
+  const slots = await getAvailableSlots(dateVal, professional, service?.duration || 30, qualified);
   const sel = document.getElementById("walkin-time");
   sel.innerHTML = slots
-    .map((s) => `<option value="${s}" ${taken.includes(s) ? "disabled" : ""}>${s}${taken.includes(s) ? " (ocupado)" : ""}</option>`)
+    .map((s) => `<option value="${s.time}" ${s.available ? "" : "disabled"}>${s.time}${s.available ? "" : " (ocupado)"}</option>`)
     .join("");
   if (dateVal === new Date().toISOString().slice(0, 10)) {
     const nowTime = new Date().toTimeString().slice(0, 5);
-    const closest = slots.find((s) => s >= nowTime && !taken.includes(s));
-    if (closest) sel.value = closest;
+    const closest = slots.find((s) => s.time >= nowTime && s.available);
+    if (closest) sel.value = closest.time;
   }
 }
 function closeWalkinForm() {
@@ -1202,7 +1205,7 @@ function closeWalkinForm() {
 }
 async function saveWalkin() {
   const service = (await getServices()).find((s) => s.id === document.getElementById("walkin-service").value);
-  const professional = document.getElementById("walkin-professional").value;
+  let professional = document.getElementById("walkin-professional").value;
   const date = document.getElementById("walkin-date").value;
   const time = document.getElementById("walkin-time").value;
   const name = document.getElementById("walkin-name").value.trim();
@@ -1220,11 +1223,27 @@ async function saveWalkin() {
     toast("Elegí fecha y hora");
     return;
   }
+  if (!professional || professional === "Cualquiera disponible") {
+    const team = await getTeam();
+    const qualified = team
+      .filter((t) => !t.service_ids?.length || t.service_ids.includes(service.id))
+      .map((t) => t.name);
+    const slots = await getAvailableSlots(date, null, service.duration || 30, qualified);
+    const slot = slots.find((s) => s.time === time);
+    const free = slot?.freeProfessionals || [];
+    if (!free.length) {
+      toast("Ese horario ya no está disponible, elegí otro");
+      renderWalkinTimeOptions();
+      return;
+    }
+    professional = free[Math.floor(Math.random() * free.length)];
+  }
   const b = await sbInsert("bookings", {
     service_id: service.id,
     service_title: service.title,
     category: service.category,
     price: service.price,
+    duration: service.duration,
     date,
     time,
     professional,
@@ -1232,7 +1251,11 @@ async function saveWalkin() {
     client_phone: phone || "-",
     status: attended ? "atendido" : "confirmado",
   });
-  if (!b) return;
+  if (!b) {
+    toast("Ese horario se acaba de ocupar, elegí otro");
+    renderWalkinTimeOptions();
+    return;
+  }
   closeWalkinForm();
   renderTurnos();
   toast("Walk-in registrado");
