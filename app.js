@@ -107,7 +107,7 @@ const svcToDb = (s) => ({ title: s.title, price: s.price, duration: s.duration, 
 
 const mapBooking = (r) => ({
   id: r.id, serviceId: r.service_id, serviceTitle: r.service_title, category: r.category,
-  price: r.price, date: r.date, time: r.time, professional: r.professional,
+  price: r.price, date: r.date, time: r.time, duration: r.duration, professional: r.professional,
   clientName: r.client_name, clientPhone: r.client_phone, status: r.status,
   createdAt: new Date(r.created_at).getTime(),
 });
@@ -978,6 +978,55 @@ async function generateAgendaSlots() {
   }
   return slots;
 }
+
+// Disponibilidad real por peluquero: para cada franja candidata de 30 min
+// dentro del horario de atención, calcula si el turno completo (inicio +
+// duración del servicio elegido) entra sin solaparse con turnos ya
+// cargados de cada peluquero. professionalFilter puede ser un nombre
+// puntual, o "Cualquiera disponible"/null para considerar a todos los
+// qualifiedProfessionals (los que dan ese servicio, ver team.service_ids).
+async function getAvailableSlots(date, professionalFilter, durationMinutes, qualifiedProfessionals) {
+  const cfg = await getConfig();
+  const [oh, om] = (cfg.openHour || "09:00").split(":").map(Number);
+  const [ch, cm] = (cfg.closeHour || "19:00").split(":").map(Number);
+  const openMin = oh * 60 + om,
+    closeMin = ch * 60 + cm;
+
+  const dayBookings = (await getBookings()).filter(
+    (b) => b.date === date && b.status !== "cancelado",
+  );
+
+  const candidates =
+    professionalFilter && professionalFilter !== "Cualquiera disponible"
+      ? [professionalFilter]
+      : qualifiedProfessionals;
+
+  const toMinutes = (t) => {
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + m;
+  };
+
+  const slots = [];
+  for (let cur = openMin; cur < closeMin; cur += 30) {
+    const start = cur,
+      end = cur + durationMinutes;
+    const fitsBeforeClose = end <= closeMin;
+    const freeProfessionals = fitsBeforeClose
+      ? candidates.filter((prof) => {
+          const profBookings = dayBookings.filter((b) => b.professional === prof);
+          return !profBookings.some((b) => {
+            const bStart = toMinutes(b.time);
+            const bEnd = bStart + (Number(b.duration) || 30);
+            return start < bEnd && end > bStart;
+          });
+        })
+      : [];
+    const time = `${String(Math.floor(cur / 60)).padStart(2, "0")}:${String(cur % 60).padStart(2, "0")}`;
+    slots.push({ time, available: freeProfessionals.length > 0, freeProfessionals });
+  }
+  return slots;
+}
+
 function updateAgendaDateLabel() {
   const label = document.getElementById("agenda-date-label");
   if (turnoView === "dia") {
