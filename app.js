@@ -42,14 +42,17 @@ async function sbList(table, orderBy = "created_at") {
 // está pensado), pero no tiene permiso para LEER de vuelta la fila que
 // acaba de crear, así que pedir el .select() ahí tira error de RLS aunque
 // el insert haya funcionado.
+let lastSbInsertErrorCode = null;
 async function sbInsert(table, row, returnRow = true) {
   const query = supabaseClient.from(table).insert(row);
   const { data, error } = returnRow ? await query.select().single() : await query;
   if (error) {
+    lastSbInsertErrorCode = error.code || null;
     console.error(`Error creando en ${table}:`, error.message);
     toast("No se pudo guardar");
     return null;
   }
+  lastSbInsertErrorCode = null;
   return returnRow ? data : true;
 }
 async function sbUpdate(table, id, patch, idColumn = "id") {
@@ -117,7 +120,17 @@ const getBookings = async () => (await sbList("bookings")).map(mapBooking);
 // para que un visitante anónimo también vea la agenda real, no solo staff
 // logueado. sbList por defecto ordena por "created_at", que esta vista no
 // tiene, por eso el segundo argumento.
-const getBookingsAvailability = () => sbList("bookings_availability", "date");
+const getBookingsAvailability = async (date) => {
+  const { data, error } = await supabaseClient
+    .from("bookings_availability")
+    .select("*")
+    .eq("date", date);
+  if (error) {
+    console.error("Error leyendo bookings_availability:", error.message);
+    return [];
+  }
+  return data;
+};
 
 const getTeam = () => sbList("team");
 // Los "profesionales" para elegir al reservar/filtrar son los nombres del
@@ -456,6 +469,7 @@ function goStep(n) {
   if (n === 3) renderStep3();
 }
 async function renderStep2() {
+  bookingDraft.time = null;
   const date = document.getElementById("pick-date"),
     today = new Date().toISOString().slice(0, 10);
   if (!date.value) {
@@ -560,8 +574,12 @@ async function confirmBooking() {
     status: "pendiente",
   }, false);
   if (!b) {
-    toast("Ese horario se acaba de ocupar, elegí otro");
-    renderTimeGrid();
+    toast(
+      lastSbInsertErrorCode === "23P01"
+        ? "Ese horario se acaba de ocupar, elegí otro"
+        : "No se pudo completar la reserva, intentá de nuevo",
+    );
+    goStep(2);
     return;
   }
   const msg = `Hola! Quiero confirmar mi turno%0A%0A*Servicio:* ${bookingDraft.serviceTitle}%0A*Fecha:* ${bookingDraft.date}%0A*Hora:* ${bookingDraft.time}%0A*Nombre:* ${name}`;
@@ -1016,8 +1034,8 @@ async function getAvailableSlots(date, professionalFilter, durationMinutes, qual
   const openMin = oh * 60 + om,
     closeMin = ch * 60 + cm;
 
-  const dayBookings = (await getBookingsAvailability()).filter(
-    (b) => b.date === date && b.status !== "cancelado",
+  const dayBookings = (await getBookingsAvailability(date)).filter(
+    (b) => b.status !== "cancelado",
   );
 
   const candidates =
@@ -1170,14 +1188,26 @@ async function openWalkinForm() {
   document.getElementById("walkin-service").innerHTML = services
     .map((s) => `<option value="${s.id}">${escapeHtml(s.title)} — $${Number(s.price).toLocaleString("es-AR")}</option>`)
     .join("");
-  const profs = ["Cualquiera disponible", ...(await getProfessionalNames())];
-  document.getElementById("walkin-professional").innerHTML = profs
-    .map((p) => `<option>${escapeHtml(p)}</option>`)
-    .join("");
+  await populateWalkinProfessionals(document.getElementById("walkin-service").value);
   document.getElementById("walkin-date").value = new Date().toISOString().slice(0, 10);
   document.getElementById("walkin-name").value = "";
   document.getElementById("walkin-phone").value = "";
   document.getElementById("walkin-attended").checked = false;
+  renderWalkinTimeOptions();
+}
+async function populateWalkinProfessionals(serviceId) {
+  const team = await getTeam();
+  const qualified = team
+    .filter((t) => !t.service_ids?.length || t.service_ids.includes(serviceId))
+    .map((t) => t.name);
+  const profs = ["Cualquiera disponible", ...qualified];
+  const sel = document.getElementById("walkin-professional");
+  const current = sel.value;
+  sel.innerHTML = profs.map((p) => `<option>${escapeHtml(p)}</option>`).join("");
+  sel.value = profs.includes(current) ? current : profs[0];
+}
+async function onWalkinServiceChange() {
+  await populateWalkinProfessionals(document.getElementById("walkin-service").value);
   renderWalkinTimeOptions();
 }
 async function renderWalkinTimeOptions() {
@@ -1252,7 +1282,11 @@ async function saveWalkin() {
     status: attended ? "atendido" : "confirmado",
   });
   if (!b) {
-    toast("Ese horario se acaba de ocupar, elegí otro");
+    toast(
+      lastSbInsertErrorCode === "23P01"
+        ? "Ese horario se acaba de ocupar, elegí otro"
+        : "No se pudo completar el turno, intentá de nuevo",
+    );
     renderWalkinTimeOptions();
     return;
   }
@@ -2392,6 +2426,7 @@ document
 document
   .getElementById("pick-professional")
   .addEventListener("change", () => {
+    bookingDraft.time = null;
     checkStep2Complete();
     renderTimeGrid();
   });

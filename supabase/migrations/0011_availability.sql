@@ -50,6 +50,18 @@ alter table public.bookings
 alter table public.bookings
   drop constraint if exists bookings_no_overlap;
 
+-- Si este ALTER falla con "conflicting key value violates exclusion
+-- constraint bookings_no_overlap", ya hay turnos reales superpuestos en la
+-- base (mismo peluquero, mismo día, rangos de hora que se pisan). Para
+-- encontrarlos:
+--   select b1.id, b2.id, b1.professional, b1.date, b1.time, b2.time
+--   from bookings b1 join bookings b2 on b1.professional = b2.professional
+--     and b1.date = b2.date and b1.id < b2.id
+--   where b1.status <> 'cancelado' and b2.status <> 'cancelado'
+--     and (b1.date + b1.time::time, b1.date + b1.time::time + (b1.duration * interval '1 minute'))
+--         overlaps (b2.date + b2.time::time, b2.date + b2.time::time + (b2.duration * interval '1 minute'));
+-- Hay que cambiar la hora o cancelar uno de los dos turnos en conflicto
+-- antes de poder reintentar esta migración.
 alter table public.bookings
   add constraint bookings_no_overlap
   exclude using gist (
@@ -76,10 +88,16 @@ create trigger bookings_set_start_time
   for each row
   execute function public.bookings_set_start_time();
 
--- Update trigger: only recompute if date or time changed
+-- Update trigger: siempre recalcula start_time desde date/time, sin importar
+-- qué haya intentado poner un update en start_time directamente. El WHEN
+-- que había acá antes (optimización para no recalcular en updates que no
+-- tocan date/time) dejaba pasar sin recalcular cualquier update que
+-- tocara start_time directamente sin tocar date/time también — un PATCH
+-- autenticado a bookings ("staff read and manage" es "for all") podía así
+-- fabricar un start_time que no coincidiera con date/time real de la fila,
+-- indexado igual por bookings_no_overlap.
 drop trigger if exists bookings_set_start_time_update on public.bookings;
 create trigger bookings_set_start_time_update
   before update on public.bookings
   for each row
-  when (new.date is distinct from old.date or new.time is distinct from old.time)
   execute function public.bookings_set_start_time();
