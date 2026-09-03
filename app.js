@@ -33,6 +33,48 @@ function clearPageCache() {
   pageCache.clear();
 }
 
+// Multi-tenant: qué negocio está mostrando/administrando esta pestaña.
+// En el sitio público se resuelve por el primer segmento de la URL (el
+// "slug" del negocio, ej. tuapp.com/barberia1); en el panel admin, por el
+// business_id de la cuenta logueada (ver applySessionAndEnter) — nunca
+// por la URL ahí, para que no dependa de cómo llegó a /admin.
+// "" (raíz, sin slug) resuelve al negocio migrado en la Task 1
+// (slug 'negocio-1'), así el negocio que ya existía sigue andando en la
+// misma URL que usa hoy, sin pedirle nada nuevo a nadie.
+let currentBusinessId = null;
+function getCurrentBusinessId() {
+  return currentBusinessId;
+}
+// Primero mira si el dominio actual es un dominio propio ya conectado
+// (Decisión 7 del spec: businesses.custom_domain, conectado a mano por
+// el operador) — si no hay coincidencia (el caso normal hoy, con 0
+// dominios propios conectados todavía), cae a resolver por el slug en la
+// ruta, igual que antes.
+async function resolveBusinessFromUrl() {
+  const { data: byDomain } = await supabaseClient
+    .from("businesses")
+    .select("id")
+    .eq("custom_domain", window.location.hostname)
+    .maybeSingle();
+  if (byDomain) {
+    currentBusinessId = byDomain.id;
+    return true;
+  }
+  const segment = window.location.pathname.split("/").filter(Boolean)[0];
+  const slug = segment || "negocio-1";
+  const { data, error } = await supabaseClient
+    .from("businesses")
+    .select("id")
+    .eq("slug", slug)
+    .single();
+  if (error || !data) {
+    console.error("No se encontró el negocio para el slug:", slug, error?.message);
+    return false;
+  }
+  currentBusinessId = data.id;
+  return true;
+}
+
 /* ---------- Helpers genéricos de lectura/escritura ----------
    Todo el resto del archivo pasa por estas funciones en vez de llamar a
    supabaseClient.from(...) directamente — así el manejo de errores (y el
@@ -49,6 +91,7 @@ function sbList(table, orderBy = "created_at") {
   const promise = supabaseClient
     .from(table)
     .select("*")
+    .eq("business_id", currentBusinessId)
     .order(orderBy)
     .then(({ data, error }) => {
       if (error) {
@@ -69,7 +112,7 @@ function sbList(table, orderBy = "created_at") {
 // el insert haya funcionado.
 let lastSbInsertErrorCode = null;
 async function sbInsert(table, row, returnRow = true) {
-  const query = supabaseClient.from(table).insert(row);
+  const query = supabaseClient.from(table).insert({ ...row, business_id: currentBusinessId });
   const { data, error } = returnRow ? await query.select().single() : await query;
   if (error) {
     lastSbInsertErrorCode = error.code || null;
@@ -111,7 +154,7 @@ async function sbSync(table, draftItems, originalIds) {
   for (const item of draftItems) {
     const { id, ...row } = item;
     if (id && originalIds.includes(id)) await supabaseClient.from(table).update(row).eq("id", id);
-    else await supabaseClient.from(table).insert(row);
+    else await supabaseClient.from(table).insert({ ...row, business_id: currentBusinessId });
   }
   pageCache.delete(table);
 }
@@ -300,6 +343,11 @@ function startHeroCarousel(count) {
   }, 6000);
 }
 async function renderPublic() {
+  if (!currentBusinessId && !(await resolveBusinessFromUrl())) {
+    document.body.innerHTML = '<div style="padding:60px;text-align:center;color:#fffef7;background:#1c1c1c;min-height:100vh">Negocio no encontrado.</div>';
+    hidePageLoader();
+    return;
+  }
   clearPageCache();
   const [cfg, services] = await Promise.all([getConfig(), getServices()]);
   document.getElementById("nav-brand-name").textContent = cfg.name || "Studio";
@@ -712,13 +760,14 @@ async function applySessionAndEnter(session) {
   window.supabaseUser = session.user;
   const { data: profile, error } = await supabaseClient
     .from("profiles")
-    .select("role, professional_name")
+    .select("role, professional_name, business_id")
     .eq("id", session.user.id)
     .single();
   if (error || !profile) {
     showLoginError();
     return;
   }
+  currentBusinessId = profile.business_id;
   window.userRole = profile.role;
   window.userProfessionalName = profile.professional_name || "";
   const usuariosBtn = document.getElementById("tab-usuarios-btn");
