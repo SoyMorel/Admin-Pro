@@ -34,7 +34,34 @@ app.use((req, res, next) => {
 
 function sameOrigin(req, res, next) {
   const requestOrigin = req.get("origin");
-  if (requestOrigin && requestOrigin !== origin) return res.status(403).json({ error: "Origen no permitido" });
+  if (requestOrigin !== origin) return res.status(403).json({ error: "Origen no permitido" });
+  next();
+}
+
+// Rate limiter mínimo en memoria, solo para POST /api/businesses (la única
+// ruta pública sin autenticación de todo el server — sin esto es una
+// fábrica sin límite de negocios/usuarios). No hay librería de rate
+// limiting en las dependencias (package.json) y no se agrega una nueva
+// para esto — un Map alcanza. Un solo proceso, un solo store: si esta app
+// alguna vez corre multi-proceso/multi-instancia, este contador dejaría de
+// ser compartido entre instancias y habría que pasar a un store externo
+// (Redis, etc.) — aceptable por ahora.
+const BUSINESS_SIGNUP_WINDOW_MS = 15 * 60 * 1000;
+const BUSINESS_SIGNUP_MAX_REQUESTS = 5;
+const businessSignupAttempts = new Map(); // ip -> [timestamps]
+
+function businessSignupRateLimit(req, res, next) {
+  const now = Date.now();
+  const windowStart = now - BUSINESS_SIGNUP_WINDOW_MS;
+  const attempts = (businessSignupAttempts.get(req.ip) || []).filter((t) => t > windowStart);
+
+  if (attempts.length >= BUSINESS_SIGNUP_MAX_REQUESTS) {
+    businessSignupAttempts.set(req.ip, attempts);
+    return res.status(429).json({ error: "Demasiados intentos, esperá unos minutos y volvé a intentar" });
+  }
+
+  attempts.push(now);
+  businessSignupAttempts.set(req.ip, attempts);
   next();
 }
 
@@ -92,7 +119,7 @@ async function requireAdmin(req, res, next) {
 // sola operación. Pública a propósito (nadie tiene cuenta todavía en su
 // primer uso) — sameOrigin sigue aplicando para que no se pueda llamar
 // desde cualquier sitio externo.
-app.post("/api/businesses", sameOrigin, async (req, res) => {
+app.post("/api/businesses", sameOrigin, businessSignupRateLimit, async (req, res) => {
   const { businessName, slug, email, password } = req.body;
 
   if (!businessName || !slug || !email || !password) {
@@ -283,6 +310,17 @@ app.delete("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireA
 // ============================================================
 
 app.use(express.static(__dirname, { extensions: ["html"] }));
+
+// Rutas públicas tipo /<slug-del-negocio>: no son un archivo real ni una
+// ruta de API, son la SPA sirviendo el sitio público de un negocio
+// específico — resolveBusinessFromUrl() (app.js) decide qué negocio
+// mostrar leyendo el primer segmento de la URL. Cualquier GET que no
+// matcheó ya un archivo estático real y no tiene extensión (no es un
+// típo de archivo perdido) cae acá.
+app.get(/^(?!\/api\/).*/, (req, res, next) => {
+  if (path.extname(req.path)) return next();
+  res.sendFile(path.join(__dirname, "index.html"));
+});
 
 // Nada por encima matcheó: la ruta no existe. Las de /api/ devuelven JSON
 // (son llamadas de fetch, no navegación de página); todo lo demás recibe

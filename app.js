@@ -306,12 +306,14 @@ const getStockMovements = async () => (await sbList("stock_movements")).map((r) 
 }));
 
 const getClientNotes = async () => {
-  const { data, error } = await supabaseClient.from("client_notes").select("*");
+  const { data, error } = await supabaseClient.from("client_notes").select("*").eq("business_id", currentBusinessId);
   if (error) { console.error("Error leyendo client_notes:", error.message); return {}; }
   return Object.fromEntries(data.map((r) => [r.client_key, r.notes]));
 };
 const saveClientNoteDb = async (clientKey, notes) => {
-  const { error } = await supabaseClient.from("client_notes").upsert({ client_key: clientKey, notes });
+  const { error } = await supabaseClient
+    .from("client_notes")
+    .upsert({ business_id: currentBusinessId, client_key: clientKey, notes }, { onConflict: "business_id,client_key" });
   if (error) { console.error("Error guardando nota:", error.message); toast("No se pudo guardar la nota"); }
 };
 const escapeHtml = (str) =>
