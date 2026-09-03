@@ -230,6 +230,7 @@ const getBookingsAvailability = async (date) => {
   const { data, error } = await supabaseClient
     .from("bookings_availability")
     .select("*")
+    .eq("business_id", currentBusinessId)
     .eq("date", date);
   if (error) {
     console.error("Error leyendo bookings_availability:", error.message);
