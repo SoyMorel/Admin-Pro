@@ -51,11 +51,14 @@ function getCurrentBusinessId() {
 // dominios propios conectados todavía), cae a resolver por el slug en la
 // ruta, igual que antes.
 async function resolveBusinessFromUrl() {
-  const { data: byDomain } = await supabaseClient
+  const { data: byDomain, error: domainError } = await supabaseClient
     .from("businesses")
     .select("id")
     .eq("custom_domain", window.location.hostname)
     .maybeSingle();
+  if (domainError) {
+    console.error("Error buscando negocio por dominio propio:", domainError.message);
+  }
   if (byDomain) {
     currentBusinessId = byDomain.id;
     return true;
@@ -768,6 +771,7 @@ async function applySessionAndEnter(session) {
     return;
   }
   currentBusinessId = profile.business_id;
+  clearPageCache();
   window.userRole = profile.role;
   window.userProfessionalName = profile.professional_name || "";
   const usuariosBtn = document.getElementById("tab-usuarios-btn");
@@ -802,6 +806,7 @@ async function logoutAdmin() {
   window.supabaseUser = null;
   window.userRole = null;
   window.userProfessionalName = null;
+  currentBusinessId = null;
   goPublic();
 }
 async function requestPasswordReset() {
