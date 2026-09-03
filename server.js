@@ -70,7 +70,7 @@ async function requireAdmin(req, res, next) {
   // pasó en verifySupabaseToken(); esto solo lee el rol para autorizar.
   const { data: profile, error } = await supabaseAdmin
     .from("profiles")
-    .select("role")
+    .select("role, business_id")
     .eq("id", req.user.id)
     .single();
 
@@ -79,6 +79,7 @@ async function requireAdmin(req, res, next) {
   }
 
   req.role = profile.role;
+  req.businessId = profile.business_id;
   next();
 }
 
@@ -89,14 +90,12 @@ async function requireAdmin(req, res, next) {
 // GET /api/admin/users - Listar todos los usuarios
 app.get("/api/admin/users", sameOrigin, verifySupabaseToken, requireAdmin, async (req, res) => {
   try {
-    const { data: users, error } = await supabaseAdmin.auth.admin.listUsers();
-    if (error) throw error;
-
     const { data: profiles, error: profilesError } = await supabaseAdmin
       .from("profiles")
       .select("id, email, role, professional_name, created_at")
+      .eq("business_id", req.businessId)
       .order("created_at", { ascending: false });
-    
+
     if (profilesError) throw profilesError;
 
     res.json(profiles || []);
@@ -147,7 +146,7 @@ app.post("/api/admin/users", sameOrigin, verifySupabaseToken, requireAdmin, asyn
     // service role puede escribir acá.
     const { error: updateError } = await supabaseAdmin
       .from("profiles")
-      .update({ role, professional_name: professionalName || null })
+      .update({ role, professional_name: professionalName || null, business_id: req.businessId })
       .eq("id", newUser.user.id);
 
     if (updateError) throw updateError;
@@ -176,6 +175,12 @@ app.patch("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireAd
   }
 
   try {
+    const { data: target, error: targetError } = await supabaseAdmin
+      .from("profiles").select("business_id").eq("id", userId).single();
+    if (targetError || !target || target.business_id !== req.businessId) {
+      return res.status(404).json({ error: "Usuario no encontrado" });
+    }
+
     const { error } = await supabaseAdmin
       .from("profiles")
       .update({ role })
@@ -195,6 +200,12 @@ app.delete("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireA
   const { userId } = req.params;
 
   try {
+    const { data: target, error: targetError } = await supabaseAdmin
+      .from("profiles").select("business_id").eq("id", userId).single();
+    if (targetError || !target || target.business_id !== req.businessId) {
+      return res.status(404).json({ error: "Usuario no encontrado" });
+    }
+
     const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (error) throw error;
 
