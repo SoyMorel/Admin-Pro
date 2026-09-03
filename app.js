@@ -360,6 +360,32 @@ function startHeroCarousel(count) {
     imgs[i].classList.add("active");
   }, 6000);
 }
+// Tema por negocio: 3 valores guardados en businesses (Task 1/5), leídos
+// una vez al cargar el sitio público. themeColor pisa el dorado de
+// --gold en tiempo de ejecución (todo el CSS que ya usa var(--gold) se
+// re-pinta solo, sin tocar una sola regla). themeFont es uno de un set
+// preset (no cualquier fuente arbitraria, para no tener que cargar
+// Google Fonts dinámicamente) — si no coincide con ninguna opción
+// conocida, se ignora y queda la tipografía de fábrica.
+const THEME_FONTS = {
+  default: null,
+  poppins: "'Poppins', sans-serif",
+  merriweather: "'Merriweather', serif",
+};
+function applyBusinessTheme(cfg) {
+  const root = document.documentElement.style;
+  if (cfg.themeColor) {
+    root.setProperty("--gold", cfg.themeColor);
+    root.setProperty("--gold-soft", cfg.themeColor + "24");
+  }
+  const fontFamily = THEME_FONTS[cfg.themeFont];
+  if (fontFamily) root.setProperty("--font-body", fontFamily);
+  if (cfg.logoUrl) {
+    document.querySelectorAll(".brand .dot").forEach((dot) => {
+      dot.outerHTML = `<img src="${cfg.logoUrl}" alt="" style="width:22px;height:22px;object-fit:contain;border-radius:4px">`;
+    });
+  }
+}
 async function renderPublic() {
   if (!currentBusinessId && !(await resolveBusinessFromUrl())) {
     document.body.innerHTML = '<div style="padding:60px;text-align:center;color:#fffef7;background:#1c1c1c;min-height:100vh">Negocio no encontrado.</div>';
@@ -368,6 +394,7 @@ async function renderPublic() {
   }
   clearPageCache();
   const [cfg, services] = await Promise.all([getConfig(), getServices()]);
+  applyBusinessTheme(cfg);
   document.getElementById("nav-brand-name").textContent = cfg.name || "Studio";
   document.getElementById("footer-brand").textContent = cfg.name || "Studio";
   document.getElementById("footer-year").textContent = new Date().getFullYear();
