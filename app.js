@@ -166,36 +166,50 @@ async function sbSync(table, draftItems, originalIds) {
    columnas (snake_case) a los nombres que ya usa el resto del código
    (camelCase). Si agregás una columna nueva a una tabla, el mapeo va acá. */
 const getConfig = () => {
-  if (pageCache.has("business_config")) return pageCache.get("business_config");
+  // Clave por negocio (no una clave fija como antes): pageCache igual se
+  // vacía entera en cada navegación (setAdminTab/renderPublic), así que
+  // esto solo importa si dos negocios comparten una misma pasada — no
+  // pasa hoy, pero es más prolijo que asumirlo.
+  const cacheKey = "businesses:" + currentBusinessId;
+  if (pageCache.has(cacheKey)) return pageCache.get(cacheKey);
   // Misma razón que sbList: cachea la promesa, no el resultado, para que
   // llamadas simultáneas (sin await entre ellas) compartan el mismo pedido.
   const promise = supabaseClient
-    .from("business_config")
+    .from("businesses")
     .select("*")
-    .eq("id", 1)
+    .eq("id", currentBusinessId)
     .single()
     .then(({ data, error }) => {
       if (error) {
-        console.error("Error leyendo business_config:", error.message);
-        pageCache.delete("business_config");
+        console.error("Error leyendo businesses:", error.message);
+        pageCache.delete(cacheKey);
         return {};
       }
       return {
         name: data.name, whatsapp: data.whatsapp, heroTitle: data.hero_title, heroDesc: data.hero_desc,
         openHour: data.open_hour, closeHour: data.close_hour,
         address: data.address, scheduleText: data.schedule_text, gallery: data.gallery || [],
+        themeColor: data.theme_color, logoUrl: data.logo_url, themeFont: data.theme_font,
       };
     });
-  pageCache.set("business_config", promise);
+  pageCache.set(cacheKey, promise);
   return promise;
 };
-// sbUpdate ya invalida pageCache["business_config"] (usa el mismo nombre
-// de tabla), así que no hace falta repetirlo acá.
-const saveConfigDb = (c) => sbUpdate("business_config", 1, {
-  name: c.name, whatsapp: c.whatsapp, hero_title: c.heroTitle, hero_desc: c.heroDesc,
-  open_hour: c.openHour, close_hour: c.closeHour,
-  address: c.address, schedule_text: c.scheduleText, gallery: c.gallery,
-});
+const saveConfigDb = async (c) => {
+  const { error } = await supabaseClient.from("businesses").update({
+    name: c.name, whatsapp: c.whatsapp, hero_title: c.heroTitle, hero_desc: c.heroDesc,
+    open_hour: c.openHour, close_hour: c.closeHour,
+    address: c.address, schedule_text: c.scheduleText, gallery: c.gallery,
+    theme_color: c.themeColor, logo_url: c.logoUrl, theme_font: c.themeFont,
+  }).eq("id", currentBusinessId);
+  pageCache.delete("businesses:" + currentBusinessId);
+  if (error) {
+    console.error("Error actualizando businesses:", error.message);
+    toast("No se pudo guardar el cambio");
+    return false;
+  }
+  return true;
+};
 
 const getServices = () => sbList("services");
 const svcToDb = (s) => ({ title: s.title, price: s.price, duration: s.duration, category: s.category, image: s.image, is_combo: s.isCombo });
