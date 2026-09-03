@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0"
+    />
+    <title>Página no encontrada — Studio Reservas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      /* Página autocontenida: no depende de app.js ni de Supabase (nada
+         que reservar o administrar acá), así que no carga ninguno de los
+         dos — se mantiene liviana a propósito. Solo estilos propios de
+         esta pantalla, todo lo demás sale de styles.css. */
+      .error-main {
+        min-height: calc(100vh - 140px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 60px 20px;
+      }
+      .error-card {
+        max-width: 620px;
+        text-align: center;
+      }
+      .error-glyph {
+        margin: 0 auto 28px;
+        width: 140px;
+        height: 140px;
+      }
+      .error-card h1 {
+        margin-bottom: 16px;
+      }
+      .error-card .desc {
+        margin-bottom: 8px;
+      }
+      .error-reasons {
+        list-style: none;
+        margin: 22px 0 34px;
+        padding: 0;
+        text-align: left;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+      }
+      .error-reasons li {
+        padding: 14px 20px;
+        font-size: 0.85rem;
+        color: var(--text-dim);
+        border-bottom: 1px solid var(--border);
+      }
+      .error-reasons li:last-child {
+        border-bottom: none;
+      }
+      .error-reasons li b {
+        color: var(--text);
+        font-weight: 500;
+      }
+      .error-actions {
+        display: flex;
+        gap: 14px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-bottom: 40px;
+      }
+      .error-quicklinks {
+        display: flex;
+        gap: 10px 24px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .error-quicklinks a {
+        font-size: 0.7rem;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--text-dim);
+      }
+      .error-quicklinks a:hover {
+        color: var(--gold);
+      }
+      @media (max-width: 560px) {
+        .error-actions .btn {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="public-nav">
+      <div class="container row">
+        <a href="/" class="brand" style="text-decoration: none">
+          <span class="dot"></span><span>Studio Reservas</span>
+        </a>
+        <div class="nav-links">
+          <a href="/#servicios">Catálogo</a>
+          <a href="/#portfolio">Portfolio</a>
+          <a href="/#equipo">El equipo</a>
+          <a href="/#productos">Tienda</a>
+          <a href="/#ubicacion">Encontranos</a>
+        </div>
+        <a class="btn btn-gold btn-sm nav-cta" href="/">Volver al inicio</a>
+      </div>
+    </nav>
+
+    <main class="error-main">
+      <div class="error-card">
+        <svg
+          class="error-glyph"
+          viewBox="0 0 140 140"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+          aria-label="Error 404"
+        >
+          <rect
+            x="1"
+            y="1"
+            width="138"
+            height="138"
+            stroke="var(--border)"
+          />
+          <line x1="1" y1="1" x2="139" y2="139" stroke="var(--border)" />
+          <line x1="139" y1="1" x2="1" y2="139" stroke="var(--border)" />
+          <circle cx="70" cy="70" r="46" stroke="var(--gold)" stroke-width="1.5" fill="var(--bg)" />
+          <text
+            x="70"
+            y="82"
+            text-anchor="middle"
+            font-family="Playfair Display, serif"
+            font-size="36"
+            fill="var(--gold)"
+          >404</text>
+        </svg>
+
+        <span class="eyebrow">Error 404</span>
+        <h1>Esta página no existe</h1>
+        <p class="desc">
+          No encontramos lo que buscabas. Puede que la dirección esté mal
+          escrita, que el contenido se haya movido o eliminado, o que
+          necesites iniciar sesión para verlo.
+        </p>
+
+        <ul class="error-reasons">
+          <li><b>URL mal escrita o enlace roto —</b> revisá que la dirección esté completa y bien escrita.</li>
+          <li><b>Contenido movido o eliminado —</b> lo que buscabas puede haber cambiado de lugar.</li>
+          <li><b>Necesitás iniciar sesión —</b> si buscabas el panel, entrá desde el botón de abajo.</li>
+        </ul>
+
+        <div class="error-actions">
+          <a class="btn btn-gold" href="/">Volver al inicio</a>
+          <button class="btn btn-ghost" onclick="goBackOrHome()">
+            Volver a la página anterior
+          </button>
+        </div>
+
+        <div class="error-quicklinks">
+          <a href="/#hero">Reservar turno</a>
+          <a href="/#servicios">Servicios</a>
+          <a href="/#equipo">Equipo</a>
+          <a href="/#productos">Productos</a>
+          <a href="/#admin">Panel administrador</a>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <div class="container footer-row">
+        <span class="muted"
+          >© <span id="footer-year"></span> Studio Reservas · Todos los
+          derechos reservados</span
+        >
+        <a href="/#admin" class="admin-link">Panel administrador</a>
+      </div>
+    </footer>
+
+    <script>
+      document.getElementById("footer-year").textContent = new Date().getFullYear();
+      // Si no hay una página anterior en el historial (se llegó por un
+      // link externo, no navegando dentro del sitio), history.back() no
+      // hace nada — mandamos al inicio en vez de dejar el botón muerto.
+      function goBackOrHome() {
+        if (document.referrer && document.referrer.indexOf(location.origin) === 0) {
+          history.back();
+        } else {
+          location.href = "/";
+        }
+      }
+    </script>
+  </body>
+</html>

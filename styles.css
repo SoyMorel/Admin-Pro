@@ -71,6 +71,59 @@ a {
   color: inherit;
   text-decoration: none;
 }
+/* Look congruente para TODOS los <select> y calendarios/relojes nativos
+   del sitio (panel admin y sitio público), así no dependen de que cada
+   uno los estilice a mano por separado. Selectores más específicos (ej:
+   #booking-overlay .field select, con su propio tratamiento minimalista
+   de línea inferior) siguen ganando por especificidad — esto es solo la
+   base para todo lo que no tenga ya un tratamiento propio. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: var(--card-2);
+  background-image: linear-gradient(45deg, transparent 50%, var(--gold) 50%),
+    linear-gradient(135deg, var(--gold) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 55%, calc(100% - 11px) 55%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 32px 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+select:hover,
+select:focus {
+  border-color: var(--gold);
+}
+select option {
+  background: var(--card);
+  color: var(--text);
+}
+/* color-scheme:dark hace que Chrome/Edge/Safari dibujen el ícono nativo
+   de calendario/reloj en versión clara — sin esto queda oscuro sobre
+   oscuro, casi invisible. */
+input[type="date"],
+input[type="time"] {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  outline: none;
+  color-scheme: dark;
+  transition: border-color 0.2s ease;
+}
+input[type="date"]:hover,
+input[type="date"]:focus,
+input[type="time"]:hover,
+input[type="time"]:focus {
+  border-color: var(--gold);
+}
 .hidden {
   display: none !important;
 }
@@ -156,11 +209,6 @@ a {
   margin-bottom: 14px;
   display: block;
 }
-/* Sobre fondo crema (secciones alternadas), el dorado pleno pierde
-   contraste — usamos la variante apagada ahí. Ver .section-alt más abajo. */
-.section-alt .eyebrow {
-  color: var(--gold-muted);
-}
 .btn {
   display: inline-flex;
   align-items: center;
@@ -192,15 +240,6 @@ a {
   background: var(--gold);
   color: var(--bg);
 }
-.btn-gallery-add {
-  background: transparent;
-  border: 1px solid var(--gold);
-  color: var(--gold);
-}
-.btn-gallery-add:hover {
-  background: var(--gold);
-  color: var(--bg);
-}
 .btn-ghost {
   background: transparent;
   border: 1px solid var(--border);
@@ -227,11 +266,6 @@ a {
   background: var(--danger);
   color: var(--bg);
 }
-.btn-neon {
-  background: transparent;
-  color: var(--neon);
-  border: 1px solid var(--neon);
-}
 .btn-sm {
   padding: 9px 16px;
   font-size: 0.68rem;
@@ -245,14 +279,12 @@ a {
 }
 /* Panel admin: acá sí conviene un botón sólido y directo — es una
    herramienta de trabajo, prioriza que la acción principal se note. */
-#admin-view .btn-gold,
-#admin-view .btn-gallery-add {
+#admin-view .btn-gold {
   background: var(--gold);
   color: #161207;
   border-color: var(--gold);
 }
-#admin-view .btn-gold:hover,
-#admin-view .btn-gallery-add:hover {
+#admin-view .btn-gold:hover {
   opacity: 0.85;
   background: var(--gold);
   color: #161207;
@@ -475,18 +507,6 @@ a {
 .section .container {
   width: 100%;
 }
-/* Fondo crema alternado (look editorial de la referencia). Redefine las
-   variables de color/borde dentro de su alcance — todo lo que ya usa
-   var(--text-dim)/var(--border)/etc. se re-tematiza solo, sin tocar cada
-   selector hijo. */
-.section-alt {
-  background: var(--bg-alt);
-  color: var(--text-on-alt);
-  --text: var(--text-on-alt);
-  --text-dim: var(--text-dim-on-alt);
-  --text-faint: var(--text-dim-on-alt);
-  --border: var(--border-on-alt);
-}
 .section-head,
 .toolbar {
   display: flex;
@@ -528,6 +548,20 @@ a {
   background-size: cover;
   background-position: center;
   background-color: var(--card-2);
+}
+/* Servicios/Combos, Equipo y Productos del sitio público usan <img loading
+   ="lazy"> real en vez de background-image (así el navegador puede diferir
+   la carga de las que están fuera de pantalla) — object-fit:cover replica
+   exactamente el mismo recorte que hacía background-size:cover. Los
+   equivalentes del panel admin (admin-service-card, etc.) siguen usando
+   background-image sin cambios. */
+.service-card .img img,
+.team-card .photo img,
+.product-card .img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .service-card .body {
   padding: 18px;
@@ -1026,8 +1060,59 @@ a {
   height: 17px;
   accent-color: var(--gold);
 }
+/* Tags de servicios en el formulario de barbero: apagado = fondo oscuro,
+   letra clara (mismo look que los botones "Editar" — .btn-ghost); tocarlo
+   lo prende (dorado, letra oscura). El estado se lee en saveTeamMember()
+   por la clase .active, no hay <input> escondido atrás. */
+.service-tags-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.service-tag {
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card-2);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 500;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.service-tag:hover {
+  border-color: var(--gold);
+}
+.service-tag.active {
+  background: var(--gold);
+  color: #161207;
+  border-color: var(--gold);
+}
+/* Horario semanal del barbero: una fila por día, hora de inicio/fin.
+   Vacío en cualquiera de las dos = ese día no trabaja. */
+.schedule-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.schedule-row .schedule-day {
+  width: 84px;
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.schedule-row input[type="time"] {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+.schedule-row .schedule-sep {
+  color: var(--text-faint);
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
 
-/* Filas repetibles de reseñas y FAQ en el admin (equipo/productos reutilizan .gallery-input-row). */
+/* Filas repetibles de reseñas y FAQ en el admin. */
 .repeatable-row {
   display: flex;
   gap: 8px;
@@ -1344,9 +1429,10 @@ footer {
    radio (--radius-admin) en vez del look editorial sin bordes redondeados
    del sitio público. Se re-escopean las variables --radius/--radius-sm acá
    (mismo truco que .section-alt) para no tener que tocar cada regla que
-   ya las usa (kpi-card, table-wrap, badges, inputs, botones, etc.). Los
-   modales del admin (walk-in/servicio/barbero/producto/cliente) quedan
-   fuera del DOM de #admin-view, así que se listan aparte. */
+   ya las usa (kpi-card, table-wrap, badges, inputs, botones, etc.), sin
+   tocar cada regla una por una. Los modales del admin (walk-in/servicio/
+   barbero/producto/cliente) quedan fuera del DOM de #admin-view, así que
+   se listan aparte. */
 #admin-view,
 #walkin-overlay,
 #service-overlay,
@@ -1436,6 +1522,52 @@ footer {
   flex: 1;
   padding: 80px 100px 100px;
   overflow-x: hidden;
+  position: relative;
+}
+/* Loader chico al entrar al panel (ver admin-content-loader en index.html)
+   — mismo spinner que #page-loader (page-loader-spin), más chico y acotado
+   al área de contenido en vez de tapar toda la pantalla. */
+.admin-content-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  transition: opacity 0.3s ease;
+}
+.admin-content-loader.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+.admin-content-loader-spin {
+  width: 2.4em;
+  height: 2.4em;
+  background: linear-gradient(135deg, var(--gold), var(--gold-muted), var(--gold));
+  animation: page-loader-spin 3s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-content-loader-spin {
+    animation: none;
+  }
+}
+/* Transición al cambiar de pestaña del admin: la sección saliente se
+   desvanece, luego entra la nueva desde opacity:0 (setAdminTab en app.js
+   maneja el timing exacto). El resaltado de la barra lateral ya tenía su
+   propia transición (.admin-tab-btn, más arriba) — queda con el mismo
+   ritmo, sin tocarla. */
+.admin-main > section {
+  transition: opacity 0.16s ease;
+}
+.admin-main > section.tab-fade-out,
+.admin-main > section.tab-fade-in {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-main > section {
+    transition: none;
+  }
 }
 .admin-topbar {
   display: none;
@@ -1949,6 +2081,13 @@ td {
   border-left-color: var(--danger);
   opacity: 0.6;
 }
+.agenda-chip.type-break {
+  border-left-style: dashed;
+  border-left-color: var(--text-faint);
+  background: var(--card-2);
+  cursor: default;
+  opacity: 0.85;
+}
 .day-slot.empty-slot {
   opacity: 0.5;
 }
@@ -2019,6 +2158,15 @@ td {
   border-left-color: var(--danger);
   opacity: 0.55;
 }
+.week-chip.type-break {
+  border-left-style: dashed;
+  border-left-color: var(--text-faint);
+  opacity: 0.85;
+}
+.row-break {
+  opacity: 0.75;
+  font-style: italic;
+}
 @media (max-width: 720px) {
   .agenda-nav {
     margin-left: 0;
@@ -2049,38 +2197,11 @@ td {
 .settings-card {
   padding: 22px;
   margin-bottom: 18px;
-}
-/* Página principal (Landing): dos columnas independientes — Portfolio +
-   Reseñas a la izquierda, Productos + Equipo + Preguntas frecuentes a la
-   derecha — cada una apila sus tarjetas por altura real (no una grilla de
-   filas parejas), para que se vea como un tablero tipo Pinterest/masonry. */
-.landing-grid {
-  display: flex;
-  align-items: flex-start;
-  gap: 20px;
-  margin-bottom: 18px;
-}
-.landing-col {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-.landing-grid .settings-card {
-  margin-bottom: 0;
-}
-#tab-landing .settings-card {
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
-#tab-landing .settings-card:hover {
+.settings-card:hover {
   border-color: var(--gold);
   box-shadow: 0 0 24px rgba(212, 175, 55, 0.16);
-}
-@media (max-width: 860px) {
-  .landing-grid {
-    flex-direction: column;
-  }
 }
 /* Flota sobre el contenido mientras se scrollea la pestaña, para no tener
    que bajar hasta el final de una página ya bastante larga. */
@@ -2091,8 +2212,14 @@ td {
    ancho de la columna de contenido es más predecible acá. */
 .landing-save-btn {
   position: fixed;
-  left: calc(230px + 36px);
-  right: 36px;
+  /* Centrado sobre el área de contenido (a la derecha de los 230px de la
+     barra lateral), no sobre toda la ventana — si se centrara contra el
+     viewport completo, la barra lateral lo correría visualmente a la
+     izquierda del centro real del contenido. */
+  left: calc(230px + (100% - 230px) / 2);
+  right: auto;
+  transform: translateX(-50%);
+  max-width: 30%;
   bottom: 24px;
   z-index: 20;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
@@ -2101,6 +2228,8 @@ td {
   .landing-save-btn {
     left: 20px;
     right: 20px;
+    transform: none;
+    max-width: none;
   }
 }
 /* Espacio extra abajo para que la última tarjeta no quede tapada por el
@@ -2112,57 +2241,17 @@ td {
   font-size: 1rem;
   margin-bottom: 16px;
 }
-.gallery-manager-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-.gallery-manager-head h4 {
-  margin-bottom: 6px;
-}
 .gallery-help {
   max-width: 560px;
   color: var(--text-dim);
   font-size: 0.8rem;
   line-height: 1.5;
 }
-.gallery-count {
-  flex-shrink: 0;
-  padding: 7px 11px;
-  border: 1px solid rgba(212, 175, 55, 0.35);
-  border-radius: 999px;
-  background: var(--gold-soft);
-  color: var(--gold);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-.gallery-input-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: rgba(23, 27, 36, 0.55);
-  margin-bottom: 8px;
-}
-.gallery-file-control {
-  flex: 1;
-}
-.gallery-file-control input {
-  width: 100%;
-  padding: 8px;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
-  color: var(--text-dim);
-  cursor: pointer;
-}
-.gallery-file-control input:hover {
-  border-color: var(--gold);
-}
-.gallery-file-control input::file-selector-button {
+/* Botón nativo "Seleccionar archivo" de cualquier <input type="file"> del
+   panel (foto de servicio/barbero/producto, galería) — mismo dorado con
+   letra oscura que el resto de los botones del sitio, en vez del gris por
+   defecto del navegador. */
+input[type="file"]::file-selector-button {
   margin-right: 10px;
   padding: 7px 10px;
   border: 0;
@@ -2173,21 +2262,6 @@ td {
   font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
-}
-.gallery-preview {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-  color: var(--text-dim);
-  font-size: 0.78rem;
-}
-.gallery-preview img {
-  width: 72px;
-  height: 52px;
-  object-fit: cover;
-  border: 1px solid var(--border);
-  border-radius: 8px;
 }
 .icon-btn {
   width: 40px;
@@ -2375,11 +2449,5 @@ td {
 @media (max-width: 800px) {
   .charts-grid {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 520px) {
-  .gallery-manager-head {
-    flex-direction: column;
-    gap: 10px;
   }
 }

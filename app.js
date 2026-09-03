@@ -20,22 +20,47 @@ const initSupabase = () => {
   supabaseClient = createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.key);
 };
 
-function uid() {
-  return "id" + Math.random().toString(36).slice(2, 10);
+// Caché en memoria, solo por la duración de una "pasada" de render (una
+// pestaña admin abierta, o una carga del sitio público) — se vacía entera
+// al entrar a una pestaña (setAdminTab) o al renderizar el público
+// (renderPublic), así nunca sobrevive a una navegación. Existe únicamente
+// para evitar pedir la misma tabla varias veces DENTRO de esa pasada (ej:
+// abrir "Barberos" hoy dispara 5 lecturas seguidas de team) — no cambia
+// cuándo se refresca el dato: cada escritura (sbInsert/Update/Delete/Sync)
+// invalida al toque la tabla que tocó, y cada navegación arranca de cero.
+let pageCache = new Map();
+function clearPageCache() {
+  pageCache.clear();
 }
 
 /* ---------- Helpers genéricos de lectura/escritura ----------
    Todo el resto del archivo pasa por estas funciones en vez de llamar a
    supabaseClient.from(...) directamente — así el manejo de errores (y el
    toast que avisa si algo falla) vive en un solo lugar. */
-async function sbList(table, orderBy = "created_at") {
-  const { data, error } = await supabaseClient.from(table).select("*").order(orderBy);
-  if (error) {
-    console.error(`Error leyendo ${table}:`, error.message);
-    toast("No se pudieron cargar los datos");
-    return [];
-  }
-  return data;
+function sbList(table, orderBy = "created_at") {
+  if (pageCache.has(table)) return pageCache.get(table);
+  // Guarda la PROMESA en la caché, no el resultado ya resuelto: dentro de
+  // una misma pestaña, varias funciones piden la misma tabla una atrás de
+  // otra sin esperarse entre sí (ej: renderBarberosTab), así que todas
+  // llegan acá antes de que la primera termine. Cachear el resultado recién
+  // al final no evita eso — cachear la promesa sí, porque la 2da/3ra/4ta
+  // llamada la encuentran ya guardada y esperan esa misma, en vez de
+  // disparar cada una su propio pedido a Supabase.
+  const promise = supabaseClient
+    .from(table)
+    .select("*")
+    .order(orderBy)
+    .then(({ data, error }) => {
+      if (error) {
+        console.error(`Error leyendo ${table}:`, error.message);
+        toast("No se pudieron cargar los datos");
+        pageCache.delete(table);
+        return [];
+      }
+      return data;
+    });
+  pageCache.set(table, promise);
+  return promise;
 }
 // returnRow=false evita el .select() posterior al insert — hace falta para
 // la reserva pública: un visitante sin login puede INSERTAR un turno (así
@@ -53,6 +78,7 @@ async function sbInsert(table, row, returnRow = true) {
     return null;
   }
   lastSbInsertErrorCode = null;
+  pageCache.delete(table);
   return returnRow ? data : true;
 }
 async function sbUpdate(table, id, patch, idColumn = "id") {
@@ -62,6 +88,7 @@ async function sbUpdate(table, id, patch, idColumn = "id") {
     toast("No se pudo guardar el cambio");
     return false;
   }
+  pageCache.delete(table);
   return true;
 }
 async function sbDelete(table, id, idColumn = "id") {
@@ -71,6 +98,7 @@ async function sbDelete(table, id, idColumn = "id") {
     toast("No se pudo eliminar");
     return false;
   }
+  pageCache.delete(table);
   return true;
 }
 // Portfolio, Reseñas y FAQ se editan como una lista completa ("borrador")
@@ -85,20 +113,38 @@ async function sbSync(table, draftItems, originalIds) {
     if (id && originalIds.includes(id)) await supabaseClient.from(table).update(row).eq("id", id);
     else await supabaseClient.from(table).insert(row);
   }
+  pageCache.delete(table);
 }
 
 /* ---------- Una función por dominio: lee de Supabase y adapta las
    columnas (snake_case) a los nombres que ya usa el resto del código
    (camelCase). Si agregás una columna nueva a una tabla, el mapeo va acá. */
-const getConfig = async () => {
-  const { data, error } = await supabaseClient.from("business_config").select("*").eq("id", 1).single();
-  if (error) { console.error("Error leyendo business_config:", error.message); return {}; }
-  return {
-    name: data.name, whatsapp: data.whatsapp, heroTitle: data.hero_title, heroDesc: data.hero_desc,
-    openHour: data.open_hour, closeHour: data.close_hour,
-    address: data.address, scheduleText: data.schedule_text, gallery: data.gallery || [],
-  };
+const getConfig = () => {
+  if (pageCache.has("business_config")) return pageCache.get("business_config");
+  // Misma razón que sbList: cachea la promesa, no el resultado, para que
+  // llamadas simultáneas (sin await entre ellas) compartan el mismo pedido.
+  const promise = supabaseClient
+    .from("business_config")
+    .select("*")
+    .eq("id", 1)
+    .single()
+    .then(({ data, error }) => {
+      if (error) {
+        console.error("Error leyendo business_config:", error.message);
+        pageCache.delete("business_config");
+        return {};
+      }
+      return {
+        name: data.name, whatsapp: data.whatsapp, heroTitle: data.hero_title, heroDesc: data.hero_desc,
+        openHour: data.open_hour, closeHour: data.close_hour,
+        address: data.address, scheduleText: data.schedule_text, gallery: data.gallery || [],
+      };
+    });
+  pageCache.set("business_config", promise);
+  return promise;
 };
+// sbUpdate ya invalida pageCache["business_config"] (usa el mismo nombre
+// de tabla), así que no hace falta repetirlo acá.
 const saveConfigDb = (c) => sbUpdate("business_config", 1, {
   name: c.name, whatsapp: c.whatsapp, hero_title: c.heroTitle, hero_desc: c.heroDesc,
   open_hour: c.openHour, close_hour: c.closeHour,
@@ -111,7 +157,7 @@ const svcToDb = (s) => ({ title: s.title, price: s.price, duration: s.duration, 
 const mapBooking = (r) => ({
   id: r.id, serviceId: r.service_id, serviceTitle: r.service_title, category: r.category,
   price: r.price, date: r.date, time: r.time, duration: r.duration, professional: r.professional,
-  clientName: r.client_name, clientPhone: r.client_phone, status: r.status,
+  clientName: r.client_name, clientPhone: r.client_phone, status: r.status, type: r.type,
   createdAt: new Date(r.created_at).getTime(),
 });
 const getBookings = async () => (await sbList("bookings")).map(mapBooking);
@@ -137,6 +183,41 @@ const getTeam = () => sbList("team");
 // Equipo (Landing) — es la única lista de quién trabaja acá, no hay una
 // segunda lista de texto por separado.
 const getProfessionalNames = async () => (await getTeam()).map((t) => t.name);
+// Qué barberos pueden atender un servicio dado (por id, team.service_ids).
+// Sin ningún tag de servicio elegido, el barbero queda calificado para
+// TODOS los servicios — así nadie que no configuró esto queda afuera de
+// la reserva.
+async function getQualifiedProfessionalNames(serviceId) {
+  const team = await getTeam();
+  return team
+    .filter((t) => !t.service_ids?.length || t.service_ids.includes(serviceId))
+    .map((t) => t.name);
+}
+// "Corte + Barba + Color" — lo que se muestra en la ficha pública del
+// barbero y en su tarjeta del admin, calculado a partir de los mismos tags
+// (team.service_ids) que filtran para qué servicios aparece disponible.
+function formatBarberServices(teamMember, services) {
+  return (teamMember.service_ids || [])
+    .map((id) => services.find((s) => s.id === id)?.title)
+    .filter(Boolean)
+    .join(" + ");
+}
+
+// Horario semanal por barbero (0=domingo … 6=sábado, igual que Date#getDay).
+// Un barbero SIN ninguna fila acá usa el horario general del local todos los
+// días (ver getAvailableSlots) — así nadie se rompe por no cargar el dato.
+const mapTeamSchedule = (r) => ({ id: r.id, teamId: r.team_id, weekday: r.weekday, startTime: r.start_time, endTime: r.end_time });
+const getTeamSchedules = async () => (await sbList("team_schedules")).map(mapTeamSchedule);
+
+// Días puntuales en que el local no abre (feriados, vacaciones) — distinto
+// del horario semanal recurrente. Ver getAvailableSlots.
+const mapShopClosure = (r) => ({ id: r.id, date: r.date, reason: r.reason });
+const getShopClosures = async () => (await sbList("shop_closures")).map(mapShopClosure);
+
+// Ausencia puntual de un barbero (falta un día concreto) — distinta de su
+// horario semanal recurrente (team_schedules). Ver getAvailableSlots.
+const mapTeamAbsence = (r) => ({ id: r.id, teamId: r.team_id, date: r.date, reason: r.reason });
+const getTeamAbsences = async () => (await sbList("team_absences")).map(mapTeamAbsence);
 
 const getPortfolio = () => sbList("portfolio");
 const getTestimonials = () => sbList("testimonials");
@@ -219,6 +300,7 @@ function startHeroCarousel(count) {
   }, 6000);
 }
 async function renderPublic() {
+  clearPageCache();
   const [cfg, services] = await Promise.all([getConfig(), getServices()]);
   document.getElementById("nav-brand-name").textContent = cfg.name || "Studio";
   document.getElementById("footer-brand").textContent = cfg.name || "Studio";
@@ -254,7 +336,7 @@ async function renderPublic() {
         .filter((s) => !s.isCombo)
         .map(
           (s) =>
-            `<div class="service-card"><div class="img" style="background-image:url('${s.image || ""}')"></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+            `<div class="service-card"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay servicios cargados.</div>';
@@ -287,7 +369,7 @@ function renderCombos(services) {
   document.getElementById("combos-grid").innerHTML = combos
     .map(
       (s) =>
-        `<div class="service-card"><div class="img" style="background-image:url('${s.image || ""}')"><span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+        `<div class="service-card"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}<span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
     )
     .join("");
 }
@@ -360,12 +442,12 @@ async function renderPortfolio() {
 }
 
 async function renderTeam() {
-  const team = await getTeam();
+  const [team, services] = await Promise.all([getTeam(), getServices()]);
   document.getElementById("team-grid").innerHTML = team.length
     ? team
         .map(
           (t) =>
-            `<div class="team-card"><div class="photo" style="background-image:url('${t.photo || ""}')"></div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(t.specialty || "")}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" onclick="openBooking(null, ${escapeHtml(JSON.stringify(t.name))})">Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
+            `<div class="team-card"><div class="photo">${t.photo ? `<img src="${t.photo}" alt="${escapeHtml(t.name)}" loading="lazy">` : ""}</div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(formatBarberServices(t, services))}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" onclick="openBooking(null, ${escapeHtml(JSON.stringify(t.name))})">Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste el equipo.</div>';
@@ -389,7 +471,7 @@ async function renderProducts() {
     ? list
         .map(
           (p) =>
-            `<div class="product-card"><div class="img" style="background-image:url('${p.image || ""}')"></div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">$${Number(p.price).toLocaleString("es-AR")}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${cfg.whatsapp || ""}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
+            `<div class="product-card"><div class="img">${p.image ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">$${Number(p.price).toLocaleString("es-AR")}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${cfg.whatsapp || ""}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste productos.</div>';
@@ -478,10 +560,7 @@ async function renderStep2() {
   }
   const service = (await getServices()).find((s) => s.id === bookingDraft.serviceId);
   bookingDraft.duration = service?.duration || 30;
-  const team = await getTeam();
-  bookingDraft.qualifiedProfessionals = team
-    .filter((t) => !t.service_ids?.length || t.service_ids.includes(bookingDraft.serviceId))
-    .map((t) => t.name);
+  bookingDraft.qualifiedProfessionals = await getQualifiedProfessionalNames(bookingDraft.serviceId);
   const p = ["Cualquiera disponible", ...bookingDraft.qualifiedProfessionals],
     sel = document.getElementById("pick-professional");
   sel.innerHTML = p.map((x) => `<option>${escapeHtml(x)}</option>`).join("");
@@ -496,13 +575,19 @@ async function renderStep2() {
 }
 async function renderTimeGrid() {
   const dateVal = document.getElementById("pick-date").value;
+  const closures = await getShopClosures();
+  const grid = document.getElementById("time-grid");
+  if (closures.some((c) => c.date === dateVal)) {
+    grid.innerHTML = `<div class="empty-state">Local cerrado ese día. Elegí otra fecha.</div>`;
+    return;
+  }
   const slots = await getAvailableSlots(
     dateVal,
     bookingDraft.professional,
     bookingDraft.duration || 30,
     bookingDraft.qualifiedProfessionals || (await getProfessionalNames()),
   );
-  document.getElementById("time-grid").innerHTML = slots
+  grid.innerHTML = slots
     .map(
       (s) =>
         `<div class="time-chip ${bookingDraft.time === s.time ? "selected" : ""} ${s.available ? "" : "disabled"}" onclick="${s.available ? `pickTime('${s.time}')` : ""}">${s.time}</div>`,
@@ -638,7 +723,7 @@ async function applySessionAndEnter(session) {
   window.userProfessionalName = profile.professional_name || "";
   const usuariosBtn = document.getElementById("tab-usuarios-btn");
   if (usuariosBtn) usuariosBtn.style.display = profile.role === "admin" ? "flex" : "none";
-  showAdminShell();
+  await showAdminShell();
 }
 async function tryAdminLogin() {
   const email = document.getElementById("admin-email").value.trim();
@@ -700,15 +785,26 @@ async function resetPassword() {
   toast("Contraseña actualizada. Ya podés ingresar");
   goAdmin();
 }
-function showAdminShell() {
+async function showAdminShell() {
   document.getElementById("admin-login").classList.add("hidden");
   const isAdmin = window.userRole === "admin";
   // No depende de que quien llame haya limpiado el estado anterior —
   // siempre deja un solo panel visible, sea cual sea el rol previo.
   document.getElementById("admin-shell").classList.toggle("hidden", !isAdmin);
   document.getElementById("employee-shell").classList.toggle("hidden", isAdmin);
-  if (isAdmin) setAdminTab("dashboard");
-  else renderMyTurnosToday(); // Un empleado no ve el panel completo — solo sus turnos de hoy.
+  if (isAdmin) {
+    // Loader chico solo para esta primera entrada (mientras el Dashboard
+    // trae sus datos reales) — setAdminTab("dashboard") ya espera a que
+    // renderDashboard() termine, así que awaitarlo acá alcanza para saber
+    // el momento exacto en que hay algo real para mostrar.
+    const loader = document.getElementById("admin-content-loader");
+    loader.classList.remove("hidden", "fade-out");
+    await setAdminTab("dashboard");
+    loader.classList.add("fade-out");
+    setTimeout(() => loader.classList.add("hidden"), 320);
+  } else {
+    renderMyTurnosToday(); // Un empleado no ve el panel completo — solo sus turnos de hoy.
+  }
 }
 async function renderMyTurnosToday() {
   const today = new Date().toISOString().slice(0, 10);
@@ -732,15 +828,37 @@ async function renderMyTurnosToday() {
   PANEL ADMINISTRADOR
   Cambia entre las pestañas del panel y actualiza su contenido.
 ================================================================ */
-function setAdminTab(tab) {
-  ["dashboard", "turnos", "servicios", "landing", "barberos", "stock", "clientes", "usuarios"].forEach((x) =>
+async function setAdminTab(tab) {
+  clearPageCache();
+  const sections = ["dashboard", "turnos", "servicios", "landing", "barberos", "ventas", "stock", "clientes", "usuarios"];
+  // Sale la sección visible con un fundido corto antes de mostrar la nueva
+  // — si es la primerísima llamada (todavía no hay ninguna sección
+  // "actual" distinta a la que ya se está por mostrar) no hay nada que
+  // desvanecer, va directo al fundido de entrada de abajo.
+  const currentTab = sections.find((x) => !document.getElementById("tab-" + x).classList.contains("hidden"));
+  if (currentTab && currentTab !== tab) {
+    const currentEl = document.getElementById("tab-" + currentTab);
+    currentEl.classList.add("tab-fade-out");
+    await new Promise((resolve) => setTimeout(resolve, 130));
+    currentEl.classList.remove("tab-fade-out");
+  }
+
+  sections.forEach((x) =>
     document.getElementById("tab-" + x).classList.toggle("hidden", x !== tab),
   );
   document
     .querySelectorAll(".admin-tab-btn[data-tab]")
     .forEach((x) => x.classList.toggle("active", x.dataset.tab === tab));
   document.getElementById("admin-mobile-select").value = tab;
-  if (tab === "dashboard") renderDashboard();
+
+  // Fundido de entrada: arranca en opacity:0 (recién visible) y en el
+  // siguiente frame vuelve a opacity:1 — la transición CSS de .admin-main
+  // > section anima ese cambio.
+  const nextEl = document.getElementById("tab-" + tab);
+  nextEl.classList.add("tab-fade-in");
+  requestAnimationFrame(() => nextEl.classList.remove("tab-fade-in"));
+
+  if (tab === "dashboard") await renderDashboard();
   if (tab === "turnos") renderTurnos();
   if (tab === "servicios") renderAdminServices();
   // Configuración se fusionó dentro de Página principal (Landing) — la
@@ -752,18 +870,65 @@ function setAdminTab(tab) {
     renderSettingsForm();
   }
   if (tab === "barberos") renderBarberosTab();
+  if (tab === "ventas") renderVentasTab();
   if (tab === "stock") renderStockTab();
   if (tab === "clientes") renderClientesTab();
   if (tab === "usuarios") loadUsersList();
 }
 // Referencias a los gráficos para destruirlos antes de volver a dibujarlos.
 let chartRevenue, chartCategory;
+// Chart.js (~200KB) solo lo usa esta pantalla — no va en el <head> del
+// HTML para que ningún visitante público (ni el resto del panel admin) lo
+// descargue de arriba. Se inyecta al vuelo la primera vez que se abre el
+// Dashboard; llamadas siguientes reusan la misma promesa/el mismo script.
+let chartJsPromise = null;
+function loadChartJs() {
+  if (window.Chart) return Promise.resolve();
+  if (chartJsPromise) return chartJsPromise;
+  chartJsPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/chart.js";
+    script.onload = () => resolve();
+    script.onerror = () => {
+      chartJsPromise = null;
+      reject(new Error("No se pudo cargar Chart.js"));
+    };
+    document.head.appendChild(script);
+  });
+  return chartJsPromise;
+}
+function monthBounds(d = new Date()) {
+  const from = new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+  const to = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10);
+  return { from, to };
+}
+// Por defecto el reporte es el mes actual completo, pero el admin puede
+// elegir cualquier rango de fechas (ej: del 15 al 30 de cada mes) — los
+// inputs #dashboard-from/#dashboard-to son la fuente de verdad, esto solo
+// les pone un valor inicial la primera vez que se abre el dashboard.
+function getDashboardRange() {
+  const fromInput = document.getElementById("dashboard-from"),
+    toInput = document.getElementById("dashboard-to");
+  if (!fromInput.value || !toInput.value) {
+    const { from, to } = monthBounds();
+    fromInput.value = from;
+    toInput.value = to;
+  }
+  return { from: fromInput.value, to: toInput.value };
+}
+function setDashboardRangeToCurrentMonth() {
+  const { from, to } = monthBounds();
+  document.getElementById("dashboard-from").value = from;
+  document.getElementById("dashboard-to").value = to;
+  renderDashboard();
+}
 async function renderDashboard() {
+  const { from, to } = getDashboardRange();
   const bs = await getBookings(),
     valid = bs.filter((b) => b.status !== "cancelado"),
-    month = new Date().toISOString().slice(0, 7),
-    monthBookings = valid.filter((b) => b.date.startsWith(month)),
-    revenue = monthBookings.reduce((a, b) => a + Number(b.price), 0),
+    rangeBookings = valid.filter((b) => b.date >= from && b.date <= to),
+    rangeAll = bs.filter((b) => b.date >= from && b.date <= to),
+    revenue = rangeBookings.reduce((a, b) => a + Number(b.price), 0),
     today = new Date().toISOString().slice(0, 10);
   document.getElementById("kpi-revenue").textContent =
     "$" + revenue.toLocaleString("es-AR");
@@ -771,26 +936,26 @@ async function renderDashboard() {
     (b) => b.date === today && b.status !== "cancelado",
   ).length;
   document.getElementById("kpi-cancel").textContent =
-    (bs.length
+    (rangeAll.length
       ? Math.round(
-          (bs.filter((b) => b.status === "cancelado").length / bs.length) * 100,
+          (rangeAll.filter((b) => b.status === "cancelado").length / rangeAll.length) * 100,
         )
       : 0) + "%";
   document.getElementById("kpi-avg-ticket").textContent =
     "$" +
-    Math.round(monthBookings.length ? revenue / monthBookings.length : 0).toLocaleString(
+    Math.round(rangeBookings.length ? revenue / rangeBookings.length : 0).toLocaleString(
       "es-AR",
     );
   const counts = {};
-  valid.forEach(
+  rangeBookings.forEach(
     (b) => (counts[b.serviceTitle] = (counts[b.serviceTitle] || 0) + 1),
   );
   document.getElementById("kpi-top-service").textContent =
     Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || "—";
 
-  // Ranking de profesionales del mes (por turnos atendidos, con ingresos generados).
+  // Ranking de profesionales del período (por turnos atendidos, con ingresos generados).
   const profStats = {};
-  monthBookings.forEach((b) => {
+  rangeBookings.forEach((b) => {
     const name = b.professional || "Sin asignar";
     if (!profStats[name]) profStats[name] = { count: 0, revenue: 0 };
     profStats[name].count++;
@@ -806,9 +971,9 @@ async function renderDashboard() {
     )
     .join("");
 
-  // Clientes con más de un turno este mes (nombre y teléfono).
+  // Clientes con más de un turno en el período (nombre y teléfono).
   const clientStats = {};
-  monthBookings.forEach((b) => {
+  rangeBookings.forEach((b) => {
     const key = b.clientPhone && b.clientPhone !== "-" ? b.clientPhone : b.clientName;
     if (!clientStats[key]) clientStats[key] = { name: b.clientName, phone: b.clientPhone, count: 0 };
     clientStats[key].count++;
@@ -838,14 +1003,28 @@ async function renderDashboard() {
     )
     .join("");
 
-  if (typeof Chart === "undefined") return;
+  // Los gráficos se arman aparte, sin esperarlos acá: cargan Chart.js
+  // (~200KB, diferido a propósito — ver loadChartJs) y eso no puede frenar
+  // el resto del Dashboard, que ya tiene todos sus datos reales arriba. Si
+  // renderDashboard() esperara esto, cualquiera que espere a
+  // renderDashboard() (ej: el loader de entrada del panel) quedaría
+  // colgado hasta que termine de bajar Chart.js — justo lo que la carga
+  // diferida buscaba evitar.
+  renderDashboardCharts(valid, rangeBookings, from, to);
+}
+async function renderDashboardCharts(valid, rangeBookings, from, to) {
+  try {
+    await loadChartJs();
+  } catch {
+    return;
+  }
   const labels = [],
     data = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
+  const fromDate = new Date(from + "T00:00:00"),
+    toDate = new Date(to + "T00:00:00");
+  for (let d = new Date(fromDate); d <= toDate; d.setDate(d.getDate() + 1)) {
     const key = d.toISOString().slice(0, 10);
-    labels.push(d.toLocaleDateString("es-AR", { weekday: "short" }));
+    labels.push(d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" }));
     data.push(
       valid
         .filter((b) => b.date === key)
@@ -874,7 +1053,7 @@ async function renderDashboard() {
     },
   });
   const categories = {};
-  valid.forEach(
+  rangeBookings.forEach(
     (b) =>
       (categories[b.category || "Otros"] =
         (categories[b.category || "Otros"] || 0) + 1),
@@ -1026,13 +1205,21 @@ async function generateAgendaSlots() {
 // duración del servicio elegido) entra sin solaparse con turnos ya
 // cargados de cada peluquero. professionalFilter puede ser un nombre
 // puntual, o "Cualquiera disponible"/null para considerar a todos los
-// qualifiedProfessionals (los que dan ese servicio, ver team.service_ids).
+// qualifiedProfessionals (los que dan ese servicio, ver getQualifiedProfessionalNames).
+// También filtra por shop_closures (local cerrado ese día, para todos) y
+// team_absences (barbero puntual que falta ese día, sin tocar su horario
+// semanal habitual en team_schedules).
 async function getAvailableSlots(date, professionalFilter, durationMinutes, qualifiedProfessionals) {
   const cfg = await getConfig();
   const [oh, om] = (cfg.openHour || "09:00").split(":").map(Number);
   const [ch, cm] = (cfg.closeHour || "19:00").split(":").map(Number);
   const openMin = oh * 60 + om,
     closeMin = ch * 60 + cm;
+
+  // Local cerrado ese día puntual (feriado, vacaciones): no hay ningún
+  // horario disponible, sin importar barbero ni horario semanal.
+  const closures = await getShopClosures();
+  if (closures.some((c) => c.date === date)) return [];
 
   const dayBookings = (await getBookingsAvailability(date)).filter(
     (b) => b.status !== "cancelado",
@@ -1048,6 +1235,30 @@ async function getAvailableSlots(date, professionalFilter, durationMinutes, qual
     return h * 60 + m;
   };
 
+  // Horario propio de cada peluquero para el día de la semana de `date`
+  // (0=domingo…6=sábado, ver mapTeamSchedule). Sin filas cargadas para ese
+  // peluquero, usa el horario general del local todos los días — mismo
+  // criterio de compatibilidad que team.service_ids vacío = "todos". Con
+  // filas cargadas pero ninguna para este día puntual, no trabaja hoy.
+  const weekday = new Date(date + "T00:00:00").getDay();
+  const [team, schedules, absences] = await Promise.all([getTeam(), getTeamSchedules(), getTeamAbsences()]);
+  const workRangeFor = (profName) => {
+    const member = team.find((t) => t.name === profName);
+    if (!member) return { start: openMin, end: closeMin };
+    // Ausencia puntual: no trabaja este día concreto, aunque su horario
+    // semanal (o la falta de uno) diga lo contrario.
+    if (absences.some((a) => a.teamId === member.id && a.date === date)) return null;
+    const memberRows = schedules.filter((s) => s.teamId === member.id);
+    if (!memberRows.length) return { start: openMin, end: closeMin };
+    const today = memberRows.find((s) => s.weekday === weekday);
+    if (!today) return null;
+    return { start: toMinutes(today.startTime), end: toMinutes(today.endTime) };
+  };
+  const workRanges = {};
+  candidates.forEach((prof) => {
+    workRanges[prof] = workRangeFor(prof);
+  });
+
   const slots = [];
   for (let cur = openMin; cur < closeMin; cur += 30) {
     const start = cur,
@@ -1055,6 +1266,8 @@ async function getAvailableSlots(date, professionalFilter, durationMinutes, qual
     const fitsBeforeClose = end <= closeMin;
     const freeProfessionals = fitsBeforeClose
       ? candidates.filter((prof) => {
+          const range = workRanges[prof];
+          if (!range || start < range.start || end > range.end) return false;
           const profBookings = dayBookings.filter((b) => b.professional === prof);
           return !profBookings.some((b) => {
             const bStart = toMinutes(b.time);
@@ -1097,15 +1310,24 @@ async function renderTurnosLista() {
   if (barberoFilter !== "todos") bs = bs.filter((b) => b.professional === barberoFilter);
   document.getElementById("turnos-tbody").innerHTML = bs.length
     ? bs
-        .map(
-          (b) =>
-            `<tr><td><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td>${escapeHtml(b.serviceTitle)}</td><td>${b.date}<br>${b.time}</td><td>${escapeHtml(b.professional)}</td><td class="col-center">$${Number(b.price).toLocaleString("es-AR")}</td><td class="col-center">${statusPickerHtml(b)}</td><td><div class="row-actions"><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
+        .map((b) =>
+          b.type === "break"
+            ? `<tr class="row-break"><td><b>😴 ${escapeHtml(b.clientName)}</b></td><td>—</td><td>${b.date}<br>${b.time}</td><td>${escapeHtml(b.professional)}</td><td class="col-center">—</td><td class="col-center">—</td><td><div class="row-actions"><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Quitar</button></div></td></tr>`
+            : `<tr><td><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td>${escapeHtml(b.serviceTitle)}</td><td>${b.date}<br>${b.time}</td><td>${escapeHtml(b.professional)}</td><td class="col-center">$${Number(b.price).toLocaleString("es-AR")}</td><td class="col-center">${statusPickerHtml(b)}</td><td><div class="row-actions"><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="7"><div class="empty-state">No hay turnos en esta categoría.</div></td></tr>';
 }
 
 function agendaChipHtml(b) {
+  if (b.type === "break") {
+    return `<div class="agenda-chip type-break">
+      <div class="info"><b>😴 ${escapeHtml(b.clientName)}</b><span>${escapeHtml(b.professional || "")}</span></div>
+      <div class="row-actions">
+        <button class="icon-btn" onclick="deleteBooking('${b.id}')" title="Quitar bloqueo">✕</button>
+      </div>
+    </div>`;
+  }
   return `<div class="agenda-chip status-${b.status}">
     <div class="info"><b>${escapeHtml(b.clientName)}</b><span>${escapeHtml(b.serviceTitle)} · ${escapeHtml(b.professional || "")}</span></div>
     <div class="row-actions">
@@ -1149,9 +1371,10 @@ async function renderWeekView() {
       const key = fmtDateKey(d);
       const items = bookings.filter((b) => b.date === key && b.time === slot);
       html += `<div class="week-cell">${items
-        .map(
-          (b) =>
-            `<div class="week-chip status-${b.status}" onclick="jumpToDayFromWeek('${key}')" title="${escapeHtml(b.clientName)} · ${escapeHtml(b.serviceTitle)}">${escapeHtml(b.clientName)}<br>${escapeHtml(b.serviceTitle)}</div>`,
+        .map((b) =>
+          b.type === "break"
+            ? `<div class="week-chip type-break" onclick="jumpToDayFromWeek('${key}')" title="${escapeHtml(b.clientName)} · ${escapeHtml(b.professional || "")}">😴 ${escapeHtml(b.clientName)}</div>`
+            : `<div class="week-chip status-${b.status}" onclick="jumpToDayFromWeek('${key}')" title="${escapeHtml(b.clientName)} · ${escapeHtml(b.serviceTitle)}">${escapeHtml(b.clientName)}<br>${escapeHtml(b.serviceTitle)}</div>`,
         )
         .join("")}</div>`;
     });
@@ -1196,10 +1419,7 @@ async function openWalkinForm() {
   renderWalkinTimeOptions();
 }
 async function populateWalkinProfessionals(serviceId) {
-  const team = await getTeam();
-  const qualified = team
-    .filter((t) => !t.service_ids?.length || t.service_ids.includes(serviceId))
-    .map((t) => t.name);
+  const qualified = await getQualifiedProfessionalNames(serviceId);
   const profs = ["Cualquiera disponible", ...qualified];
   const sel = document.getElementById("walkin-professional");
   const current = sel.value;
@@ -1215,10 +1435,7 @@ async function renderWalkinTimeOptions() {
   const serviceId = document.getElementById("walkin-service").value;
   const service = (await getServices()).find((s) => s.id === serviceId);
   const professional = document.getElementById("walkin-professional").value;
-  const team = await getTeam();
-  const qualified = team
-    .filter((t) => !t.service_ids?.length || t.service_ids.includes(serviceId))
-    .map((t) => t.name);
+  const qualified = await getQualifiedProfessionalNames(serviceId);
   const slots = await getAvailableSlots(dateVal, professional, service?.duration || 30, qualified);
   const sel = document.getElementById("walkin-time");
   sel.innerHTML = slots
@@ -1232,6 +1449,76 @@ async function renderWalkinTimeOptions() {
 }
 function closeWalkinForm() {
   document.getElementById("walkin-overlay").classList.remove("active");
+}
+
+/* ---------- Descanso/almuerzo (bloqueo manual de un horario) ----------
+   Se guarda como una fila más de bookings (type: "break"), así el mismo
+   constraint de no-solapamiento (bookings_no_overlap) que ya protege los
+   turnos reales bloquea automáticamente ese horario para clientes. */
+async function openBreakForm() {
+  document.getElementById("break-overlay").classList.add("active");
+  const profs = await getProfessionalNames();
+  document.getElementById("break-professional").innerHTML = profs
+    .map((p) => `<option>${escapeHtml(p)}</option>`)
+    .join("");
+  document.getElementById("break-date").value = new Date().toISOString().slice(0, 10);
+  document.getElementById("break-duration").value = 30;
+  document.getElementById("break-reason").value = "";
+  await renderBreakTimeOptions();
+}
+async function renderBreakTimeOptions() {
+  const dateVal = document.getElementById("break-date").value;
+  const professional = document.getElementById("break-professional").value;
+  const duration = Number(document.getElementById("break-duration").value) || 30;
+  const slots = await getAvailableSlots(dateVal, professional, duration, [professional]);
+  const sel = document.getElementById("break-time");
+  sel.innerHTML = slots
+    .map((s) => `<option value="${s.time}" ${s.available ? "" : "disabled"}>${s.time}${s.available ? "" : " (ocupado)"}</option>`)
+    .join("");
+}
+function closeBreakForm() {
+  document.getElementById("break-overlay").classList.remove("active");
+}
+async function saveBreak() {
+  const professional = document.getElementById("break-professional").value;
+  const date = document.getElementById("break-date").value;
+  const time = document.getElementById("break-time").value;
+  const duration = Number(document.getElementById("break-duration").value) || 30;
+  const reason = document.getElementById("break-reason").value.trim() || "Descanso";
+  if (!professional) {
+    toast("Elegí un barbero");
+    return;
+  }
+  if (!date || !time) {
+    toast("Elegí fecha y hora");
+    return;
+  }
+  const b = await sbInsert("bookings", {
+    service_id: null,
+    service_title: reason,
+    category: null,
+    price: 0,
+    duration,
+    date,
+    time,
+    professional,
+    client_name: reason,
+    client_phone: "-",
+    status: "confirmado",
+    type: "break",
+  });
+  if (!b) {
+    toast(
+      lastSbInsertErrorCode === "23P01"
+        ? "Ese horario se acaba de ocupar, elegí otro"
+        : "No se pudo bloquear el horario, intentá de nuevo",
+    );
+    await renderBreakTimeOptions();
+    return;
+  }
+  closeBreakForm();
+  renderTurnos();
+  toast("Horario bloqueado");
 }
 async function saveWalkin() {
   const service = (await getServices()).find((s) => s.id === document.getElementById("walkin-service").value);
@@ -1254,10 +1541,7 @@ async function saveWalkin() {
     return;
   }
   if (!professional || professional === "Cualquiera disponible") {
-    const team = await getTeam();
-    const qualified = team
-      .filter((t) => !t.service_ids?.length || t.service_ids.includes(service.id))
-      .map((t) => t.name);
+    const qualified = await getQualifiedProfessionalNames(service.id);
     const slots = await getAvailableSlots(date, null, service.duration || 30, qualified);
     const slot = slots.find((s) => s.time === time);
     const free = slot?.freeProfessionals || [];
@@ -1401,83 +1685,41 @@ async function renderSettingsForm() {
   document.getElementById("cfg-schedule-text").value = c.scheduleText || "";
   document.getElementById("cfg-open").value = c.openHour || "09:00";
   document.getElementById("cfg-close").value = c.closeHour || "19:00";
-  galleryImages = [...(c.gallery || [])];
-  renderGalleryFields();
-}
-let galleryImages = [];
-
-function renderGalleryFields() {
-  const container = document.getElementById("gallery-inputs");
-  container.innerHTML = "";
-
-  if (galleryImages.length) {
-    galleryImages.forEach((image, index) => addGalleryField(image, index));
-  } else {
-    addGalleryField();
-  }
-
-  updateGalleryCount();
+  renderClosuresList();
 }
 
-function updateGalleryCount() {
-  const count = galleryImages.filter(Boolean).length;
-  const label = count === 1 ? "foto" : "fotos";
-  document.getElementById("gallery-count").textContent = `${count} ${label}`;
+/* ---------- Días cerrados (feriados) ---------- */
+async function renderClosuresList() {
+  const closures = (await getShopClosures()).slice().sort((a, b) => a.date.localeCompare(b.date));
+  document.getElementById("closures-tbody").innerHTML = closures.length
+    ? closures
+        .map(
+          (c) =>
+            `<tr><td>${c.date}</td><td>${escapeHtml(c.reason || "—")}</td><td><button class="btn btn-danger btn-sm" onclick="deleteClosure('${c.id}')">Eliminar</button></td></tr>`,
+        )
+        .join("")
+    : '<tr><td colspan="3"><div class="empty-state">No hay días cerrados cargados.</div></td></tr>';
 }
-
-function addGalleryField(image = "", index = galleryImages.length) {
-  if (index === galleryImages.length) galleryImages.push(image);
-
-  const row = document.createElement("div");
-  row.className = "gallery-input-row";
-  row.innerHTML = `
-    <div class="gallery-file-control">
-      <input type="file" accept="image/jpeg,image/png">
-      <div class="gallery-preview ${image ? "" : "hidden"}">
-        <img src="${image || ""}" alt="Vista previa de la galería">
-        <span>${image ? "Imagen actual" : ""}</span>
-      </div>
-    </div>
-    <button class="icon-btn" type="button" aria-label="Eliminar imagen">✕</button>
-  `;
-
-  const fileInput = row.querySelector("input[type='file']");
-  const removeButton = row.querySelector(".icon-btn");
-  fileInput.addEventListener("change", (event) =>
-    handleGalleryImage(event, index, row),
-  );
-  removeButton.addEventListener("click", () => {
-    galleryImages.splice(index, 1);
-    renderGalleryFields();
-  });
-  document.getElementById("gallery-inputs").appendChild(row);
-}
-
-function handleGalleryImage(event, index, row) {
-  const file = event.target.files[0];
-  if (!file) return;
-
-  if (!["image/jpeg", "image/png"].includes(file.type)) {
-    toast("Solo se permiten archivos JPG o PNG");
-    event.target.value = "";
+async function addClosure() {
+  const date = document.getElementById("closure-date").value;
+  const reason = document.getElementById("closure-reason").value.trim();
+  if (!date) {
+    toast("Elegí una fecha");
     return;
   }
-
-  compressImage(file)
-    .then((imageData) => {
-      galleryImages[index] = imageData;
-      const preview = row.querySelector(".gallery-preview");
-      preview.classList.remove("hidden");
-      preview.querySelector("img").src = imageData;
-      preview.querySelector("span").textContent = file.name;
-      updateGalleryCount();
-    })
-    .catch(() => {
-      toast("No se pudo procesar la imagen");
-      event.target.value = "";
-    });
+  const row = await sbInsert("shop_closures", { date, reason: reason || null });
+  if (!row) {
+    toast(lastSbInsertErrorCode === "23505" ? "Ese día ya está cargado" : "No se pudo guardar");
+    return;
+  }
+  document.getElementById("closure-date").value = "";
+  document.getElementById("closure-reason").value = "";
+  renderClosuresList();
+  toast("Día cerrado agregado");
 }
-
+async function deleteClosure(id) {
+  if (await sbDelete("shop_closures", id)) renderClosuresList();
+}
 // Reduce el peso de la foto (máx 1600px, JPEG calidad .82) y la sube al
 // bucket "photos" de Supabase Storage (ver migración 0010) — devuelve la
 // URL pública del archivo, no un data URL en base64. Antes ese base64 se
@@ -1532,33 +1774,37 @@ function compressImage(file) {
 }
 
 async function saveSettings() {
+  // Arma un objeto nuevo (no muta el que devuelve getConfig(), que puede
+  // ser el mismo que tiene cacheado pageCache) y lo desparrama sobre una
+  // copia — así "gallery" (que se administra aparte, ver renderAdminGallery)
+  // queda intacta sin tener que repetirla acá a mano.
   const c = await getConfig();
-  c.name = document.getElementById("cfg-name").value.trim() || c.name;
-  c.whatsapp = document.getElementById("cfg-whatsapp").value.trim();
-  c.heroTitle = document.getElementById("cfg-hero-title").value.trim();
-  c.heroDesc = document.getElementById("cfg-hero-desc").value.trim();
-  c.address = document.getElementById("cfg-address").value.trim();
-  c.scheduleText = document.getElementById("cfg-schedule-text").value.trim();
-  c.openHour = document.getElementById("cfg-open").value;
-  c.closeHour = document.getElementById("cfg-close").value;
-  c.gallery = galleryImages.filter(Boolean);
-  if (!(await saveConfigDb(c))) return;
+  const updated = {
+    ...c,
+    name: document.getElementById("cfg-name").value.trim() || c.name,
+    whatsapp: document.getElementById("cfg-whatsapp").value.trim(),
+    heroTitle: document.getElementById("cfg-hero-title").value.trim(),
+    heroDesc: document.getElementById("cfg-hero-desc").value.trim(),
+    address: document.getElementById("cfg-address").value.trim(),
+    scheduleText: document.getElementById("cfg-schedule-text").value.trim(),
+    openHour: document.getElementById("cfg-open").value,
+    closeHour: document.getElementById("cfg-close").value,
+  };
+  if (!(await saveConfigDb(updated))) return;
   renderPublic();
   toast("Configuración guardada");
 }
 /* ================================================================
-  CONTENIDO DE LA LANDING (equipo, portfolio, productos, reseñas, FAQ)
-  Se administra desde la pestaña "Landing" del panel. Equipo y
-  Productos usan modal con foto (igual patrón que Servicios).
-  Portfolio, Reseñas y FAQ se editan como listas repetibles inline.
+  CONTENIDO DE LA LANDING (equipo, portfolio, galería, productos, reseñas, FAQ)
+  Se administra desde la pestaña "Página principal" del panel. Equipo,
+  Productos, Portfolio y Galería usan modal/tarjeta con foto y guardan al
+  instante (igual patrón que Servicios). Reseñas y FAQ se editan como
+  listas repetibles inline, todas juntas con el botón de abajo.
 ================================================================ */
-let portfolioOriginalIds = [], testimonialsOriginalIds = [], faqOriginalIds = [];
+let testimonialsOriginalIds = [], faqOriginalIds = [];
 async function renderLandingTab() {
-  renderAdminTeam();
-  const portfolio = await getPortfolio();
-  portfolioOriginalIds = portfolio.map((x) => x.id);
-  portfolioDraft = [...portfolio];
-  renderPortfolioFields();
+  renderAdminPortfolio();
+  renderAdminGallery();
   renderAdminProducts();
   const testimonials = await getTestimonials();
   testimonialsOriginalIds = testimonials.map((x) => x.id);
@@ -1572,12 +1818,25 @@ async function renderLandingTab() {
 
 /* ---------- Equipo ---------- */
 let pendingTeamPhoto = null;
+let currentScheduleIds = [];
+const WEEKDAY_LABELS = { 1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 0: "Domingo" };
+// Lunes primero para que se lea natural, aunque weekday se guarda con la
+// convención de Date#getDay() (0=domingo).
+function renderTeamScheduleRows(existingRows) {
+  document.getElementById("team-schedule-list").innerHTML = [1, 2, 3, 4, 5, 6, 0]
+    .map((weekday) => {
+      const row = existingRows.find((r) => r.weekday === weekday);
+      return `<div class="schedule-row" data-weekday="${weekday}" ${row ? `data-schedule-id="${row.id}"` : ""}><span class="schedule-day">${WEEKDAY_LABELS[weekday]}</span><input type="time" class="schedule-start" value="${row ? row.startTime.slice(0, 5) : ""}"><span class="schedule-sep">a</span><input type="time" class="schedule-end" value="${row ? row.endTime.slice(0, 5) : ""}"></div>`;
+    })
+    .join("");
+}
 async function renderAdminTeam() {
+  const [team, services] = await Promise.all([getTeam(), getServices()]);
   document.getElementById("admin-team-grid").innerHTML =
-    (await getTeam())
+    team
       .map(
         (t) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${t.photo || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(t.name)}</b><div>${escapeHtml(t.specialty || "")}</div></div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openTeamForm('${t.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteTeamMember('${t.id}')">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${t.photo || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(t.name)}</b><div>${escapeHtml(formatBarberServices(t, services))}</div></div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openTeamForm('${t.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteTeamMember('${t.id}')">Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste barberos.</div>';
@@ -1611,16 +1870,26 @@ async function openTeamForm(id) {
     ? options.map((n) => `<option value="${escapeHtml(n)}" ${n === t?.name ? "selected" : ""}>${escapeHtml(n)}</option>`).join("")
     : `<option value="">No hay usuarios disponibles — creá uno en Usuarios primero</option>`;
 
-  document.getElementById("team-specialty").value = t?.specialty || "";
-
   const services = await getServices();
-  const selectedIds = t?.service_ids || [];
-  document.getElementById("team-services-list").innerHTML = services
+
+  // Tags: uno por servicio ya cargado en la pestaña Servicios. Tocar un tag
+  // lo prende/apaga (clase .active) — se leen al guardar en
+  // saveTeamMember(). Son los mismos que filtran para qué servicios
+  // aparece disponible este barbero (getQualifiedProfessionalNames) y los
+  // que arman el texto público "Corte + Barba" (formatBarberServices).
+  const selectedServiceIds = t?.service_ids || [];
+  document.getElementById("team-services-tags").innerHTML = services
     .map(
       (s) =>
-        `<label class="checkbox-field"><input type="checkbox" value="${s.id}" ${selectedIds.includes(s.id) ? "checked" : ""}><span>${escapeHtml(s.title)}</span></label>`,
+        `<button type="button" class="service-tag ${selectedServiceIds.includes(s.id) ? "active" : ""}" data-id="${s.id}" onclick="this.classList.toggle('active')">${escapeHtml(s.title)}</button>`,
     )
     .join("");
+
+  const teamSchedules = t
+    ? (await getTeamSchedules()).filter((s) => s.teamId === t.id)
+    : [];
+  currentScheduleIds = teamSchedules.map((s) => s.id);
+  renderTeamScheduleRows(teamSchedules);
 
   document.getElementById("team-photo").value = "";
   const wrap = document.getElementById("team-photo-preview-wrap");
@@ -1655,23 +1924,38 @@ document.getElementById("team-photo").addEventListener("change", (event) => {
 });
 async function saveTeamMember() {
   const id = document.getElementById("team-id").value,
-    name = document.getElementById("team-name").value.trim(),
-    specialty = document.getElementById("team-specialty").value.trim();
+    name = document.getElementById("team-name").value.trim();
   if (!name) {
     toast("Completá el nombre del barbero");
     return;
   }
-  const serviceIds = [...document.querySelectorAll("#team-services-list input:checked")].map(
-    (el) => el.value,
+  const serviceIds = [...document.querySelectorAll("#team-services-tags .service-tag.active")].map(
+    (el) => el.dataset.id,
   );
   const row = {
     name,
-    specialty,
     service_ids: serviceIds,
     ...(pendingTeamPhoto ? { photo: pendingTeamPhoto } : id ? {} : { photo: "" }),
   };
   const ok = id ? await sbUpdate("team", id, row) : await sbInsert("team", row);
   if (!ok) return;
+  const teamId = id || ok.id;
+  const scheduleDraft = [...document.querySelectorAll("#team-schedule-list .schedule-row")]
+    .map((rowEl) => {
+      const start = rowEl.querySelector(".schedule-start").value;
+      const end = rowEl.querySelector(".schedule-end").value;
+      if (!start || !end) return null;
+      const scheduleId = rowEl.dataset.scheduleId;
+      return {
+        ...(scheduleId ? { id: scheduleId } : {}),
+        team_id: teamId,
+        weekday: Number(rowEl.dataset.weekday),
+        start_time: start,
+        end_time: end,
+      };
+    })
+    .filter(Boolean);
+  await sbSync("team_schedules", scheduleDraft, currentScheduleIds);
   closeTeamForm();
   renderAdminTeam();
   renderPublic();
@@ -1775,74 +2059,136 @@ async function deleteProduct(id) {
   }
 }
 
-/* ---------- Portfolio (fotos de trabajos, equipo y local) ---------- */
-let portfolioDraft = [];
-function renderPortfolioFields() {
-  const container = document.getElementById("portfolio-inputs");
-  container.innerHTML = "";
-  portfolioDraft.forEach((item, index) => addPortfolioField(item, index));
-  updatePortfolioCount();
+/* ---------- Portfolio (fotos de trabajos, equipo y local) ----------
+   Misma presentación y patrón que Productos: tarjetas con foto y botones
+   Editar/Eliminar, cada una se guarda al instante (nada de "borrador" +
+   guardar todo junto — portfolio.image/category tiene su propia fila con
+   id, se presta bien a esto, a diferencia de la galería de abajo). */
+async function renderAdminPortfolio() {
+  document.getElementById("admin-portfolio-grid").innerHTML =
+    (await getPortfolio())
+      .map(
+        (p) =>
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${p.image || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.category)}</b></div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openPortfolioForm('${p.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deletePortfolioItem('${p.id}')">Eliminar</button></div></div></div>`,
+      )
+      .join("") ||
+    '<div class="empty-state">Todavía no cargaste fotos de portfolio.</div>';
 }
-function updatePortfolioCount() {
-  const count = portfolioDraft.filter((x) => x?.image).length;
-  document.getElementById("portfolio-count").textContent =
-    count + (count === 1 ? " foto" : " fotos");
+let pendingPortfolioPhoto = null;
+async function openPortfolioForm(id) {
+  document.getElementById("portfolio-overlay").classList.add("active");
+  pendingPortfolioPhoto = null;
+  const p = id && (await getPortfolio()).find((x) => x.id === id);
+  document.getElementById("portfolio-form-title").textContent = p ? "Editar foto" : "Nueva foto";
+  document.getElementById("portfolio-id").value = p?.id || "";
+  document.getElementById("portfolio-category").value = p?.category || "Cortes";
+  document.getElementById("portfolio-photo").value = "";
+  const wrap = document.getElementById("portfolio-photo-preview-wrap");
+  wrap.classList.toggle("hidden", !p?.image);
+  document.getElementById("portfolio-photo-preview").src = p?.image || "";
+  document.getElementById("portfolio-photo-name").textContent = p?.image ? "Imagen actual" : "";
 }
-function addPortfolioField(item = { image: "", category: "Cortes" }, index = portfolioDraft.length) {
-  if (index === portfolioDraft.length) portfolioDraft.push(item);
-  const row = document.createElement("div");
-  row.className = "gallery-input-row";
-  row.innerHTML = `
-    <div class="gallery-file-control">
-      <input type="file" accept="image/jpeg,image/png">
-      <div class="gallery-preview ${item.image ? "" : "hidden"}">
-        <img src="${item.image || ""}" alt="Vista previa del portfolio">
-        <span>${item.image ? "Imagen cargada" : ""}</span>
-      </div>
-      <select style="margin-top:8px;max-width:180px;background:var(--card-2);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:8px;">
-        <option value="Cortes" ${item.category === "Cortes" ? "selected" : ""}>Cortes</option>
-        <option value="Equipo" ${item.category === "Equipo" ? "selected" : ""}>Equipo</option>
-        <option value="Local" ${item.category === "Local" ? "selected" : ""}>Local</option>
-      </select>
-    </div>
-    <button class="icon-btn" type="button" aria-label="Eliminar foto">✕</button>
-  `;
-  const fileInput = row.querySelector("input[type='file']");
-  const select = row.querySelector("select");
-  const removeBtn = row.querySelector(".icon-btn");
-  fileInput.addEventListener("change", (event) => {
-    const file = event.target.files[0];
-    if (!file) return;
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
-      toast("Solo se permiten archivos JPG o PNG");
+function closePortfolioForm() {
+  document.getElementById("portfolio-overlay").classList.remove("active");
+}
+document.getElementById("portfolio-photo").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!["image/jpeg", "image/png"].includes(file.type)) {
+    toast("Solo se permiten archivos JPG o PNG");
+    event.target.value = "";
+    return;
+  }
+  compressImage(file)
+    .then((data) => {
+      pendingPortfolioPhoto = data;
+      document.getElementById("portfolio-photo-preview-wrap").classList.remove("hidden");
+      document.getElementById("portfolio-photo-preview").src = data;
+      document.getElementById("portfolio-photo-name").textContent = file.name;
+    })
+    .catch(() => {
+      toast("No se pudo subir la imagen");
       event.target.value = "";
-      return;
-    }
-    compressImage(file)
-      .then((data) => {
-        portfolioDraft[index] = { ...portfolioDraft[index], image: data };
-        const preview = row.querySelector(".gallery-preview");
-        preview.classList.remove("hidden");
-        preview.querySelector("img").src = data;
-        preview.querySelector("span").textContent = file.name;
-        updatePortfolioCount();
-      })
-      .catch(() => {
-        toast("No se pudo subir la imagen");
-        event.target.value = "";
-      });
-  });
-  select.addEventListener("change", () => {
-    portfolioDraft[index] = { ...portfolioDraft[index], category: select.value };
-  });
-  removeBtn.addEventListener("click", () => {
-    portfolioDraft.splice(index, 1);
-    renderPortfolioFields();
-  });
-  container_for_portfolio().appendChild(row);
+    });
+});
+async function savePortfolioItem() {
+  const id = document.getElementById("portfolio-id").value;
+  const category = document.getElementById("portfolio-category").value;
+  if (!pendingPortfolioPhoto && !id) {
+    toast("Subí una foto");
+    return;
+  }
+  const row = { category, ...(pendingPortfolioPhoto ? { image: pendingPortfolioPhoto } : {}) };
+  const ok = id ? await sbUpdate("portfolio", id, row) : await sbInsert("portfolio", row);
+  if (!ok) return;
+  closePortfolioForm();
+  renderAdminPortfolio();
+  renderPublic();
+  toast("Foto guardada");
 }
-function container_for_portfolio() {
-  return document.getElementById("portfolio-inputs");
+async function deletePortfolioItem(id) {
+  if (!confirm("¿Eliminar esta foto del portfolio?")) return;
+  if (await sbDelete("portfolio", id)) {
+    renderAdminPortfolio();
+    renderPublic();
+  }
+}
+
+/* ---------- Galería de fotos del local ----------
+   A diferencia de portfolio/productos, estas fotos no son filas propias:
+   viven todas juntas en business_config.gallery (un array). Se ven como
+   tarjetas igual que Productos, pero "Editar"/"+ Subir imagen" reusan el
+   mismo <input type="file"> oculto — galleryEditIndex marca si el archivo
+   elegido reemplaza una foto existente (número) o agrega una nueva (null). */
+let galleryEditIndex = null;
+async function renderAdminGallery() {
+  const cfg = await getConfig();
+  document.getElementById("admin-gallery-grid").innerHTML =
+    (cfg.gallery || [])
+      .map(
+        (url, index) =>
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${url}')"></div><div class="body"><div class="actions"><button class="btn btn-ghost btn-sm" onclick="editGalleryImage(${index})">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteGalleryImage(${index})">Eliminar</button></div></div></div>`,
+      )
+      .join("") ||
+    '<div class="empty-state">Todavía no cargaste fotos de la galería.</div>';
+}
+function openGalleryUpload() {
+  galleryEditIndex = null;
+  document.getElementById("gallery-upload-input").click();
+}
+function editGalleryImage(index) {
+  galleryEditIndex = index;
+  document.getElementById("gallery-upload-input").click();
+}
+document.getElementById("gallery-upload-input").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  if (!["image/jpeg", "image/png"].includes(file.type)) {
+    toast("Solo se permiten archivos JPG o PNG");
+    return;
+  }
+  compressImage(file)
+    .then(async (data) => {
+      const cfg = await getConfig();
+      const gallery = [...(cfg.gallery || [])];
+      if (galleryEditIndex === null) gallery.push(data);
+      else gallery[galleryEditIndex] = data;
+      if (!(await saveConfigDb({ ...cfg, gallery }))) return;
+      renderAdminGallery();
+      renderPublic();
+      toast("Galería actualizada");
+    })
+    .catch(() => toast("No se pudo subir la imagen"));
+});
+async function deleteGalleryImage(index) {
+  if (!confirm("¿Eliminar esta foto de la galería?")) return;
+  const cfg = await getConfig();
+  const gallery = [...(cfg.gallery || [])];
+  gallery.splice(index, 1);
+  if (!(await saveConfigDb({ ...cfg, gallery }))) return;
+  renderAdminGallery();
+  renderPublic();
 }
 
 /* ---------- Reseñas ---------- */
@@ -1921,16 +2267,12 @@ function addFaqField() {
 
 /* ---------- Guardado conjunto de Portfolio + Reseñas + FAQ ---------- */
 async function saveLandingContent() {
-  const portfolio = portfolioDraft
-    .filter((x) => x?.image)
-    .map((x) => ({ id: x.id, image: x.image, category: x.category || "Cortes" }));
   const testimonials = testimonialsDraft
     .filter((x) => x?.name && x?.comment)
     .map((x) => ({ id: x.id, name: x.name, stars: x.stars || 5, comment: x.comment }));
   const faq = faqDraft
     .filter((x) => x?.q && x?.a)
     .map((x) => ({ id: x.id, question: x.q, answer: x.a }));
-  await sbSync("portfolio", portfolio, portfolioOriginalIds);
   await sbSync("testimonials", testimonials, testimonialsOriginalIds);
   await sbSync("faq", faq, faqOriginalIds);
   await renderLandingTab();
@@ -1939,18 +2281,69 @@ async function saveLandingContent() {
 }
 
 /* ================================================================
-  BARBEROS: COMISIONES, VENTAS DE PRODUCTOS Y ASISTENCIA
+  BARBEROS: EQUIPO, COMISIONES Y ASISTENCIA
 ================================================================ */
 function renderBarberosTab() {
+  renderAdminTeam();
   populateCommissionMonthSelect();
   renderCommissions();
-  populateSaleAndAttendanceSelects();
-  renderProductSalesTable();
+  populateAttendanceSelect();
   if (!document.getElementById("attendance-date").value)
     document.getElementById("attendance-date").value = new Date()
       .toISOString()
       .slice(0, 10);
   renderAttendanceTable();
+  populateAbsenceSelect();
+  renderAbsencesTable();
+}
+
+/* ================================================================
+  VENTAS: registro de ventas de productos del mostrador
+================================================================ */
+function renderVentasTab() {
+  populateSaleSelects();
+  renderProductSalesTable();
+}
+
+/* ---------- Ausencias puntuales ---------- */
+async function populateAbsenceSelect() {
+  const team = await getTeam();
+  document.getElementById("absence-professional").innerHTML = team
+    .map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`)
+    .join("");
+}
+async function renderAbsencesTable() {
+  const [absences, team] = await Promise.all([getTeamAbsences(), getTeam()]);
+  const rows = absences.slice().sort((a, b) => a.date.localeCompare(b.date));
+  document.getElementById("absences-tbody").innerHTML = rows.length
+    ? rows
+        .map((a) => {
+          const name = team.find((t) => t.id === a.teamId)?.name || "—";
+          return `<tr><td>${a.date}</td><td>${escapeHtml(name)}</td><td>${escapeHtml(a.reason || "—")}</td><td><button class="btn btn-danger btn-sm" onclick="deleteAbsence('${a.id}')">Eliminar</button></td></tr>`;
+        })
+        .join("")
+    : '<tr><td colspan="4"><div class="empty-state">No hay ausencias cargadas.</div></td></tr>';
+}
+async function addAbsence() {
+  const teamId = document.getElementById("absence-professional").value;
+  const date = document.getElementById("absence-date").value;
+  const reason = document.getElementById("absence-reason").value.trim();
+  if (!teamId || !date) {
+    toast("Elegí barbero y fecha");
+    return;
+  }
+  const row = await sbInsert("team_absences", { team_id: teamId, date, reason: reason || null });
+  if (!row) {
+    toast(lastSbInsertErrorCode === "23505" ? "Ese barbero ya tiene una ausencia cargada ese día" : "No se pudo guardar");
+    return;
+  }
+  document.getElementById("absence-date").value = "";
+  document.getElementById("absence-reason").value = "";
+  renderAbsencesTable();
+  toast("Ausencia registrada");
+}
+async function deleteAbsence(id) {
+  if (await sbDelete("team_absences", id)) renderAbsencesTable();
 }
 
 function populateCommissionMonthSelect() {
@@ -1985,13 +2378,13 @@ async function renderCommissions() {
           return `<tr><td><b>${escapeHtml(t.name)}</b></td><td>${tBookings.length}</td><td>$${serviceRevenue.toLocaleString("es-AR")}</td><td>$${productRevenue.toLocaleString("es-AR")}</td><td><input type="number" class="status-select" style="width:64px" value="${rate}" onchange="updateCommissionRate('${t.id}', this.value)"> %</td><td><b style="color:var(--gold)">$${commission.toLocaleString("es-AR")}</b></td></tr>`;
         })
         .join("")
-    : '<tr><td colspan="6"><div class="empty-state">Todavía no cargaste barberos en la pestaña Landing.</div></td></tr>';
+    : '<tr><td colspan="6"><div class="empty-state">Todavía no cargaste barberos arriba, en Equipo de barberos.</div></td></tr>';
 }
 async function updateCommissionRate(id, value) {
   if (await sbUpdate("team", id, { commission_rate: Number(value) })) renderCommissions();
 }
 
-async function populateSaleAndAttendanceSelects() {
+async function populateSaleSelects() {
   const products = await getProducts();
   document.getElementById("sale-product").innerHTML = products
     .map((p) => `<option value="${p.id}">${escapeHtml(p.name)} (stock: ${p.stock})</option>`)
@@ -2000,6 +2393,9 @@ async function populateSaleAndAttendanceSelects() {
   document.getElementById("sale-professional").innerHTML = profs
     .map((p) => `<option>${escapeHtml(p)}</option>`)
     .join("");
+}
+async function populateAttendanceSelect() {
+  const profs = await getProfessionalNames();
   document.getElementById("attendance-professional").innerHTML = profs
     .map((p) => `<option>${escapeHtml(p)}</option>`)
     .join("");
@@ -2029,7 +2425,7 @@ async function registerProductSale() {
   if (!sale) return;
   await sbUpdate("products", productId, { stock: product.stock - qty });
   document.getElementById("sale-qty").value = 1;
-  renderBarberosTab();
+  renderVentasTab();
   toast("Venta registrada, stock actualizado");
 }
 async function deleteProductSale(id) {
@@ -2253,8 +2649,16 @@ async function createUser() {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || "Error creando usuario");
+      // Si el servidor no devolvió JSON válido (por ejemplo, se reinició a
+      // mitad de la petición mientras estaba en modo desarrollo con
+      // --watch), .json() tira su propio error de parseo — nos quedamos
+      // con el mensaje genérico en vez de mostrar ese error crudo.
+      let message = "Error creando usuario";
+      try {
+        const error = await response.json();
+        message = error.error || message;
+      } catch {}
+      throw new Error(message);
     }
 
     document.getElementById("user-err").style.display = "none";
@@ -2334,13 +2738,20 @@ async function loadUsersList() {
       },
     });
 
-    if (!response.ok) throw new Error("Error cargando usuarios");
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try {
+        const body = await response.json();
+        if (body?.error) detail = body.error;
+      } catch {}
+      throw new Error(detail);
+    }
 
     const users = await response.json();
     updateUsersList(users);
   } catch (error) {
     console.error("Error cargando usuarios:", error);
-    document.getElementById("users-list").innerHTML = `<p style="color: var(--danger)">Error cargando usuarios</p>`;
+    document.getElementById("users-list").innerHTML = `<p style="color: var(--danger)">Error cargando usuarios: ${escapeHtml(error.message)}</p>`;
   }
 }
 

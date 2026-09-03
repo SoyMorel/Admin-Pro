@@ -130,7 +130,12 @@ app.post("/api/admin/users", sameOrigin, verifySupabaseToken, requireAdmin, asyn
     });
 
     if (createError) {
-      if (createError.message.includes("already registered")) {
+      // code "email_exists" es el campo estructurado que manda Supabase
+      // Auth para esto — más confiable que buscar texto en el mensaje
+      // (el texto en inglés cambió de versión a versión del SDK; en algún
+      // punto pasó a decir "already been registered", no "already
+      // registered", y la comparación por texto dejaba de funcionar).
+      if (createError.code === "email_exists" || createError.message.includes("already registered")) {
         return res.status(409).json({ error: "El correo ya está registrado" });
       }
       throw createError;
@@ -205,6 +210,16 @@ app.delete("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireA
 // ============================================================
 
 app.use(express.static(__dirname, { extensions: ["html"] }));
+
+// Nada por encima matcheó: la ruta no existe. Las de /api/ devuelven JSON
+// (son llamadas de fetch, no navegación de página); todo lo demás recibe
+// la página 404 con estética propia, con el status code real (no 200).
+app.use((req, res) => {
+  if (req.path.startsWith("/api/")) {
+    return res.status(404).json({ error: "Ruta no encontrada" });
+  }
+  res.status(404).sendFile(path.join(__dirname, "404.html"));
+});
 
 // Startup
 app.listen(port, () => {

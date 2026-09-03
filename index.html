@@ -13,8 +13,11 @@
       href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&display=swap"
       rel="stylesheet"
     />
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Chart.js NO se carga acá: pesa ~200KB y solo lo usa el Dashboard
+         del panel admin. app.js lo inyecta al vuelo (loadChartJs()) recién
+         cuando se abre esa pestaña, así ningún visitante público ni el
+         resto del panel paga ese costo. -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -398,6 +401,7 @@
             <option value="servicios">Servicios</option>
             <option value="landing">Landing</option>
             <option value="barberos">Barberos</option>
+            <option value="ventas">Ventas</option>
             <option value="stock">Stock</option>
             <option value="clientes">Clientes</option>
           </select>
@@ -441,6 +445,13 @@
           </button>
           <button
             class="admin-tab-btn"
+            data-tab="ventas"
+            onclick="setAdminTab('ventas')"
+          >
+            💰 Ventas
+          </button>
+          <button
+            class="admin-tab-btn"
             data-tab="stock"
             onclick="setAdminTab('stock')"
           >
@@ -473,15 +484,37 @@
         </aside>
 
         <main class="admin-main">
+          <!-- Loader chico que tapa el contenido solo al entrar al panel
+               (mientras carga el Dashboard por primera vez) — showAdminShell()
+               (app.js) lo saca apenas los datos están listos. -->
+          <div class="admin-content-loader hidden" id="admin-content-loader">
+            <div class="admin-content-loader-spin"></div>
+          </div>
           <!-- TAB: DASHBOARD -->
           <section id="tab-dashboard">
             <h1 class="page-title">Dashboard</h1>
             <p class="page-sub">
-              Resumen de la actividad de tu negocio en tiempo real.
+              Resumen de la actividad de tu negocio. Elegí el período que
+              querés reportar.
             </p>
+            <div class="settings-card">
+              <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end">
+                <div style="flex: 1; min-width: 140px">
+                  <label>Desde</label>
+                  <input type="date" id="dashboard-from" onchange="renderDashboard()" />
+                </div>
+                <div style="flex: 1; min-width: 140px">
+                  <label>Hasta</label>
+                  <input type="date" id="dashboard-to" onchange="renderDashboard()" />
+                </div>
+                <button class="btn btn-ghost" onclick="setDashboardRangeToCurrentMonth()">
+                  Este mes
+                </button>
+              </div>
+            </div>
             <div class="kpi-grid">
               <div class="kpi-card gold">
-                <div class="label">Ingresos del mes</div>
+                <div class="label">Ingresos del período</div>
                 <div class="value" id="kpi-revenue">$0</div>
               </div>
               <div class="kpi-card neon">
@@ -509,7 +542,7 @@
             </div>
             <div class="charts-grid">
               <div class="chart-card">
-                <h4>Tendencia de ingresos (últimos 7 días)</h4>
+                <h4>Tendencia de ingresos</h4>
                 <div class="wrap"><canvas id="chart-revenue"></canvas></div>
               </div>
               <div class="chart-card">
@@ -519,11 +552,11 @@
             </div>
             <div class="dashboard-lists-grid">
               <div class="chart-card list-card">
-                <h4>Ranking de profesionales (este mes)</h4>
+                <h4>Ranking de profesionales</h4>
                 <div id="ranking-profesionales-list"></div>
               </div>
               <div class="chart-card list-card">
-                <h4>Clientes recurrentes (este mes)</h4>
+                <h4>Clientes recurrentes</h4>
                 <div id="recurring-clients-list"></div>
               </div>
               <div
@@ -553,12 +586,10 @@
                 <h1 class="page-title">Gestión de turnos</h1>
                 <p class="page-sub" style="margin-bottom: 0">
                   Controlá el estado de cada reserva y notificá a tus
-                  clientes.
+                  clientes. Para registrar un walk-in o bloquear un
+                  descanso, andá a la pestaña Barberos.
                 </p>
               </div>
-              <button class="btn btn-gold" onclick="openWalkinForm()">
-                + Registrar walk-in
-              </button>
             </div>
 
             <div class="agenda-toolbar">
@@ -701,80 +732,6 @@
               se muestran en tu sitio público.
             </p>
 
-            <div class="landing-grid">
-              <div class="landing-col">
-                <div class="settings-card">
-                  <div class="gallery-manager-head">
-                    <div>
-                      <h4>Portfolio de trabajos</h4>
-                      <p class="gallery-help">
-                        Subí fotos de cortes, del equipo o del local y
-                        asignales una categoría para que se puedan filtrar en
-                        la web.
-                      </p>
-                    </div>
-                    <span class="gallery-count" id="portfolio-count"
-                      >0 fotos</span
-                    >
-                  </div>
-                  <div id="portfolio-inputs"></div>
-                  <button
-                    class="btn btn-gallery-add"
-                    onclick="addPortfolioField()"
-                  >
-                    + Adjuntar foto
-                  </button>
-                </div>
-
-                <div class="settings-card">
-                  <h4>Reseñas de clientes</h4>
-                  <div id="testimonial-inputs"></div>
-                  <button
-                    class="btn btn-ghost btn-sm"
-                    onclick="addTestimonialField()"
-                  >
-                    + Agregar reseña
-                  </button>
-                </div>
-              </div>
-
-              <div class="landing-col">
-                <div class="settings-card">
-                  <div class="toolbar" style="margin-bottom: 14px">
-                    <h4 style="margin-bottom: 0">Productos a la venta</h4>
-                    <button
-                      class="btn btn-gold btn-sm"
-                      onclick="openProductForm()"
-                    >
-                      + Nuevo producto
-                    </button>
-                  </div>
-                  <div class="admin-services-grid" id="admin-products-grid"></div>
-                </div>
-
-                <div class="settings-card">
-                  <div class="toolbar" style="margin-bottom: 14px">
-                    <h4 style="margin-bottom: 0">Equipo de barberos</h4>
-                    <button
-                      class="btn btn-gold btn-sm"
-                      onclick="openTeamForm()"
-                    >
-                      + Nuevo barbero
-                    </button>
-                  </div>
-                  <div class="admin-services-grid" id="admin-team-grid"></div>
-                </div>
-
-                <div class="settings-card">
-                  <h4>Preguntas frecuentes</h4>
-                  <div id="faq-inputs"></div>
-                  <button class="btn btn-ghost btn-sm" onclick="addFaqField()">
-                    + Agregar pregunta
-                  </button>
-                </div>
-              </div>
-            </div>
-
             <div class="settings-card">
               <h4>Datos del negocio</h4>
               <div class="field">
@@ -830,26 +787,110 @@
             </div>
 
             <div class="settings-card">
-              <div class="gallery-manager-head">
+              <div class="toolbar" style="margin-bottom: 14px">
                 <div>
-                  <h4>Galería de fotos del local</h4>
+                  <h4 style="margin-bottom: 0">Días cerrados</h4>
                   <p class="gallery-help">
-                    Estas fotos se usan de fondo en la landing: la primera en
-                    "Reservá online" y la segunda en "Reseñas". Se aceptan
-                    archivos JPG o PNG sin límite de cantidad.
+                    Feriados o días puntuales sin atención. Ese día no se
+                    ofrecerá ningún horario en la reserva online.
                   </p>
                 </div>
-                <span class="gallery-count" id="gallery-count">0 fotos</span>
               </div>
-              <div id="gallery-inputs"></div>
-              <button class="btn btn-gallery-add" onclick="addGalleryField()">
-                + Adjuntar imagen
+              <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap">
+                <div style="flex: 1; min-width: 140px">
+                  <label>Fecha</label>
+                  <input type="date" id="closure-date" />
+                </div>
+                <div style="flex: 2; min-width: 180px">
+                  <label>Motivo (opcional)</label>
+                  <input type="text" id="closure-reason" placeholder="Ej: Feriado nacional" />
+                </div>
+              </div>
+              <button class="btn btn-gold" onclick="addClosure()">
+                Agregar día cerrado
               </button>
-              <div style="margin-top: 14px">
-                <button class="btn btn-gold" onclick="saveSettings()">
-                  Guardar galería
+              <div class="table-wrap" style="margin-top: 16px">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Motivo</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="closures-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <h4 style="margin-bottom: 0">Productos a la venta</h4>
+                <button
+                  class="btn btn-gold btn-sm"
+                  onclick="openProductForm()"
+                >
+                  + Nuevo producto
                 </button>
               </div>
+              <div class="admin-services-grid" id="admin-products-grid"></div>
+            </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <div>
+                  <h4 style="margin-bottom: 0">Galería de fotos del local</h4>
+                  <p class="gallery-help">
+                    Estas fotos se usan de fondo en la landing: la primera en
+                    "Reservá online" y la segunda en "Reseñas".
+                  </p>
+                </div>
+                <button class="btn btn-gold btn-sm" onclick="openGalleryUpload()">
+                  + Subir imagen
+                </button>
+              </div>
+              <div class="admin-services-grid" id="admin-gallery-grid"></div>
+              <input
+                type="file"
+                id="gallery-upload-input"
+                accept="image/jpeg,image/png"
+                class="hidden"
+              />
+            </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <div>
+                  <h4 style="margin-bottom: 0">Portfolio de trabajos</h4>
+                  <p class="gallery-help">
+                    Fotos de cortes, del equipo o del local, con una
+                    categoría para que se puedan filtrar en la web.
+                  </p>
+                </div>
+                <button class="btn btn-gold btn-sm" onclick="openPortfolioForm()">
+                  + Nueva foto
+                </button>
+              </div>
+              <div class="admin-services-grid" id="admin-portfolio-grid"></div>
+            </div>
+
+            <div class="settings-card">
+              <h4>Preguntas frecuentes</h4>
+              <div id="faq-inputs"></div>
+              <button class="btn btn-ghost btn-sm" onclick="addFaqField()">
+                + Agregar pregunta
+              </button>
+            </div>
+
+            <div class="settings-card">
+              <h4>Reseñas de clientes</h4>
+              <div id="testimonial-inputs"></div>
+              <button
+                class="btn btn-ghost btn-sm"
+                onclick="addTestimonialField()"
+              >
+                + Agregar reseña
+              </button>
             </div>
 
             <button
@@ -860,28 +901,44 @@
             </button>
           </section>
 
-          <!-- TAB: BARBEROS (comisiones y asistencia) -->
+          <!-- TAB: BARBEROS (equipo, comisiones, asistencia y turnos) -->
           <section id="tab-barberos" class="hidden">
-            <h1 class="page-title">Barberos: comisiones y asistencia</h1>
-            <p class="page-sub">
-              Comisión calculada sobre turnos atendidos y ventas de
-              productos, más control de entrada y salida.
-            </p>
+            <div class="toolbar">
+              <div>
+                <h1 class="page-title">Barberos</h1>
+                <p class="page-sub" style="margin-bottom: 0">
+                  Equipo, comisiones, asistencia y ausencias. Comisión
+                  calculada sobre turnos atendidos y ventas de productos
+                  (registrá las ventas en la pestaña Ventas).
+                </p>
+              </div>
+              <div class="row-actions">
+                <button class="btn btn-ghost" onclick="openBreakForm()">
+                  + Bloquear descanso
+                </button>
+                <button class="btn btn-gold" onclick="openWalkinForm()">
+                  + Registrar walk-in
+                </button>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <h4 style="margin-bottom: 0">Equipo de barberos</h4>
+                <button
+                  class="btn btn-gold btn-sm"
+                  onclick="openTeamForm()"
+                >
+                  + Nuevo barbero
+                </button>
+              </div>
+              <div class="admin-services-grid" id="admin-team-grid"></div>
+            </div>
 
             <div class="settings-card">
               <div class="toolbar" style="margin-bottom: 14px">
                 <h4 style="margin-bottom: 0">Comisiones del mes</h4>
-                <select
-                  id="commission-month"
-                  onchange="renderCommissions()"
-                  style="
-                    background: var(--card-2);
-                    border: 1px solid var(--border);
-                    color: var(--text);
-                    padding: 8px 12px;
-                    border-radius: 8px;
-                  "
-                ></select>
+                <select id="commission-month" onchange="renderCommissions()"></select>
               </div>
               <div class="table-wrap">
                 <table>
@@ -896,44 +953,6 @@
                     </tr>
                   </thead>
                   <tbody id="commissions-tbody"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="settings-card">
-              <div class="toolbar" style="margin-bottom: 14px">
-                <h4 style="margin-bottom: 0">Registrar venta de producto</h4>
-              </div>
-              <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap">
-                <div style="flex: 2; min-width: 160px">
-                  <label>Producto</label>
-                  <select id="sale-product"></select>
-                </div>
-                <div style="flex: 1; min-width: 90px">
-                  <label>Cantidad</label>
-                  <input type="number" id="sale-qty" value="1" min="1" />
-                </div>
-                <div style="flex: 1; min-width: 140px">
-                  <label>Barbero</label>
-                  <select id="sale-professional"></select>
-                </div>
-              </div>
-              <button class="btn btn-gold" onclick="registerProductSale()">
-                Registrar venta
-              </button>
-              <div class="table-wrap" style="margin-top: 16px">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Fecha</th>
-                      <th>Producto</th>
-                      <th>Cant.</th>
-                      <th>Barbero</th>
-                      <th>Total</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody id="product-sales-tbody"></tbody>
                 </table>
               </div>
             </div>
@@ -978,6 +997,96 @@
                 </table>
               </div>
             </div>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <div>
+                  <h4 style="margin-bottom: 0">Ausencias puntuales</h4>
+                  <p class="gallery-help">
+                    Marcá que un barbero no va a trabajar un día concreto,
+                    sin tocar su horario semanal habitual. Ese día no va a
+                    aparecer disponible para reservar con él.
+                  </p>
+                </div>
+              </div>
+              <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap">
+                <div style="flex: 1; min-width: 140px">
+                  <label>Barbero</label>
+                  <select id="absence-professional"></select>
+                </div>
+                <div style="flex: 1; min-width: 130px">
+                  <label>Fecha</label>
+                  <input type="date" id="absence-date" />
+                </div>
+                <div style="flex: 2; min-width: 180px">
+                  <label>Motivo (opcional)</label>
+                  <input type="text" id="absence-reason" placeholder="Ej: Turno médico" />
+                </div>
+              </div>
+              <button class="btn btn-gold" onclick="addAbsence()">
+                Marcar ausente
+              </button>
+              <div class="table-wrap" style="margin-top: 16px">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Barbero</th>
+                      <th>Motivo</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="absences-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB: VENTAS -->
+          <section id="tab-ventas" class="hidden">
+            <h1 class="page-title">Ventas</h1>
+            <p class="page-sub">
+              Registrá las ventas de productos del mostrador. Descuentan
+              stock automáticamente y suman a la comisión del barbero.
+            </p>
+
+            <div class="settings-card">
+              <div class="toolbar" style="margin-bottom: 14px">
+                <h4 style="margin-bottom: 0">Registrar venta de producto</h4>
+              </div>
+              <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap">
+                <div style="flex: 2; min-width: 160px">
+                  <label>Producto</label>
+                  <select id="sale-product"></select>
+                </div>
+                <div style="flex: 1; min-width: 90px">
+                  <label>Cantidad</label>
+                  <input type="number" id="sale-qty" value="1" min="1" />
+                </div>
+                <div style="flex: 1; min-width: 140px">
+                  <label>Barbero</label>
+                  <select id="sale-professional"></select>
+                </div>
+              </div>
+              <button class="btn btn-gold" onclick="registerProductSale()">
+                Registrar venta
+              </button>
+              <div class="table-wrap" style="margin-top: 16px">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Producto</th>
+                      <th>Cant.</th>
+                      <th>Barbero</th>
+                      <th>Total</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="product-sales-tbody"></tbody>
+                </table>
+              </div>
+            </div>
           </section>
 
           <!-- TAB: STOCK -->
@@ -985,7 +1094,7 @@
             <h1 class="page-title">Stock de productos</h1>
             <p class="page-sub">
               Existencias, reposiciones y movimientos. Las ventas registradas
-              en Barberos se descuentan de este mismo inventario.
+              en Ventas se descuentan de este mismo inventario.
             </p>
 
             <div class="stock-kpi-grid" id="stock-kpi-grid"></div>
@@ -1217,6 +1326,45 @@
       </div>
     </div>
 
+    <div class="overlay" id="break-overlay">
+      <div class="modal">
+        <div class="modal-head">
+          <h3>Bloquear horario (descanso)</h3>
+          <button class="close-x" onclick="closeBreakForm()">✕</button>
+        </div>
+        <div class="field">
+          <label>Barbero</label>
+          <select id="break-professional" onchange="renderBreakTimeOptions()"></select>
+        </div>
+        <div class="field" style="display: flex; gap: 12px">
+          <div style="flex: 1">
+            <label>Fecha</label>
+            <input type="date" id="break-date" onchange="renderBreakTimeOptions()" />
+          </div>
+          <div style="flex: 1">
+            <label>Hora de inicio</label>
+            <select id="break-time"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Duración (minutos)</label>
+          <input type="number" id="break-duration" value="30" min="15" step="15" onchange="renderBreakTimeOptions()" />
+        </div>
+        <div class="field">
+          <label>Motivo (opcional)</label>
+          <input type="text" id="break-reason" placeholder="Ej: Almuerzo" />
+        </div>
+        <div class="modal-nav">
+          <button class="btn btn-ghost btn-block" onclick="closeBreakForm()">
+            Cancelar
+          </button>
+          <button class="btn btn-gold btn-block" onclick="saveBreak()">
+            Bloquear horario
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- ============================================================ -->
     <!-- MODAL FORMULARIO DE SERVICIO -->
     <!-- ============================================================ -->
@@ -1283,16 +1431,12 @@
           ><select id="team-name"></select>
         </div>
         <div class="field">
-          <label>Especialidad</label
-          ><input
-            type="text"
-            id="team-specialty"
-            placeholder="Ej: Fade y diseño de barba"
-          />
+          <label>Servicios que ofrece (se muestran en su ficha pública)</label>
+          <div class="service-tags-wrap" id="team-services-tags"></div>
         </div>
         <div class="field">
-          <label>Servicios que ofrece</label>
-          <div id="team-services-list"></div>
+          <label>Horario semanal (vacío = no trabaja ese día)</label>
+          <div id="team-schedule-list"></div>
         </div>
         <div class="field">
           <label for="team-photo">Foto (JPG o PNG)</label
@@ -1378,6 +1522,51 @@
     </div>
 
     <!-- ============================================================ -->
+    <!-- MODAL FORMULARIO DE FOTO DE PORTFOLIO -->
+    <!-- ============================================================ -->
+    <div class="overlay" id="portfolio-overlay">
+      <div class="modal">
+        <div class="modal-head">
+          <h3 id="portfolio-form-title">Nueva foto</h3>
+          <button class="close-x" onclick="closePortfolioForm()">✕</button>
+        </div>
+        <input type="hidden" id="portfolio-id" />
+        <div class="field">
+          <label>Categoría</label>
+          <select id="portfolio-category">
+            <option value="Cortes">Cortes</option>
+            <option value="Equipo">Equipo</option>
+            <option value="Local">Local</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="portfolio-photo">Foto (JPG o PNG)</label
+          ><input
+            type="file"
+            id="portfolio-photo"
+            accept="image/jpeg,image/png"
+          />
+        </div>
+        <div
+          class="image-upload-preview hidden"
+          id="portfolio-photo-preview-wrap"
+        >
+          <img id="portfolio-photo-preview" alt="Vista previa del portfolio" /><span
+            id="portfolio-photo-name"
+          ></span>
+        </div>
+        <div class="modal-nav">
+          <button class="btn btn-ghost btn-block" onclick="closePortfolioForm()">
+            Cancelar
+          </button>
+          <button class="btn btn-gold btn-block" onclick="savePortfolioItem()">
+            Guardar foto
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
     <!-- MODAL FICHA DE CLIENTE (CRM) -->
     <!-- ============================================================ -->
     <div class="overlay" id="client-overlay">
@@ -1421,6 +1610,6 @@
         key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6amV6ZWJidnpiZHJtdGdtcGhrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgwMTM3OTQsImV4cCI6MjEwMzU4OTc5NH0.ML8xniBuZSRImaCByI0yUFYkZ6Bj4jhunGh85sM9k7Y',
       };
     </script>
-    <script src="app.js"></script>
+    <script src="app.js" defer></script>
   </body>
 </html>
