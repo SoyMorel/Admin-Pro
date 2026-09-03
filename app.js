@@ -811,6 +811,55 @@ function showLoginError() {
   document.getElementById("admin-err").style.display = "block";
 }
 
+function showSignupView() {
+  document.getElementById("admin-login").classList.add("hidden");
+  document.getElementById("signup-view").classList.remove("hidden");
+}
+function showAdminLoginView() {
+  document.getElementById("signup-view").classList.add("hidden");
+  document.getElementById("admin-login").classList.remove("hidden");
+}
+async function registerBusiness() {
+  const businessName = document.getElementById("signup-business-name").value.trim();
+  const slug = document.getElementById("signup-slug").value.trim().toLowerCase();
+  const email = document.getElementById("signup-email").value.trim();
+  const password = document.getElementById("signup-password").value;
+  const errEl = document.getElementById("signup-err");
+  errEl.style.display = "none";
+
+  if (!businessName || !slug || !email || !password) {
+    errEl.textContent = "Completá todos los campos";
+    errEl.style.display = "block";
+    return;
+  }
+
+  try {
+    const response = await fetch("/api/businesses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ businessName, slug, email, password }),
+    });
+    if (!response.ok) {
+      let message = "No se pudo crear el negocio";
+      try {
+        const body = await response.json();
+        if (body?.error) message = body.error;
+      } catch {}
+      errEl.textContent = message;
+      errEl.style.display = "block";
+      return;
+    }
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    await applySessionAndEnter(data.session);
+    toast("¡Negocio creado! Ya podés empezar a cargar tus datos.");
+  } catch (error) {
+    console.error("Error registrando negocio:", error);
+    errEl.textContent = "No se pudo crear el negocio";
+    errEl.style.display = "block";
+  }
+}
+
 async function logoutAdmin() {
   try {
     await supabaseClient.auth.signOut();

@@ -388,6 +388,39 @@
           >
             Volver al sitio
           </button>
+          <button
+            class="btn btn-ghost btn-block"
+            style="margin-top: 10px"
+            onclick="showSignupView()"
+          >
+            Crear un negocio nuevo
+          </button>
+        </div>
+      </div>
+
+      <!-- REGISTRO DE NEGOCIO NUEVO -->
+      <div class="admin-login hidden" id="signup-view">
+        <div class="login-card">
+          <h2>Crear tu negocio</h2>
+          <div class="field">
+            <label>Nombre del negocio</label>
+            <input type="text" id="signup-business-name" placeholder="Ej: Barbería El Corte" />
+          </div>
+          <div class="field">
+            <label>Dirección para tu sitio (sin espacios, minúsculas)</label>
+            <input type="text" id="signup-slug" placeholder="Ej: barberia-el-corte" />
+          </div>
+          <div class="field">
+            <label>Tu correo</label>
+            <input type="email" id="signup-email" />
+          </div>
+          <div class="field">
+            <label>Contraseña</label>
+            <input type="password" id="signup-password" placeholder="Mínimo 8 caracteres" />
+          </div>
+          <span class="err-msg" id="signup-err">No se pudo completar el registro.</span>
+          <button class="btn btn-gold btn-block" onclick="registerBusiness()">Crear mi negocio</button>
+          <button class="btn btn-ghost btn-block" onclick="showAdminLoginView()">Ya tengo cuenta</button>
         </div>
       </div>
 

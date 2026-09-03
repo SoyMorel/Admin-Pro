@@ -84,6 +84,68 @@ async function requireAdmin(req, res, next) {
 }
 
 // ============================================================
+// ALTA AUTOADMINISTRABLE DE NEGOCIO NUEVO
+// ============================================================
+
+// POST /api/businesses - Alta autoadministrable de un negocio nuevo:
+// crea el negocio, el usuario y lo deja como admin de ESE negocio, en una
+// sola operación. Pública a propósito (nadie tiene cuenta todavía en su
+// primer uso) — sameOrigin sigue aplicando para que no se pueda llamar
+// desde cualquier sitio externo.
+app.post("/api/businesses", sameOrigin, async (req, res) => {
+  const { businessName, slug, email, password } = req.body;
+
+  if (!businessName || !slug || !email || !password) {
+    return res.status(400).json({ error: "businessName, slug, email y password requeridos" });
+  }
+  if (!/^[a-z0-9-]+$/.test(slug)) {
+    return res.status(400).json({ error: "El slug solo puede tener minúsculas, números y guiones" });
+  }
+  if (password.length < 8 || password.length > 256) {
+    return res.status(400).json({ error: "La contraseña debe tener 8-256 caracteres" });
+  }
+
+  try {
+    const { data: existing } = await supabaseAdmin.from("businesses").select("id").eq("slug", slug).maybeSingle();
+    if (existing) {
+      return res.status(409).json({ error: "Ese slug ya está en uso, elegí otro" });
+    }
+
+    const { data: business, error: businessError } = await supabaseAdmin
+      .from("businesses")
+      .insert({ name: businessName, slug })
+      .select()
+      .single();
+    if (businessError) throw businessError;
+
+    const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
+      email, password, email_confirm: true,
+    });
+    if (createError) {
+      await supabaseAdmin.from("businesses").delete().eq("id", business.id);
+      if (createError.code === "email_exists" || createError.message.includes("already registered")) {
+        return res.status(409).json({ error: "El correo ya está registrado" });
+      }
+      throw createError;
+    }
+
+    const { error: updateError } = await supabaseAdmin
+      .from("profiles")
+      .update({ role: "admin", business_id: business.id })
+      .eq("id", newUser.user.id);
+    if (updateError) throw updateError;
+
+    res.status(201).json({
+      business: { id: business.id, slug: business.slug },
+      user: { id: newUser.user.id, email: newUser.user.email },
+    });
+  } catch (error) {
+    console.error("Error creando negocio:", error);
+    res.status(500).json({ error: "Error creando el negocio" });
+  }
+});
+
+// ============================================================
 // RUTAS DE ADMINISTRACIÓN DE USUARIOS (Plan 3)
 // ============================================================
 
