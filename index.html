@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&family=Poppins:wght@400;500;600&family=Merriweather:wght@400;700&display=swap"
       rel="stylesheet"
     />
     <!-- Chart.js NO se carga acá: pesa ~200KB y solo lo usa el Dashboard
@@ -18,7 +18,7 @@
          cuando se abre esa pestaña, así ningún visitante público ni el
          resto del panel paga ese costo. -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <!-- Loader de pantalla completa mientras carga Supabase/la sesión.
@@ -388,6 +388,39 @@
           >
             Volver al sitio
           </button>
+          <button
+            class="btn btn-ghost btn-block"
+            style="margin-top: 10px"
+            onclick="showSignupView()"
+          >
+            Crear un negocio nuevo
+          </button>
+        </div>
+      </div>
+
+      <!-- REGISTRO DE NEGOCIO NUEVO -->
+      <div class="admin-login hidden" id="signup-view">
+        <div class="login-card">
+          <h2>Crear tu negocio</h2>
+          <div class="field">
+            <label>Nombre del negocio</label>
+            <input type="text" id="signup-business-name" placeholder="Ej: Barbería El Corte" />
+          </div>
+          <div class="field">
+            <label>Dirección para tu sitio (sin espacios, minúsculas)</label>
+            <input type="text" id="signup-slug" placeholder="Ej: barberia-el-corte" />
+          </div>
+          <div class="field">
+            <label>Tu correo</label>
+            <input type="email" id="signup-email" />
+          </div>
+          <div class="field">
+            <label>Contraseña</label>
+            <input type="password" id="signup-password" placeholder="Mínimo 8 caracteres" />
+          </div>
+          <span class="err-msg" id="signup-err">No se pudo completar el registro.</span>
+          <button class="btn btn-gold btn-block" onclick="registerBusiness()">Crear mi negocio</button>
+          <button class="btn btn-ghost btn-block" onclick="showAdminLoginView()">Ya tengo cuenta</button>
         </div>
       </div>
 
@@ -1610,6 +1643,6 @@
         key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6amV6ZWJidnpiZHJtdGdtcGhrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgwMTM3OTQsImV4cCI6MjEwMzU4OTc5NH0.ML8xniBuZSRImaCByI0yUFYkZ6Bj4jhunGh85sM9k7Y',
       };
     </script>
-    <script src="app.js" defer></script>
+    <script src="/app.js" defer></script>
   </body>
 </html>

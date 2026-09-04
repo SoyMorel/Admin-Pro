@@ -25,6 +25,7 @@
   --radius-sm: 0px; /* Ídem, controles */
   --radius-admin: 4px; /* El panel admin no necesita el mismo rigor editorial */
   --section-pad: clamp(64px, 9vw, 120px); /* Padding vertical de secciones públicas */
+  --font-body: "Jost", sans-serif; /* Tema por negocio (Task 9, app.js) puede pisar esta variable en tiempo de ejecución */
 }
 * {
   box-sizing: border-box;
@@ -35,7 +36,7 @@ html {
   scroll-behavior: smooth;
 }
 body {
-  font-family: "Jost", sans-serif;
+  font-family: var(--font-body);
   font-weight: 400;
   background: var(--bg);
   color: var(--text);

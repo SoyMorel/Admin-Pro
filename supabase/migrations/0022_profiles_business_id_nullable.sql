@@ -1,0 +1,24 @@
+-- supabase/migrations/0022_profiles_business_id_nullable.sql
+--
+-- Bug real encontrado durante Task 3 de la migración a multi-tenant
+-- (docs/superpowers/plans/2026-09-03-multi-tenant.md): el trigger
+-- handle_new_user() (migración 0001) crea la fila de profiles para
+-- cualquier usuario nuevo de Supabase Auth, pero nunca supo de
+-- business_id — no existía esa columna cuando se escribió. Con
+-- profiles.business_id NOT NULL (Task 2, migración 0020), ese insert
+-- del trigger falla SIEMPRE — rompe la creación de cualquier usuario
+-- nuevo, incluido el flujo real de "crear empleado" (server.js).
+--
+-- El trigger no tiene forma de saber a qué negocio pertenece un usuario
+-- nuevo en el momento exacto en que se crea (eso lo decide el código que
+-- llama a createUser() — ver Tasks 7/8 del plan, que ya hacen un UPDATE
+-- de profiles con el business_id correcto justo después de crear el
+-- usuario). La solución más chica y seguible: permitir que business_id
+-- quede NULL momentáneamente entre el insert del trigger y ese UPDATE
+-- posterior. No es un agujero de seguridad — cada policy de Task 3
+-- compara "business_id = business_id de mi perfil", y NULL nunca es
+-- igual a nada en SQL, así que un perfil con business_id NULL
+-- simplemente no puede leer ni escribir nada todavía (falla cerrado, no
+-- abierto) hasta que el UPDATE lo complete.
+
+alter table public.profiles alter column business_id drop not null;

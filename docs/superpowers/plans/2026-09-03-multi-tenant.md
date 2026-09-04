@@ -237,9 +237,17 @@ alter table public.bookings
   where (status <> 'cancelado' and professional is not null);
 
 -- Recrear la vista de disponibilidad pública con business_id — sin esto,
--- getAvailableSlots (Task 6) no podría filtrar por negocio.
+-- getAvailableSlots (Task 6) no podría filtrar por negocio. business_id
+-- va AL FINAL de la lista de columnas, no al principio: CREATE OR REPLACE
+-- VIEW de Postgres solo permite agregar columnas nuevas al final de una
+-- vista existente, nunca reordenar ni insertar en medio de las que ya
+-- había (la vista original de 0012_bookings_public_availability.sql
+-- empieza con "date") — iba primero en un intento anterior de esta misma
+-- migración y esa versión falla con "cannot change name of view column
+-- ... to business_id". El orden de columnas no le importa a nada que
+-- lea esta vista (Task 6 accede a los campos por nombre, no por posición).
 create or replace view public.bookings_availability as
-select business_id, date, time, professional, duration, status
+select date, time, professional, duration, status, business_id
 from public.bookings;
 
 grant select on public.bookings_availability to anon, authenticated;

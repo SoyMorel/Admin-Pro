@@ -33,6 +33,51 @@ function clearPageCache() {
   pageCache.clear();
 }
 
+// Multi-tenant: qué negocio está mostrando/administrando esta pestaña.
+// En el sitio público se resuelve por el primer segmento de la URL (el
+// "slug" del negocio, ej. tuapp.com/barberia1); en el panel admin, por el
+// business_id de la cuenta logueada (ver applySessionAndEnter) — nunca
+// por la URL ahí, para que no dependa de cómo llegó a /admin.
+// "" (raíz, sin slug) resuelve al negocio migrado en la Task 1
+// (slug 'negocio-1'), así el negocio que ya existía sigue andando en la
+// misma URL que usa hoy, sin pedirle nada nuevo a nadie.
+let currentBusinessId = null;
+function getCurrentBusinessId() {
+  return currentBusinessId;
+}
+// Primero mira si el dominio actual es un dominio propio ya conectado
+// (Decisión 7 del spec: businesses.custom_domain, conectado a mano por
+// el operador) — si no hay coincidencia (el caso normal hoy, con 0
+// dominios propios conectados todavía), cae a resolver por el slug en la
+// ruta, igual que antes.
+async function resolveBusinessFromUrl() {
+  const { data: byDomain, error: domainError } = await supabaseClient
+    .from("businesses")
+    .select("id")
+    .eq("custom_domain", window.location.hostname)
+    .maybeSingle();
+  if (domainError) {
+    console.error("Error buscando negocio por dominio propio:", domainError.message);
+  }
+  if (byDomain) {
+    currentBusinessId = byDomain.id;
+    return true;
+  }
+  const segment = window.location.pathname.split("/").filter(Boolean)[0];
+  const slug = segment || "negocio-1";
+  const { data, error } = await supabaseClient
+    .from("businesses")
+    .select("id")
+    .eq("slug", slug)
+    .single();
+  if (error || !data) {
+    console.error("No se encontró el negocio para el slug:", slug, error?.message);
+    return false;
+  }
+  currentBusinessId = data.id;
+  return true;
+}
+
 /* ---------- Helpers genéricos de lectura/escritura ----------
    Todo el resto del archivo pasa por estas funciones en vez de llamar a
    supabaseClient.from(...) directamente — así el manejo de errores (y el
@@ -49,6 +94,7 @@ function sbList(table, orderBy = "created_at") {
   const promise = supabaseClient
     .from(table)
     .select("*")
+    .eq("business_id", currentBusinessId)
     .order(orderBy)
     .then(({ data, error }) => {
       if (error) {
@@ -69,7 +115,7 @@ function sbList(table, orderBy = "created_at") {
 // el insert haya funcionado.
 let lastSbInsertErrorCode = null;
 async function sbInsert(table, row, returnRow = true) {
-  const query = supabaseClient.from(table).insert(row);
+  const query = supabaseClient.from(table).insert({ ...row, business_id: currentBusinessId });
   const { data, error } = returnRow ? await query.select().single() : await query;
   if (error) {
     lastSbInsertErrorCode = error.code || null;
@@ -111,7 +157,7 @@ async function sbSync(table, draftItems, originalIds) {
   for (const item of draftItems) {
     const { id, ...row } = item;
     if (id && originalIds.includes(id)) await supabaseClient.from(table).update(row).eq("id", id);
-    else await supabaseClient.from(table).insert(row);
+    else await supabaseClient.from(table).insert({ ...row, business_id: currentBusinessId });
   }
   pageCache.delete(table);
 }
@@ -120,36 +166,50 @@ async function sbSync(table, draftItems, originalIds) {
    columnas (snake_case) a los nombres que ya usa el resto del código
    (camelCase). Si agregás una columna nueva a una tabla, el mapeo va acá. */
 const getConfig = () => {
-  if (pageCache.has("business_config")) return pageCache.get("business_config");
+  // Clave por negocio (no una clave fija como antes): pageCache igual se
+  // vacía entera en cada navegación (setAdminTab/renderPublic), así que
+  // esto solo importa si dos negocios comparten una misma pasada — no
+  // pasa hoy, pero es más prolijo que asumirlo.
+  const cacheKey = "businesses:" + currentBusinessId;
+  if (pageCache.has(cacheKey)) return pageCache.get(cacheKey);
   // Misma razón que sbList: cachea la promesa, no el resultado, para que
   // llamadas simultáneas (sin await entre ellas) compartan el mismo pedido.
   const promise = supabaseClient
-    .from("business_config")
+    .from("businesses")
     .select("*")
-    .eq("id", 1)
+    .eq("id", currentBusinessId)
     .single()
     .then(({ data, error }) => {
       if (error) {
-        console.error("Error leyendo business_config:", error.message);
-        pageCache.delete("business_config");
+        console.error("Error leyendo businesses:", error.message);
+        pageCache.delete(cacheKey);
         return {};
       }
       return {
         name: data.name, whatsapp: data.whatsapp, heroTitle: data.hero_title, heroDesc: data.hero_desc,
         openHour: data.open_hour, closeHour: data.close_hour,
         address: data.address, scheduleText: data.schedule_text, gallery: data.gallery || [],
+        themeColor: data.theme_color, logoUrl: data.logo_url, themeFont: data.theme_font,
       };
     });
-  pageCache.set("business_config", promise);
+  pageCache.set(cacheKey, promise);
   return promise;
 };
-// sbUpdate ya invalida pageCache["business_config"] (usa el mismo nombre
-// de tabla), así que no hace falta repetirlo acá.
-const saveConfigDb = (c) => sbUpdate("business_config", 1, {
-  name: c.name, whatsapp: c.whatsapp, hero_title: c.heroTitle, hero_desc: c.heroDesc,
-  open_hour: c.openHour, close_hour: c.closeHour,
-  address: c.address, schedule_text: c.scheduleText, gallery: c.gallery,
-});
+const saveConfigDb = async (c) => {
+  const { error } = await supabaseClient.from("businesses").update({
+    name: c.name, whatsapp: c.whatsapp, hero_title: c.heroTitle, hero_desc: c.heroDesc,
+    open_hour: c.openHour, close_hour: c.closeHour,
+    address: c.address, schedule_text: c.scheduleText, gallery: c.gallery,
+    theme_color: c.themeColor, logo_url: c.logoUrl, theme_font: c.themeFont,
+  }).eq("id", currentBusinessId);
+  pageCache.delete("businesses:" + currentBusinessId);
+  if (error) {
+    console.error("Error actualizando businesses:", error.message);
+    toast("No se pudo guardar el cambio");
+    return false;
+  }
+  return true;
+};
 
 const getServices = () => sbList("services");
 const svcToDb = (s) => ({ title: s.title, price: s.price, duration: s.duration, category: s.category, image: s.image, is_combo: s.isCombo });
@@ -170,6 +230,7 @@ const getBookingsAvailability = async (date) => {
   const { data, error } = await supabaseClient
     .from("bookings_availability")
     .select("*")
+    .eq("business_id", currentBusinessId)
     .eq("date", date);
   if (error) {
     console.error("Error leyendo bookings_availability:", error.message);
@@ -245,12 +306,14 @@ const getStockMovements = async () => (await sbList("stock_movements")).map((r) 
 }));
 
 const getClientNotes = async () => {
-  const { data, error } = await supabaseClient.from("client_notes").select("*");
+  const { data, error } = await supabaseClient.from("client_notes").select("*").eq("business_id", currentBusinessId);
   if (error) { console.error("Error leyendo client_notes:", error.message); return {}; }
   return Object.fromEntries(data.map((r) => [r.client_key, r.notes]));
 };
 const saveClientNoteDb = async (clientKey, notes) => {
-  const { error } = await supabaseClient.from("client_notes").upsert({ client_key: clientKey, notes });
+  const { error } = await supabaseClient
+    .from("client_notes")
+    .upsert({ business_id: currentBusinessId, client_key: clientKey, notes }, { onConflict: "business_id,client_key" });
   if (error) { console.error("Error guardando nota:", error.message); toast("No se pudo guardar la nota"); }
 };
 const escapeHtml = (str) =>
@@ -299,9 +362,41 @@ function startHeroCarousel(count) {
     imgs[i].classList.add("active");
   }, 6000);
 }
+// Tema por negocio: 3 valores guardados en businesses (Task 1/5), leídos
+// una vez al cargar el sitio público. themeColor pisa el dorado de
+// --gold en tiempo de ejecución (todo el CSS que ya usa var(--gold) se
+// re-pinta solo, sin tocar una sola regla). themeFont es uno de un set
+// preset (no cualquier fuente arbitraria, para no tener que cargar
+// Google Fonts dinámicamente) — si no coincide con ninguna opción
+// conocida, se ignora y queda la tipografía de fábrica.
+const THEME_FONTS = {
+  default: null,
+  poppins: "'Poppins', sans-serif",
+  merriweather: "'Merriweather', serif",
+};
+function applyBusinessTheme(cfg) {
+  const root = document.documentElement.style;
+  if (cfg.themeColor) {
+    root.setProperty("--gold", cfg.themeColor);
+    root.setProperty("--gold-soft", cfg.themeColor + "24");
+  }
+  const fontFamily = THEME_FONTS[cfg.themeFont];
+  if (fontFamily) root.setProperty("--font-body", fontFamily);
+  if (cfg.logoUrl) {
+    document.querySelectorAll(".brand .dot").forEach((dot) => {
+      dot.outerHTML = `<img src="${cfg.logoUrl}" alt="" style="width:22px;height:22px;object-fit:contain;border-radius:4px">`;
+    });
+  }
+}
 async function renderPublic() {
+  if (!currentBusinessId && !(await resolveBusinessFromUrl())) {
+    document.body.innerHTML = '<div style="padding:60px;text-align:center;color:#fffef7;background:#1c1c1c;min-height:100vh">Negocio no encontrado.</div>';
+    hidePageLoader();
+    return;
+  }
   clearPageCache();
   const [cfg, services] = await Promise.all([getConfig(), getServices()]);
+  applyBusinessTheme(cfg);
   document.getElementById("nav-brand-name").textContent = cfg.name || "Studio";
   document.getElementById("footer-brand").textContent = cfg.name || "Studio";
   document.getElementById("footer-year").textContent = new Date().getFullYear();
@@ -712,13 +807,15 @@ async function applySessionAndEnter(session) {
   window.supabaseUser = session.user;
   const { data: profile, error } = await supabaseClient
     .from("profiles")
-    .select("role, professional_name")
+    .select("role, professional_name, business_id")
     .eq("id", session.user.id)
     .single();
   if (error || !profile) {
     showLoginError();
     return;
   }
+  currentBusinessId = profile.business_id;
+  clearPageCache();
   window.userRole = profile.role;
   window.userProfessionalName = profile.professional_name || "";
   const usuariosBtn = document.getElementById("tab-usuarios-btn");
@@ -743,6 +840,55 @@ function showLoginError() {
   document.getElementById("admin-err").style.display = "block";
 }
 
+function showSignupView() {
+  document.getElementById("admin-login").classList.add("hidden");
+  document.getElementById("signup-view").classList.remove("hidden");
+}
+function showAdminLoginView() {
+  document.getElementById("signup-view").classList.add("hidden");
+  document.getElementById("admin-login").classList.remove("hidden");
+}
+async function registerBusiness() {
+  const businessName = document.getElementById("signup-business-name").value.trim();
+  const slug = document.getElementById("signup-slug").value.trim().toLowerCase();
+  const email = document.getElementById("signup-email").value.trim();
+  const password = document.getElementById("signup-password").value;
+  const errEl = document.getElementById("signup-err");
+  errEl.style.display = "none";
+
+  if (!businessName || !slug || !email || !password) {
+    errEl.textContent = "Completá todos los campos";
+    errEl.style.display = "block";
+    return;
+  }
+
+  try {
+    const response = await fetch("/api/businesses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ businessName, slug, email, password }),
+    });
+    if (!response.ok) {
+      let message = "No se pudo crear el negocio";
+      try {
+        const body = await response.json();
+        if (body?.error) message = body.error;
+      } catch {}
+      errEl.textContent = message;
+      errEl.style.display = "block";
+      return;
+    }
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    await applySessionAndEnter(data.session);
+    toast("¡Negocio creado! Ya podés empezar a cargar tus datos.");
+  } catch (error) {
+    console.error("Error registrando negocio:", error);
+    errEl.textContent = "No se pudo crear el negocio";
+    errEl.style.display = "block";
+  }
+}
+
 async function logoutAdmin() {
   try {
     await supabaseClient.auth.signOut();
@@ -753,6 +899,7 @@ async function logoutAdmin() {
   window.supabaseUser = null;
   window.userRole = null;
   window.userProfessionalName = null;
+  currentBusinessId = null;
   goPublic();
 }
 async function requestPasswordReset() {

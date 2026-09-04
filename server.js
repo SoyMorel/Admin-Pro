@@ -34,7 +34,34 @@ app.use((req, res, next) => {
 
 function sameOrigin(req, res, next) {
   const requestOrigin = req.get("origin");
-  if (requestOrigin && requestOrigin !== origin) return res.status(403).json({ error: "Origen no permitido" });
+  if (requestOrigin !== origin) return res.status(403).json({ error: "Origen no permitido" });
+  next();
+}
+
+// Rate limiter mínimo en memoria, solo para POST /api/businesses (la única
+// ruta pública sin autenticación de todo el server — sin esto es una
+// fábrica sin límite de negocios/usuarios). No hay librería de rate
+// limiting en las dependencias (package.json) y no se agrega una nueva
+// para esto — un Map alcanza. Un solo proceso, un solo store: si esta app
+// alguna vez corre multi-proceso/multi-instancia, este contador dejaría de
+// ser compartido entre instancias y habría que pasar a un store externo
+// (Redis, etc.) — aceptable por ahora.
+const BUSINESS_SIGNUP_WINDOW_MS = 15 * 60 * 1000;
+const BUSINESS_SIGNUP_MAX_REQUESTS = 5;
+const businessSignupAttempts = new Map(); // ip -> [timestamps]
+
+function businessSignupRateLimit(req, res, next) {
+  const now = Date.now();
+  const windowStart = now - BUSINESS_SIGNUP_WINDOW_MS;
+  const attempts = (businessSignupAttempts.get(req.ip) || []).filter((t) => t > windowStart);
+
+  if (attempts.length >= BUSINESS_SIGNUP_MAX_REQUESTS) {
+    businessSignupAttempts.set(req.ip, attempts);
+    return res.status(429).json({ error: "Demasiados intentos, esperá unos minutos y volvé a intentar" });
+  }
+
+  attempts.push(now);
+  businessSignupAttempts.set(req.ip, attempts);
   next();
 }
 
@@ -70,7 +97,7 @@ async function requireAdmin(req, res, next) {
   // pasó en verifySupabaseToken(); esto solo lee el rol para autorizar.
   const { data: profile, error } = await supabaseAdmin
     .from("profiles")
-    .select("role")
+    .select("role, business_id")
     .eq("id", req.user.id)
     .single();
 
@@ -79,8 +106,71 @@ async function requireAdmin(req, res, next) {
   }
 
   req.role = profile.role;
+  req.businessId = profile.business_id;
   next();
 }
+
+// ============================================================
+// ALTA AUTOADMINISTRABLE DE NEGOCIO NUEVO
+// ============================================================
+
+// POST /api/businesses - Alta autoadministrable de un negocio nuevo:
+// crea el negocio, el usuario y lo deja como admin de ESE negocio, en una
+// sola operación. Pública a propósito (nadie tiene cuenta todavía en su
+// primer uso) — sameOrigin sigue aplicando para que no se pueda llamar
+// desde cualquier sitio externo.
+app.post("/api/businesses", sameOrigin, businessSignupRateLimit, async (req, res) => {
+  const { businessName, slug, email, password } = req.body;
+
+  if (!businessName || !slug || !email || !password) {
+    return res.status(400).json({ error: "businessName, slug, email y password requeridos" });
+  }
+  if (!/^[a-z0-9-]+$/.test(slug)) {
+    return res.status(400).json({ error: "El slug solo puede tener minúsculas, números y guiones" });
+  }
+  if (password.length < 8 || password.length > 256) {
+    return res.status(400).json({ error: "La contraseña debe tener 8-256 caracteres" });
+  }
+
+  try {
+    const { data: existing } = await supabaseAdmin.from("businesses").select("id").eq("slug", slug).maybeSingle();
+    if (existing) {
+      return res.status(409).json({ error: "Ese slug ya está en uso, elegí otro" });
+    }
+
+    const { data: business, error: businessError } = await supabaseAdmin
+      .from("businesses")
+      .insert({ name: businessName, slug })
+      .select()
+      .single();
+    if (businessError) throw businessError;
+
+    const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
+      email, password, email_confirm: true,
+    });
+    if (createError) {
+      await supabaseAdmin.from("businesses").delete().eq("id", business.id);
+      if (createError.code === "email_exists" || createError.message.includes("already registered")) {
+        return res.status(409).json({ error: "El correo ya está registrado" });
+      }
+      throw createError;
+    }
+
+    const { error: updateError } = await supabaseAdmin
+      .from("profiles")
+      .update({ role: "admin", business_id: business.id })
+      .eq("id", newUser.user.id);
+    if (updateError) throw updateError;
+
+    res.status(201).json({
+      business: { id: business.id, slug: business.slug },
+      user: { id: newUser.user.id, email: newUser.user.email },
+    });
+  } catch (error) {
+    console.error("Error creando negocio:", error);
+    res.status(500).json({ error: "Error creando el negocio" });
+  }
+});
 
 // ============================================================
 // RUTAS DE ADMINISTRACIÓN DE USUARIOS (Plan 3)
@@ -89,14 +179,12 @@ async function requireAdmin(req, res, next) {
 // GET /api/admin/users - Listar todos los usuarios
 app.get("/api/admin/users", sameOrigin, verifySupabaseToken, requireAdmin, async (req, res) => {
   try {
-    const { data: users, error } = await supabaseAdmin.auth.admin.listUsers();
-    if (error) throw error;
-
     const { data: profiles, error: profilesError } = await supabaseAdmin
       .from("profiles")
       .select("id, email, role, professional_name, created_at")
+      .eq("business_id", req.businessId)
       .order("created_at", { ascending: false });
-    
+
     if (profilesError) throw profilesError;
 
     res.json(profiles || []);
@@ -147,7 +235,7 @@ app.post("/api/admin/users", sameOrigin, verifySupabaseToken, requireAdmin, asyn
     // service role puede escribir acá.
     const { error: updateError } = await supabaseAdmin
       .from("profiles")
-      .update({ role, professional_name: professionalName || null })
+      .update({ role, professional_name: professionalName || null, business_id: req.businessId })
       .eq("id", newUser.user.id);
 
     if (updateError) throw updateError;
@@ -176,6 +264,12 @@ app.patch("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireAd
   }
 
   try {
+    const { data: target, error: targetError } = await supabaseAdmin
+      .from("profiles").select("business_id").eq("id", userId).single();
+    if (targetError || !target || target.business_id !== req.businessId) {
+      return res.status(404).json({ error: "Usuario no encontrado" });
+    }
+
     const { error } = await supabaseAdmin
       .from("profiles")
       .update({ role })
@@ -195,6 +289,12 @@ app.delete("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireA
   const { userId } = req.params;
 
   try {
+    const { data: target, error: targetError } = await supabaseAdmin
+      .from("profiles").select("business_id").eq("id", userId).single();
+    if (targetError || !target || target.business_id !== req.businessId) {
+      return res.status(404).json({ error: "Usuario no encontrado" });
+    }
+
     const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (error) throw error;
 
@@ -210,6 +310,17 @@ app.delete("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireA
 // ============================================================
 
 app.use(express.static(__dirname, { extensions: ["html"] }));
+
+// Rutas públicas tipo /<slug-del-negocio>: no son un archivo real ni una
+// ruta de API, son la SPA sirviendo el sitio público de un negocio
+// específico — resolveBusinessFromUrl() (app.js) decide qué negocio
+// mostrar leyendo el primer segmento de la URL. Cualquier GET que no
+// matcheó ya un archivo estático real y no tiene extensión (no es un
+// típo de archivo perdido) cae acá.
+app.get(/^(?!\/api\/).*/, (req, res, next) => {
+  if (path.extname(req.path)) return next();
+  res.sendFile(path.join(__dirname, "index.html"));
+});
 
 // Nada por encima matcheó: la ruta no existe. Las de /api/ devuelven JSON
 // (son llamadas de fetch, no navegación de página); todo lo demás recibe
