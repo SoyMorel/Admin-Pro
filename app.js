@@ -222,7 +222,7 @@ const saveConfigDb = async (c) => {
 };
 
 const getServices = () => sbList("services");
-const svcToDb = (s) => ({ title: s.title, price: s.price, duration: s.duration, category: s.category, image: s.image, is_combo: s.isCombo });
+const svcToDb = (s) => ({ title: s.title, price: s.price, duration: s.duration, category: s.category, image: s.image, is_combo: s.isCombo, description: s.description || null });
 
 const mapBooking = (r) => ({
   id: r.id, serviceId: r.service_id, serviceTitle: r.service_title, category: r.category,
@@ -474,7 +474,7 @@ async function renderPublic() {
         .filter((s) => !s.isCombo)
         .map(
           (s) =>
-            `<div class="service-card"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+            `<div class="service-card"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay servicios cargados.</div>';
@@ -1992,6 +1992,7 @@ async function openServiceForm(id) {
   document.getElementById("svc-price").value = s?.price || "";
   document.getElementById("svc-duration").value = s?.duration || "";
   document.getElementById("svc-category").value = s?.category || "";
+  document.getElementById("svc-description").value = s?.description || "";
   document.getElementById("svc-is-combo").checked = !!s?.isCombo;
   document.getElementById("svc-image").value = "";
   showImagePreview(s?.image || "", s?.image ? "Imagen actual" : "");
@@ -2034,12 +2035,13 @@ async function saveService() {
     price = Number(document.getElementById("svc-price").value),
     duration = Number(document.getElementById("svc-duration").value),
     category = document.getElementById("svc-category").value.trim(),
+    description = document.getElementById("svc-description").value.trim(),
     isCombo = document.getElementById("svc-is-combo").checked;
   if (!title || !price || !duration) {
     toast("Completá título, precio y duración");
     return;
   }
-  const row = svcToDb({ title, price, duration, category, isCombo, image: pendingImage || undefined });
+  const row = svcToDb({ title, price, duration, category, description, isCombo, image: pendingImage || undefined });
   if (!id) row.image = row.image || "";
   const ok = id ? await sbUpdate("services", id, row) : await sbInsert("services", row);
   if (!ok) return;

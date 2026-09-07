@@ -687,6 +687,12 @@ input[type="time"]:focus {
 .service-card h3 {
   font-size: 1.05rem;
 }
+.service-card .service-desc {
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  margin: 0;
+}
 .service-card .meta {
   display: flex;
   align-items: center;
