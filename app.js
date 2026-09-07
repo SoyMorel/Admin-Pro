@@ -1445,20 +1445,20 @@ async function renderDashboardCharts(valid, rangeBookings, from, to) {
       plugins: { legend: { display: false } },
     },
   });
-  const categories = {};
+  const byService = {};
   rangeBookings.forEach(
     (b) =>
-      (categories[b.category || "Otros"] =
-        (categories[b.category || "Otros"] || 0) + 1),
+      (byService[b.serviceTitle || "Otros"] =
+        (byService[b.serviceTitle || "Otros"] || 0) + 1),
   );
   if (chartCategory) chartCategory.destroy();
   chartCategory = new Chart(document.getElementById("chart-category"), {
     type: "doughnut",
     data: {
-      labels: Object.keys(categories),
+      labels: Object.keys(byService),
       datasets: [
         {
-          data: Object.values(categories),
+          data: Object.values(byService),
           backgroundColor: [
             "#D4AF37",
             "#3B82F6",
