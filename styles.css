@@ -708,16 +708,18 @@ input[type="time"]:focus {
   color: var(--text-dim);
   font-size: 0.8rem;
 }
-/* Catálogo de servicios: grid de tarjetas, 2 columnas fijas (imagen
-   arriba, categoría/título/precio abajo) — usa el mismo look que
-   .service-card ya trae de la regla base (fondo --card, borde fino, sin
-   radio por --radius:0). Solo se fuerza el número de columnas y un poco
-   más de alto en la foto. */
-#servicios .services-grid {
-  grid-template-columns: repeat(2, 1fr);
+/* Catálogo de servicios y Combos y packs: mismo diseño de grid de
+   tarjetas para las dos secciones (imagen arriba, categoría/título/
+   precio abajo) — usa el mismo look que .service-card ya trae de la
+   regla base (fondo --card, borde fino, sin radio por --radius:0). Se
+   aplica sobre .services-grid sin scope de sección a propósito (tanto
+   #servicios como #combos-section usan esa misma clase) para que ambas
+   queden idénticas en vez de mantener dos reglas duplicadas. */
+.services-grid {
+  grid-template-columns: repeat(3, 1fr);
   gap: 24px;
 }
-#servicios .service-card .img {
+.service-card .img {
   height: 200px;
 }
 @media (max-width: 640px) {
@@ -727,7 +729,7 @@ input[type="time"]:focus {
      visual de que se puede seguir deslizando. scroll-snap alinea cada
      tarjeta prolijamente al soltar el dedo, sin que quede a mitad de
      camino. */
-  #servicios .services-grid {
+  .services-grid {
     display: flex;
     grid-template-columns: unset;
     overflow-x: auto;
@@ -737,13 +739,13 @@ input[type="time"]:focus {
     padding: 4px 10px 14px;
     margin: 0 -10px;
   }
-  #servicios .services-grid::-webkit-scrollbar {
+  .services-grid::-webkit-scrollbar {
     display: none;
   }
-  #servicios .services-grid {
+  .services-grid {
     scrollbar-width: none;
   }
-  #servicios .service-card {
+  .service-card {
     flex: 0 0 auto;
     width: 78vw;
     max-width: 300px;
