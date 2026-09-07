@@ -60,31 +60,62 @@ function getCurrentBusinessId() {
 // el operador) — si no hay coincidencia (el caso normal hoy, con 0
 // dominios propios conectados todavía), cae a resolver por el slug en la
 // ruta, igual que antes.
+// Caché genérica en localStorage (a diferencia de pageCache, esta
+// sobrevive a un F5 y a cerrar la pestaña). Pensada para datos que casi
+// no cambian dentro de la ventana de tiempo dada — nunca para nada que
+// dependa de una sesión de usuario. Cualquier error de acceso (modo
+// privado, storage lleno, etc.) se ignora y cae al comportamiento normal
+// sin caché, nunca rompe la carga de la página por esto.
+function readLocalCache(key, maxAgeMs) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const { value, ts } = JSON.parse(raw);
+    if (Date.now() - ts > maxAgeMs) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+function writeLocalCache(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify({ value, ts: Date.now() }));
+  } catch {}
+}
+// Qué negocio es (dominio propio o slug) prácticamente nunca cambia una
+// vez armado, así que se cachea con una ventana larga (24hs) — la 2da
+// visita, y cualquier navegación entre pestañas del mismo negocio, no
+// vuelve a pagar esta ida y vuelta a Supabase para nada.
+const BUSINESS_ID_CACHE_MS = 24 * 60 * 60 * 1000;
 async function resolveBusinessFromUrl() {
-  const { data: byDomain, error: domainError } = await supabaseClient
-    .from("businesses")
-    .select("id")
-    .eq("custom_domain", window.location.hostname)
-    .maybeSingle();
-  if (domainError) {
-    console.error("Error buscando negocio por dominio propio:", domainError.message);
-  }
-  if (byDomain) {
-    currentBusinessId = byDomain.id;
-    return true;
-  }
   const segment = window.location.pathname.split("/").filter(Boolean)[0];
   const slug = segment || "negocio-1";
-  const { data, error } = await supabaseClient
-    .from("businesses")
-    .select("id")
-    .eq("slug", slug)
-    .single();
-  if (error || !data) {
-    console.error("No se encontró el negocio para el slug:", slug, error?.message);
+  const cacheKey = "sr_business_id:" + window.location.hostname + "|" + slug;
+  const cached = readLocalCache(cacheKey, BUSINESS_ID_CACHE_MS);
+  if (cached) {
+    currentBusinessId = cached;
+    return true;
+  }
+  // Antes esto era secuencial (primero dominio propio, recién si no había
+  // match preguntaba por el slug) — dos idas y vuelta una atrás de la
+  // otra. Hoy casi ningún negocio tiene dominio propio conectado, así que
+  // esa 1ra consulta case siempre "pierde tiempo" antes de llegar a la
+  // que realmente importa. Pedir las dos en paralelo tarda lo mismo que
+  // la más lenta de las dos, en vez de la suma de ambas.
+  const [domainResult, slugResult] = await Promise.all([
+    supabaseClient.from("businesses").select("id").eq("custom_domain", window.location.hostname).maybeSingle(),
+    supabaseClient.from("businesses").select("id").eq("slug", slug).maybeSingle(),
+  ]);
+  if (domainResult.error) {
+    console.error("Error buscando negocio por dominio propio:", domainResult.error.message);
+  }
+  const resolvedId = domainResult.data?.id || slugResult.data?.id;
+  if (!resolvedId) {
+    console.error("No se encontró el negocio para el slug:", slug, slugResult.error?.message);
     return false;
   }
-  currentBusinessId = data.id;
+  currentBusinessId = resolvedId;
+  writeLocalCache(cacheKey, resolvedId);
   return true;
 }
 
@@ -409,14 +440,30 @@ function startHeroCarousel(count) {
 // una vez al cargar el sitio público. themeColor pisa el dorado de
 // --gold en tiempo de ejecución (todo el CSS que ya usa var(--gold) se
 // re-pinta solo, sin tocar una sola regla). themeFont es uno de un set
-// preset (no cualquier fuente arbitraria, para no tener que cargar
-// Google Fonts dinámicamente) — si no coincide con ninguna opción
-// conocida, se ignora y queda la tipografía de fábrica.
+// preset (no cualquier fuente arbitraria) — si no coincide con ninguna
+// opción conocida, se ignora y queda la tipografía de fábrica (Jost).
 const THEME_FONTS = {
   default: null,
   poppins: "'Poppins', sans-serif",
   merriweather: "'Merriweather', serif",
 };
+// URL de Google Fonts por preset — solo Jost/Playfair Display van fijas
+// en el <head> (las usa cualquier negocio); estas dos son opcionales, así
+// que se inyectan recién cuando un negocio puntual las elige, en vez de
+// pagar el peso de las 4 familias en todas las visitas.
+const THEME_FONT_URLS = {
+  poppins: "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap",
+  merriweather: "https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap",
+};
+const loadedThemeFonts = new Set();
+function loadThemeFont(key) {
+  if (!THEME_FONT_URLS[key] || loadedThemeFonts.has(key)) return;
+  loadedThemeFonts.add(key);
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = THEME_FONT_URLS[key];
+  document.head.appendChild(link);
+}
 function applyBusinessTheme(cfg) {
   const root = document.documentElement.style;
   if (cfg.themeColor) {
@@ -424,7 +471,10 @@ function applyBusinessTheme(cfg) {
     root.setProperty("--gold-soft", cfg.themeColor + "24");
   }
   const fontFamily = THEME_FONTS[cfg.themeFont];
-  if (fontFamily) root.setProperty("--font-body", fontFamily);
+  if (fontFamily) {
+    loadThemeFont(cfg.themeFont);
+    root.setProperty("--font-body", fontFamily);
+  }
   if (cfg.logoUrl) {
     document.querySelectorAll(".brand .dot").forEach((dot) => {
       dot.outerHTML = `<img src="${cfg.logoUrl}" alt="" style="width:22px;height:22px;object-fit:contain;border-radius:4px">`;
@@ -438,7 +488,17 @@ async function renderPublic() {
     return;
   }
   clearPageCache();
-  const [cfg, services] = await Promise.all([getConfig(), getServices()]);
+  // cfg + services son las 2 consultas que bloquean el loader de entrada
+  // (todo lo demás de renderPublic se pinta en segundo plano sin
+  // esperarlas — ver el resto de la función). Datos de contenido, no de
+  // identidad: sí cambian (un dueño edita el precio de un servicio), por
+  // eso la ventana es corta (5 min) en vez de las 24hs del business_id —
+  // total sensación de carga instantánea en visitas repetidas cercanas,
+  // sin arriesgarse a mostrar un precio viejo por mucho tiempo.
+  const publicDataCacheKey = "sr_public_data:" + currentBusinessId;
+  const cachedPublicData = readLocalCache(publicDataCacheKey, 5 * 60 * 1000);
+  const [cfg, services] = cachedPublicData || (await Promise.all([getConfig(), getServices()]));
+  if (!cachedPublicData) writeLocalCache(publicDataCacheKey, [cfg, services]);
   applyBusinessTheme(cfg);
   document.getElementById("nav-brand-name").textContent = cfg.name || "Studio";
   document.getElementById("footer-brand").textContent = cfg.name || "Studio";

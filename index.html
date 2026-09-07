@@ -9,8 +9,14 @@
     <title>Studio Reservas — Sistema de Turnos</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Solo Playfair Display + Jost acá: son las 2 que usa CUALQUIER
+         negocio (títulos + tipografía de fábrica). Poppins y Merriweather
+         son presets de tema opcionales por negocio (Task 9) — cargarlas
+         siempre acá las bajaría de arriba para todos, las usen o no.
+         applyBusinessTheme() (app.js) las inyecta al vuelo solo cuando un
+         negocio puntual eligió ese preset. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&family=Poppins:wght@400;500;600&family=Merriweather:wght@400;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&display=swap"
       rel="stylesheet"
     />
     <!-- Chart.js NO se carga acá: pesa ~200KB y solo lo usa el Dashboard
