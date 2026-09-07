@@ -82,6 +82,18 @@ function writeLocalCache(key, value) {
     localStorage.setItem(key, JSON.stringify({ value, ts: Date.now() }));
   } catch {}
 }
+// Se llama desde cualquier guardado que toque cfg (businesses) o
+// services — las 2 tablas que cachea la clave "sr_public_data_v2:" en
+// renderPublic(). Sin esto, alguien editando su propio negocio (ej:
+// cargó un link de Instagram, o cambió un precio) seguiría viendo la
+// versión vieja hasta que se le venza el TTL de 5 min, aunque el guardado
+// haya salido bien — confuso, sobre todo mientras se está probando algo
+// recién cargado.
+function invalidatePublicDataCache() {
+  try {
+    localStorage.removeItem("sr_public_data_v2:" + currentBusinessId);
+  } catch {}
+}
 // Qué negocio es (dominio propio o slug) prácticamente nunca cambia una
 // vez armado, así que se cachea con una ventana larga (24hs) — la 2da
 // visita, y cualquier navegación entre pestañas del mismo negocio, no
@@ -246,6 +258,7 @@ const saveConfigDb = async (c) => {
     instagram_url: c.instagramUrl, facebook_url: c.facebookUrl, tiktok_url: c.tiktokUrl,
   }).eq("id", currentBusinessId);
   pageCache.delete("businesses:" + currentBusinessId);
+  invalidatePublicDataCache();
   if (error) {
     console.error("Error actualizando businesses:", error.message);
     toast("No se pudo guardar el cambio");
@@ -497,7 +510,7 @@ async function renderPublic() {
   // eso la ventana es corta (5 min) en vez de las 24hs del business_id —
   // total sensación de carga instantánea en visitas repetidas cercanas,
   // sin arriesgarse a mostrar un precio viejo por mucho tiempo.
-  const publicDataCacheKey = "sr_public_data:" + currentBusinessId;
+  const publicDataCacheKey = "sr_public_data_v2:" + currentBusinessId;
   const cachedPublicData = readLocalCache(publicDataCacheKey, 5 * 60 * 1000);
   const [cfg, services] = cachedPublicData || (await Promise.all([getConfig(), getServices()]));
   if (!cachedPublicData) writeLocalCache(publicDataCacheKey, [cfg, services]);
@@ -2144,6 +2157,7 @@ async function saveService() {
   if (!id) row.image = row.image || "";
   const ok = id ? await sbUpdate("services", id, row) : await sbInsert("services", row);
   if (!ok) return;
+  invalidatePublicDataCache();
   closeServiceForm();
   renderAdminServices();
   renderPublic();
@@ -2152,6 +2166,7 @@ async function saveService() {
 async function deleteService(id) {
   if (!confirm("¿Eliminar este servicio?")) return;
   if (await sbDelete("services", id)) {
+    invalidatePublicDataCache();
     renderAdminServices();
     renderPublic();
   }
