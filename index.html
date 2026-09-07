@@ -958,13 +958,13 @@
             </button>
           </section>
 
-          <!-- TAB: BARBEROS (equipo, comisiones, asistencia y turnos) -->
+          <!-- TAB: BARBEROS (equipo, comisiones y turnos) -->
           <section id="tab-barberos" class="hidden">
             <div class="toolbar">
               <div>
                 <h1 class="page-title">Barberos</h1>
                 <p class="page-sub" style="margin-bottom: 0">
-                  Equipo, comisiones, asistencia y ausencias. Comisión
+                  Equipo, comisiones y ausencias. Comisión
                   calculada sobre turnos atendidos y ventas de productos
                   (registrá las ventas en la pestaña Ventas).
                 </p>
@@ -1009,47 +1009,6 @@
                     </tr>
                   </thead>
                   <tbody id="commissions-tbody"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="settings-card">
-              <div class="toolbar" style="margin-bottom: 14px">
-                <h4 style="margin-bottom: 0">Asistencia</h4>
-              </div>
-              <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap">
-                <div style="flex: 1; min-width: 140px">
-                  <label>Barbero</label>
-                  <select id="attendance-professional"></select>
-                </div>
-                <div style="flex: 1; min-width: 130px">
-                  <label>Fecha</label>
-                  <input type="date" id="attendance-date" />
-                </div>
-                <div style="flex: 1; min-width: 100px">
-                  <label>Entrada</label>
-                  <input type="time" id="attendance-checkin" />
-                </div>
-                <div style="flex: 1; min-width: 100px">
-                  <label>Salida</label>
-                  <input type="time" id="attendance-checkout" />
-                </div>
-              </div>
-              <button class="btn btn-gold" onclick="registerAttendance()">
-                Registrar asistencia
-              </button>
-              <div class="table-wrap" style="margin-top: 16px">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Fecha</th>
-                      <th>Barbero</th>
-                      <th>Entrada</th>
-                      <th>Salida</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody id="attendance-tbody"></tbody>
                 </table>
               </div>
             </div>

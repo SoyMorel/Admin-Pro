@@ -303,11 +303,6 @@ const productToDb = (p) => ({ name: p.name, price: p.price, stock: p.stock, low_
 const getFaqRaw = () => sbList("faq");
 const getFaq = async () => (await getFaqRaw()).map((r) => ({ id: r.id, q: r.question, a: r.answer }));
 
-const getAttendance = async () => (await sbList("attendance")).map((r) => ({
-  id: r.id, professional: r.professional, date: r.attendance_date,
-  checkIn: r.check_in, checkOut: r.check_out, createdAt: new Date(r.created_at).getTime(),
-}));
-
 const getProductSales = async () => (await sbList("product_sales")).map((r) => ({
   id: r.id, productId: r.product_id, productName: r.product_name, price: r.price, qty: r.qty,
   total: r.total, professional: r.professional, date: r.sale_date, createdAt: new Date(r.created_at).getTime(),
@@ -2673,17 +2668,11 @@ async function saveLandingContent() {
 }
 
 /* ================================================================
-  BARBEROS: EQUIPO, COMISIONES Y ASISTENCIA
+  BARBEROS: EQUIPO Y COMISIONES
 ================================================================ */
 function renderBarberosTab() {
   renderAdminTeam();
   renderCommissions();
-  populateAttendanceSelect();
-  if (!document.getElementById("attendance-date").value)
-    document.getElementById("attendance-date").value = new Date()
-      .toISOString()
-      .slice(0, 10);
-  renderAttendanceTable();
   populateAbsenceSelect();
   renderAbsencesTable();
 }
@@ -2781,12 +2770,6 @@ async function populateSaleSelects() {
     .map((p) => `<option>${escapeHtml(p)}</option>`)
     .join("");
 }
-async function populateAttendanceSelect() {
-  const profs = await getProfessionalNames();
-  document.getElementById("attendance-professional").innerHTML = profs
-    .map((p) => `<option>${escapeHtml(p)}</option>`)
-    .join("");
-}
 async function registerProductSale() {
   const productId = document.getElementById("sale-product").value;
   const qty = Number(document.getElementById("sale-qty").value) || 1;
@@ -2832,43 +2815,6 @@ async function renderProductSalesTable() {
         )
         .join("")
     : '<tr><td colspan="6"><div class="empty-state">Todavía no se registraron ventas.</div></td></tr>';
-}
-
-async function registerAttendance() {
-  const professional = document.getElementById("attendance-professional").value;
-  const date = document.getElementById("attendance-date").value;
-  const checkIn = document.getElementById("attendance-checkin").value;
-  const checkOut = document.getElementById("attendance-checkout").value;
-  if (!professional || !date) {
-    toast("Elegí barbero y fecha");
-    return;
-  }
-  if (!checkIn && !checkOut) {
-    toast("Cargá al menos un horario de entrada o salida");
-    return;
-  }
-  const record = await sbInsert("attendance", {
-    professional, attendance_date: date, check_in: checkIn || "-", check_out: checkOut || "-",
-  });
-  if (!record) return;
-  document.getElementById("attendance-checkin").value = "";
-  document.getElementById("attendance-checkout").value = "";
-  renderAttendanceTable();
-  toast("Asistencia registrada");
-}
-async function deleteAttendance(id) {
-  if (await sbDelete("attendance", id)) renderAttendanceTable();
-}
-async function renderAttendanceTable() {
-  const records = (await getAttendance()).slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 30);
-  document.getElementById("attendance-tbody").innerHTML = records.length
-    ? records
-        .map(
-          (a) =>
-            `<tr><td>${fmtDate(a.date)}</td><td>${escapeHtml(a.professional)}</td><td>${escapeHtml(a.checkIn)}</td><td>${escapeHtml(a.checkOut)}</td><td><button class="btn btn-danger btn-sm" onclick="deleteAttendance('${a.id}')">Eliminar</button></td></tr>`,
-        )
-        .join("")
-    : '<tr><td colspan="5"><div class="empty-state">Todavía no hay registros de asistencia.</div></td></tr>';
 }
 
 /* ---------- Stock ---------- */

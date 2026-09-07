@@ -1,0 +1,11 @@
+-- 0027_drop_attendance.sql
+--
+-- Se saca la sección "Asistencia" del panel (Barberos → Asistencia): no
+-- se conectaba con nada más del sistema (ni comisiones, ni sueldos, ni
+-- reportes) — era un registro manual aislado que nadie usaba. El código
+-- del front (app.js/index.html) ya se sacó en el mismo commit que esta
+-- migración; esto elimina la tabla de la base, con sus políticas RLS y
+-- el índice que se hayan creado sobre ella en migraciones anteriores
+-- (0006, 0008, 0018, 0020, 0021, 0026) — CASCADE los limpia todos juntos,
+-- nada más depende de esta tabla (sin foreign keys apuntándole).
+drop table if exists attendance cascade;
