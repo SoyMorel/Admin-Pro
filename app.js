@@ -471,7 +471,7 @@ async function renderPublic() {
   const grid = document.getElementById("services-grid");
   grid.innerHTML = services.length
     ? services
-        .filter((s) => !s.isCombo)
+        .filter((s) => !s.is_combo)
         .map(
           (s) =>
             `<div class="service-card"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
@@ -501,7 +501,7 @@ function renderInfoBar(cfg) {
 }
 
 function renderCombos(services) {
-  const combos = services.filter((s) => s.isCombo);
+  const combos = services.filter((s) => s.is_combo);
   const section = document.getElementById("combos-section");
   section.classList.toggle("hidden", combos.length === 0);
   document.getElementById("combos-grid").innerHTML = combos
@@ -1993,7 +1993,7 @@ async function openServiceForm(id) {
   document.getElementById("svc-duration").value = s?.duration || "";
   document.getElementById("svc-category").value = s?.category || "";
   document.getElementById("svc-description").value = s?.description || "";
-  document.getElementById("svc-is-combo").checked = !!s?.isCombo;
+  document.getElementById("svc-is-combo").checked = !!s?.is_combo;
   document.getElementById("svc-image").value = "";
   showImagePreview(s?.image || "", s?.image ? "Imagen actual" : "");
 }
