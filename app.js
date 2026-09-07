@@ -2193,8 +2193,8 @@ async function renderAdminServices() {
 // Contiene temporalmente la imagen seleccionada como una data URL.
 let pendingImage = null;
 // Logo del negocio (Landing → Datos del negocio). null = no se tocó en
-// esta pasada por el formulario (saveSettings mantiene el que ya había);
-// "" = se sacó a propósito con el botón "Quitar" (saveSettings sí debe
+// esta pasada por el formulario (saveLandingContent mantiene el que ya
+// había); "" = se sacó a propósito con el botón "Quitar" (sí debe
 // guardar eso). Mismo patrón que pendingImage, variable aparte porque
 // son dos formularios distintos que pueden convivir abiertos.
 let pendingLogo = null;
@@ -2420,34 +2420,6 @@ function compressImage(file) {
   });
 }
 
-async function saveSettings() {
-  // Arma un objeto nuevo (no muta el que devuelve getConfig(), que puede
-  // ser el mismo que tiene cacheado pageCache) y lo desparrama sobre una
-  // copia — así "gallery" (que se administra aparte, ver renderAdminGallery)
-  // queda intacta sin tener que repetirla acá a mano.
-  const c = await getConfig();
-  const updated = {
-    ...c,
-    name: document.getElementById("cfg-name").value.trim() || c.name,
-    whatsapp: document.getElementById("cfg-whatsapp").value.trim(),
-    heroTitle: document.getElementById("cfg-hero-title").value.trim(),
-    heroDesc: document.getElementById("cfg-hero-desc").value.trim(),
-    address: document.getElementById("cfg-address").value.trim(),
-    instagramUrl: socialUsernameToUrl("instagramUrl", document.getElementById("cfg-instagram").value),
-    facebookUrl: socialUsernameToUrl("facebookUrl", document.getElementById("cfg-facebook").value),
-    tiktokUrl: socialUsernameToUrl("tiktokUrl", document.getElementById("cfg-tiktok").value),
-    scheduleText: document.getElementById("cfg-schedule-text").value.trim(),
-    openHour: document.getElementById("cfg-open").value,
-    closeHour: document.getElementById("cfg-close").value,
-    // null = no se tocó el logo en esta pasada por el formulario, se
-    // mantiene el que ya había (...c más arriba). "" (Quitar) sí debe
-    // pisarlo, por eso el chequeo es contra null puntual, no un if truthy.
-    ...(pendingLogo !== null ? { logoUrl: pendingLogo } : {}),
-  };
-  if (!(await saveConfigDb(updated))) return;
-  renderPublic();
-  toast("Configuración guardada");
-}
 /* ================================================================
   CONTENIDO DE LA LANDING (equipo, portfolio, galería, productos, reseñas, FAQ)
   Se administra desde la pestaña "Página principal" del panel. Equipo,
@@ -2923,6 +2895,36 @@ function addFaqField() {
 
 /* ---------- Guardado conjunto de Portfolio + Reseñas + FAQ ---------- */
 async function saveLandingContent() {
+  // Único botón de guardado de toda la pestaña Página principal — antes
+  // "Datos del negocio" (nombre, logo, whatsapp, horarios, redes) tenía
+  // su propio botón aparte ("Guardar cambios"); se fusionó acá para que
+  // haya un solo lugar donde guardar todo lo de esta pestaña.
+  //
+  // Arma un objeto nuevo (no muta el que devuelve getConfig(), que puede
+  // ser el mismo que tiene cacheado pageCache) y lo desparrama sobre una
+  // copia — así "gallery" (que se administra aparte, ver renderAdminGallery)
+  // queda intacta sin tener que repetirla acá a mano.
+  const c = await getConfig();
+  const updated = {
+    ...c,
+    name: document.getElementById("cfg-name").value.trim() || c.name,
+    whatsapp: document.getElementById("cfg-whatsapp").value.trim(),
+    heroTitle: document.getElementById("cfg-hero-title").value.trim(),
+    heroDesc: document.getElementById("cfg-hero-desc").value.trim(),
+    address: document.getElementById("cfg-address").value.trim(),
+    instagramUrl: socialUsernameToUrl("instagramUrl", document.getElementById("cfg-instagram").value),
+    facebookUrl: socialUsernameToUrl("facebookUrl", document.getElementById("cfg-facebook").value),
+    tiktokUrl: socialUsernameToUrl("tiktokUrl", document.getElementById("cfg-tiktok").value),
+    scheduleText: document.getElementById("cfg-schedule-text").value.trim(),
+    openHour: document.getElementById("cfg-open").value,
+    closeHour: document.getElementById("cfg-close").value,
+    // null = no se tocó el logo en esta pasada por el formulario, se
+    // mantiene el que ya había (...c más arriba). "" (Quitar) sí debe
+    // pisarlo, por eso el chequeo es contra null puntual, no un if truthy.
+    ...(pendingLogo !== null ? { logoUrl: pendingLogo } : {}),
+  };
+  if (!(await saveConfigDb(updated))) return;
+
   const testimonials = testimonialsDraft
     .filter((x) => x?.name && x?.comment)
     .map((x) => ({ id: x.id, name: x.name, stars: x.stars || 5, comment: x.comment }));
