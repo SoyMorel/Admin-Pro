@@ -6,7 +6,14 @@ import express from "express";
 import helmet from "helmet";
 import { createClient } from "@supabase/supabase-js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// __dirname solo se usa para servir archivos estáticos en modo servidor
+// real (ver app.listen() más abajo) — en Netlify/Vercel esas rutas ni se
+// alcanzan (cada plataforma sirve los estáticos directo, sin pasar por
+// esta función). Por eso alcanza con process.cwd() ahí: igual que con
+// app.listen() más abajo, import.meta.url se rompe al empaquetarse para
+// Netlify (queda vacío), así que ni se lo llama en ese caso.
+const isServerless = Boolean(process.env.NETLIFY || process.env.VERCEL || process.env.LAMBDA_TASK_ROOT);
+const __dirname = isServerless ? process.cwd() : path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const isProduction = process.env.NODE_ENV === "production";
 const port = Number(process.env.PORT || 3000);
@@ -501,8 +508,6 @@ app.use((req, res) => {
 // paquete, process.argv[1] ya no es la ruta real del archivo), tirando
 // el error 502 que viste recién.
 export default app;
-
-const isServerless = Boolean(process.env.NETLIFY || process.env.VERCEL || process.env.LAMBDA_TASK_ROOT);
 
 if (!isServerless) {
   app.listen(port, () => {
