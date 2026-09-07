@@ -592,6 +592,37 @@ async function renderPublic() {
 // negocio carga los que quiera desde Landing → Datos del negocio; el
 // ícono de la red que no cargó ninguna URL directamente no se muestra
 // (nunca queda un botón roto apuntando a "").
+// El panel (Landing → Datos del negocio) le pide al dueño solo el
+// nombre de usuario — el prefijo (instagram.com/, etc.) es fijo en el
+// campo, no algo que tipee — así que hay que armar la URL completa al
+// guardar y, a la inversa, sacarle el prefijo al cargar para volver a
+// mostrar solo el usuario.
+const SOCIAL_URL_PREFIX = {
+  instagramUrl: "https://www.instagram.com/",
+  facebookUrl: "https://www.facebook.com/",
+  tiktokUrl: "https://www.tiktok.com/@",
+};
+function socialUsernameToUrl(key, username) {
+  // Por si alguien pega la URL entera (o "@usuario") en el campo de
+  // usuario en vez de solo el nombre — se le saca cualquier prefijo
+  // conocido (de cualquiera de las 3 redes, no solo la de este campo,
+  // por si se confunde de casillero) y el "@" suelto, para no terminar
+  // guardando una URL duplicada tipo ".../https://instagram.com/...".
+  let clean = username.trim();
+  Object.values(SOCIAL_URL_PREFIX).forEach((prefix) => {
+    if (clean.toLowerCase().startsWith(prefix.toLowerCase())) clean = clean.slice(prefix.length);
+  });
+  clean = clean.replace(/^@/, "").replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  return clean ? SOCIAL_URL_PREFIX[key] + clean : "";
+}
+function socialUrlToUsername(key, url) {
+  if (!url) return "";
+  const prefix = SOCIAL_URL_PREFIX[key];
+  if (url.toLowerCase().startsWith(prefix.toLowerCase())) return url.slice(prefix.length).replace(/\/+$/, "");
+  // Valor cargado antes de este cambio (URL completa con otro formato,
+  // ej. sin "www.") — se muestra tal cual en vez de perderlo.
+  return url;
+}
 const SOCIAL_NETWORKS = [
   { key: "instagramUrl", name: "Instagram", icon: "/Icons/instagram.png" },
   { key: "facebookUrl", name: "Facebook", icon: "/Icons/facebook.png" },
@@ -2253,9 +2284,9 @@ async function renderSettingsForm() {
   );
   document.getElementById("cfg-hero-desc").value = c.heroDesc || "";
   document.getElementById("cfg-address").value = c.address || "";
-  document.getElementById("cfg-instagram").value = c.instagramUrl || "";
-  document.getElementById("cfg-facebook").value = c.facebookUrl || "";
-  document.getElementById("cfg-tiktok").value = c.tiktokUrl || "";
+  document.getElementById("cfg-instagram").value = socialUrlToUsername("instagramUrl", c.instagramUrl);
+  document.getElementById("cfg-facebook").value = socialUrlToUsername("facebookUrl", c.facebookUrl);
+  document.getElementById("cfg-tiktok").value = socialUrlToUsername("tiktokUrl", c.tiktokUrl);
   document.getElementById("cfg-schedule-text").value = c.scheduleText || "";
   document.getElementById("cfg-open").value = c.openHour || "09:00";
   document.getElementById("cfg-close").value = c.closeHour || "19:00";
@@ -2360,9 +2391,9 @@ async function saveSettings() {
     heroTitle: document.getElementById("cfg-hero-title").value.trim(),
     heroDesc: document.getElementById("cfg-hero-desc").value.trim(),
     address: document.getElementById("cfg-address").value.trim(),
-    instagramUrl: document.getElementById("cfg-instagram").value.trim(),
-    facebookUrl: document.getElementById("cfg-facebook").value.trim(),
-    tiktokUrl: document.getElementById("cfg-tiktok").value.trim(),
+    instagramUrl: socialUsernameToUrl("instagramUrl", document.getElementById("cfg-instagram").value),
+    facebookUrl: socialUsernameToUrl("facebookUrl", document.getElementById("cfg-facebook").value),
+    tiktokUrl: socialUsernameToUrl("tiktokUrl", document.getElementById("cfg-tiktok").value),
     scheduleText: document.getElementById("cfg-schedule-text").value.trim(),
     openHour: document.getElementById("cfg-open").value,
     closeHour: document.getElementById("cfg-close").value,

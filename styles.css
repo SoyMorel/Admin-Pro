@@ -1632,6 +1632,43 @@ footer {
 .field textarea:focus {
   border-color: var(--gold);
 }
+/* Campo de link de red social: prefijo fijo (instagram.com/, etc.) +
+   input que solo pide el usuario — se ven como un único campo, no dos
+   pegados. El input interno pisa el estilo genérico de .field input de
+   arriba (mismo peso de selector + uno extra, para ganarle sin
+   !important) porque acá no lleva ni fondo ni borde propios: los toma
+   prestados del contenedor .input-prefix-group. */
+.input-prefix-group {
+  display: flex;
+  align-items: stretch;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.input-prefix-group:focus-within {
+  border-color: var(--gold);
+}
+.input-prefix-group .input-prefix {
+  display: flex;
+  align-items: center;
+  padding-left: 14px;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  user-select: none;
+}
+.field .input-prefix-group input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  background: transparent;
+  border: none;
+  padding: 12px 14px 12px 2px;
+}
+.field .input-prefix-group input:focus {
+  border-color: transparent;
+}
 .pick-list {
   display: flex;
   flex-direction: column;
