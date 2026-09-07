@@ -2496,10 +2496,6 @@ td {
   animation: createdAtGlow 2s infinite;
   font-weight: 600;
 }
-.tooltip-container .tooltip i {
-  margin-right: 6px;
-}
-
 /* Vista Semana: grilla de 7 columnas. */
 .week-grid-wrap {
   overflow-x: auto;

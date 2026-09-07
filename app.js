@@ -1769,8 +1769,8 @@ async function renderTurnosLista() {
     ? bs
         .map((b) =>
           b.type === "break"
-            ? `<tr class="row-break"><td><b>😴 ${escapeHtml(b.clientName)}</b></td><td>—</td><td>${fmtDate(b.date)}<br>${b.time}</td><td>${escapeHtml(b.professional)}</td><td class="col-center">—</td><td class="col-center">—</td><td><div class="row-actions"><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Quitar</button></div></td></tr>`
-            : `<tr><td><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td>${escapeHtml(b.serviceTitle)}</td><td>${fmtDate(b.date)}<br>${b.time}</td><td>${escapeHtml(b.professional)}</td><td class="col-center">$${Number(b.price).toLocaleString("es-AR")}</td><td class="col-center">${statusPickerHtml(b)}</td><td><div class="row-actions"><div class="tooltip-container"><button type="button" class="created-at-btn">Reservado el:</button><div role="tooltip" class="tooltip"><i>🕓</i><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div></div><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
+            ? `<tr class="row-break"><td class="col-center"><b>😴 ${escapeHtml(b.clientName)}</b></td><td class="col-center">—</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">—</td><td class="col-center">—</td><td class="col-center"><div class="row-actions" style="justify-content:center"><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Quitar</button></div></td></tr>`
+            : `<tr><td class="col-center"><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td class="col-center">${escapeHtml(b.serviceTitle)}</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">$${Number(b.price).toLocaleString("es-AR")}</td><td class="col-center">${statusPickerHtml(b)}</td><td class="col-center"><div class="row-actions" style="justify-content:center"><div class="tooltip-container"><button type="button" class="created-at-btn">Reservado el:</button><div role="tooltip" class="tooltip"><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div></div><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="7"><div class="empty-state">No hay turnos en esta categoría.</div></td></tr>';
@@ -1791,7 +1791,7 @@ function agendaChipHtml(b) {
       ${statusPickerHtml(b)}
       <div class="tooltip-container">
         <button type="button" class="created-at-btn">Creado el:</button>
-        <div role="tooltip" class="tooltip"><i>🕓</i><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div>
+        <div role="tooltip" class="tooltip"><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div>
       </div>
       <button class="icon-btn" onclick="sendReminder('${b.id}')" title="Recordatorio WhatsApp">💬</button>
       <button class="icon-btn" onclick="deleteBooking('${b.id}')" title="Eliminar">✕</button>
