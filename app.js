@@ -1239,7 +1239,7 @@ async function initScheduleTimePickers() {
     return;
   }
   document.querySelectorAll("#team-schedule-list .schedule-start, #team-schedule-list .schedule-end").forEach((input) => {
-    window.flatpickr(input, {
+    const fp = window.flatpickr(input, {
       enableTime: true,
       noCalendar: true,
       dateFormat: "H:i",
@@ -1248,6 +1248,24 @@ async function initScheduleTimePickers() {
       allowInput: true,
       disableMobile: true,
     });
+    // flatpickr no trae de fábrica "girar la rueda del mouse para cambiar
+    // la hora" — solo flechitas para clickear, tipear, o ↑/↓ de teclado.
+    // Como sí sabe manejar ↑/↓, en vez de reimplementar el incremento (y
+    // arriesgarme a romper el paso de hora 23→0, minuto 55→00, etc.) el
+    // scroll simplemente reusa esa lógica ya probada, simulando la tecla.
+    const bindWheelToArrowKey = (el) => {
+      if (!el) return;
+      el.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          el.dispatchEvent(new KeyboardEvent("keydown", { key: e.deltaY < 0 ? "ArrowUp" : "ArrowDown", bubbles: true }));
+        },
+        { passive: false },
+      );
+    };
+    bindWheelToArrowKey(fp.hourElement);
+    bindWheelToArrowKey(fp.minuteElement);
   });
 }
 let chartJsPromise = null;
