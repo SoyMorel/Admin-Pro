@@ -1186,6 +1186,59 @@ let chartRevenue, chartCategory;
 // HTML para que ningún visitante público (ni el resto del panel admin) lo
 // descargue de arriba. Se inyecta al vuelo la primera vez que se abre el
 // Dashboard; llamadas siguientes reusan la misma promesa/el mismo script.
+// flatpickr (~15KB) reemplaza los <input type="time"> nativos del horario
+// semanal (Barberos → Nuevo/Editar): 14 campos con el picker nativo del
+// navegador eran muy lentos de cargar a mano. Se difiere igual que
+// Chart.js — solo la pestaña Barberos lo necesita.
+let flatpickrPromise = null;
+function loadFlatpickr() {
+  if (window.flatpickr) return Promise.resolve();
+  if (flatpickrPromise) return flatpickrPromise;
+  flatpickrPromise = new Promise((resolve, reject) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css";
+    link.integrity = "sha384-RkASv+6KfBMW9eknReJIJ6b3UnjKOKC5bOUaNgIY778NFbQ8MtWq9Lr/khUgqtTt";
+    link.crossOrigin = "anonymous";
+    document.head.appendChild(link);
+
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js";
+    script.integrity = "sha384-5JqMv4L/Xa0hfvtF06qboNdhvuYXUku9ZrhZh3bSk8VXF0A/RuSLHpLsSV9Zqhl6";
+    script.crossOrigin = "anonymous";
+    script.onload = () => resolve();
+    script.onerror = () => {
+      flatpickrPromise = null;
+      reject(new Error("No se pudo cargar el selector de hora"));
+    };
+    document.head.appendChild(script);
+  });
+  return flatpickrPromise;
+}
+// Une flatpickr a los 14 campos de horario recién armados por
+// renderTeamScheduleRows. Se llama de nuevo cada vez que se abre el
+// formulario (openTeamForm) — como esa función rearma el HTML de la lista
+// entera con innerHTML, los inputs viejos (y sus instancias de flatpickr)
+// ya no existen, así que no hace falta "destruir" nada a mano.
+async function initScheduleTimePickers() {
+  try {
+    await loadFlatpickr();
+  } catch (e) {
+    console.error(e);
+    return;
+  }
+  document.querySelectorAll("#team-schedule-list .schedule-start, #team-schedule-list .schedule-end").forEach((input) => {
+    window.flatpickr(input, {
+      enableTime: true,
+      noCalendar: true,
+      dateFormat: "H:i",
+      time_24hr: true,
+      minuteIncrement: 5,
+      allowInput: true,
+      disableMobile: true,
+    });
+  });
+}
 let chartJsPromise = null;
 function loadChartJs() {
   if (window.Chart) return Promise.resolve();
@@ -2131,7 +2184,7 @@ function renderTeamScheduleRows(existingRows) {
   document.getElementById("team-schedule-list").innerHTML = [1, 2, 3, 4, 5, 6, 0]
     .map((weekday) => {
       const row = existingRows.find((r) => r.weekday === weekday);
-      return `<div class="schedule-row" data-weekday="${weekday}" ${row ? `data-schedule-id="${row.id}"` : ""}><span class="schedule-day">${WEEKDAY_LABELS[weekday]}</span><input type="time" class="schedule-start" value="${row ? row.startTime.slice(0, 5) : ""}"><span class="schedule-sep">a</span><input type="time" class="schedule-end" value="${row ? row.endTime.slice(0, 5) : ""}"></div>`;
+      return `<div class="schedule-row" data-weekday="${weekday}" ${row ? `data-schedule-id="${row.id}"` : ""}><span class="schedule-day">${WEEKDAY_LABELS[weekday]}</span><input type="text" placeholder="--:--" class="schedule-start" value="${row ? row.startTime.slice(0, 5) : ""}"><span class="schedule-sep">a</span><input type="text" placeholder="--:--" class="schedule-end" value="${row ? row.endTime.slice(0, 5) : ""}"></div>`;
     })
     .join("");
 }
@@ -2195,6 +2248,7 @@ async function openTeamForm(id) {
     : [];
   currentScheduleIds = teamSchedules.map((s) => s.id);
   renderTeamScheduleRows(teamSchedules);
+  initScheduleTimePickers();
 
   document.getElementById("team-photo").value = "";
   const wrap = document.getElementById("team-photo-preview-wrap");
