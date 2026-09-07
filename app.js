@@ -18,6 +18,16 @@ const initSupabase = () => {
   }
   const { createClient } = window.supabase;
   supabaseClient = createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.key);
+  // supabase-js renueva el access_token solo, en segundo plano, antes de
+  // que venza (dura 1 hora por defecto) — sin este listener,
+  // window.supabaseToken quedaba fijo en el valor del login inicial para
+  // siempre, y las llamadas a server.js (listar/crear/editar/borrar
+  // usuarios) empezaban a fallar con "Token inválido" pasado ese rato,
+  // aunque la sesión real siguiera activa y válida.
+  supabaseClient.auth.onAuthStateChange((_event, session) => {
+    window.supabaseToken = session?.access_token || null;
+    window.supabaseUser = session?.user || null;
+  });
 };
 
 // Caché en memoria, solo por la duración de una "pasada" de render (una
@@ -222,18 +232,21 @@ const mapBooking = (r) => ({
 });
 const getBookings = async () => (await sbList("bookings")).map(mapBooking);
 
-// Vista pública sin PII (ver migración 0012) — la usa getAvailableSlots()
-// para que un visitante anónimo también vea la agenda real, no solo staff
-// logueado. sbList por defecto ordena por "created_at", que esta vista no
-// tiene, por eso el segundo argumento.
+// Disponibilidad pública sin PII (ver migración 0025) — la usa
+// getAvailableSlots() para que un visitante anónimo también vea la
+// agenda real, no solo staff logueado. Antes consultaba directo la vista
+// bookings_availability con un .eq("business_id", ...) del lado del
+// cliente — cualquiera podía omitir ese filtro y leer la agenda de
+// cualquier otro negocio, porque una vista no tiene RLS propia. Ahora el
+// negocio a consultar es un parámetro obligatorio de la función del
+// lado del servidor, no algo que el cliente pueda decidir omitir.
 const getBookingsAvailability = async (date) => {
-  const { data, error } = await supabaseClient
-    .from("bookings_availability")
-    .select("*")
-    .eq("business_id", currentBusinessId)
-    .eq("date", date);
+  const { data, error } = await supabaseClient.rpc("get_bookings_availability", {
+    p_business_id: currentBusinessId,
+    p_date: date,
+  });
   if (error) {
-    console.error("Error leyendo bookings_availability:", error.message);
+    console.error("Error leyendo disponibilidad:", error.message);
     return [];
   }
   return data;
@@ -261,7 +274,7 @@ function formatBarberServices(teamMember, services) {
   return (teamMember.service_ids || [])
     .map((id) => services.find((s) => s.id === id)?.title)
     .filter(Boolean)
-    .join(" + ");
+    .join(" / ");
 }
 
 // Horario semanal por barbero (0=domingo … 6=sábado, igual que Date#getDay).
@@ -324,6 +337,30 @@ const escapeHtml = (str) =>
         m
       ],
   );
+// Las fechas se guardan en la base como YYYY-MM-DD (formato ISO, el que
+// entienden los <input type="date">) — para mostrarlas en pantalla se
+// convierten a DD/MM/AAAA. Si no matchea ese patrón (fechas vacías, el
+// placeholder "-" de clientes sin visitas, etc.) se devuelve tal cual,
+// sin romper nada.
+const fmtDate = (isoDate) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(isoDate || "")
+    ? isoDate.split("-").reverse().join("/")
+    : isoDate || "";
+// wa.me necesita el número completo en formato internacional. Los
+// números guardados (el whatsapp del negocio, o el teléfono que un
+// cliente tipeó al reservar) vienen sueltos — a veces con el 0 de larga
+// distancia, casi nunca con el 54 de Argentina, y wa.me exige además el
+// 9 de celular justo después del 54 (si falta, el link no abre ningún
+// chat). Asume Argentina — si el día de mañana hay negocios de otro
+// país, esto necesita un campo de código de país por negocio.
+const sanitizePhoneForWhatsApp = (raw) => {
+  let digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("549")) return digits;
+  if (digits.startsWith("54")) return "549" + digits.slice(2);
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  return "549" + digits;
+};
 function toast(msg) {
   const el = document.getElementById("toast");
   el.textContent = msg;
@@ -453,7 +490,7 @@ function renderInfoBar(cfg) {
   document.getElementById("info-address").textContent =
     "📍 " + (cfg.address || "Consultanos la dirección");
   document.getElementById("info-whatsapp").href = cfg.whatsapp
-    ? `https://wa.me/${cfg.whatsapp}`
+    ? `https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}`
     : "#";
 }
 
@@ -566,7 +603,7 @@ async function renderProducts() {
     ? list
         .map(
           (p) =>
-            `<div class="product-card"><div class="img">${p.image ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">$${Number(p.price).toLocaleString("es-AR")}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${cfg.whatsapp || ""}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
+            `<div class="product-card"><div class="img">${p.image ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">$${Number(p.price).toLocaleString("es-AR")}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste productos.</div>';
@@ -601,6 +638,64 @@ function renderMap(cfg) {
 }
 
 /* ================================================================
+  NAVEGACIÓN PÚBLICA (menú móvil, scroll activo y sección resaltada)
+  El menú hamburguesa es puramente visual — no toca ningún dato ni la
+  función de ningún link (siguen siendo los mismos <a href> de siempre,
+  solo cambia cómo se muestran en pantallas angostas). El resaltado
+  dorado de la sección actual reusa el mismo tratamiento que ya tienen
+  otros elementos "activos" del sitio (filtros, vistas de agenda), y el
+  scroll al hacer clic descuenta la altura de la barra fija para que la
+  sección no quede tapada debajo.
+================================================================ */
+function toggleMobileNav() {
+  const isOpen = document.getElementById("nav-links").classList.toggle("open");
+  document.getElementById("nav-backdrop").classList.toggle("open", isOpen);
+  document.querySelector(".nav-hamburger").setAttribute("aria-expanded", isOpen);
+  document.body.classList.toggle("nav-open-lock", isOpen);
+}
+function closeMobileNav() {
+  document.getElementById("nav-links").classList.remove("open");
+  document.getElementById("nav-backdrop").classList.remove("open");
+  document.querySelector(".nav-hamburger").setAttribute("aria-expanded", "false");
+  document.body.classList.remove("nav-open-lock");
+}
+function scrollToSection(event, hash) {
+  event.preventDefault();
+  const target = document.querySelector(hash);
+  if (!target) return;
+  closeMobileNav();
+  const navHeight = document.querySelector(".public-nav")?.offsetHeight || 0;
+  const top = target.getBoundingClientRect().top + window.scrollY - navHeight - 12;
+  window.scrollTo({ top, behavior: "smooth" });
+}
+// Marca en dorado el link de la sección que está en pantalla en cada
+// momento, a medida que se scrollea — mismo criterio que .active en
+// filtros/vistas del resto del sitio. La franja angosta al medio del
+// viewport (-45%/-50% de margen) es la zona que cuenta como "sección
+// actual", para que el cambio ocurra cuando la sección ya está bien
+// visible, no apenas asoma un borde.
+function initNavScrollSpy() {
+  const links = [...document.querySelectorAll(".nav-links a[href^='#']")];
+  if (!links.length) return;
+  const sections = links
+    .map((a) => document.querySelector(a.getAttribute("href")))
+    .filter(Boolean);
+  if (!sections.length) return;
+  const setActive = (id) => {
+    links.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + id));
+  };
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const visible = entries.filter((e) => e.isIntersecting);
+      if (visible.length) setActive(visible[0].target.id);
+    },
+    { rootMargin: "-45% 0px -50% 0px" },
+  );
+  sections.forEach((s) => observer.observe(s));
+}
+document.addEventListener("DOMContentLoaded", initNavScrollSpy);
+
+/* ================================================================
   RESERVAS
   Controla el asistente de reserva: servicio, fecha, horario y datos
   del cliente antes de enviar la confirmación por WhatsApp.
@@ -619,12 +714,26 @@ function closeBooking() {
 }
 async function renderStep1(preselect) {
   const list = document.getElementById("service-pick-list");
-  list.innerHTML = (await getServices())
-    .map(
-      (s) =>
-        `<div class="pick-item ${preselect === s.id ? "selected" : ""}" data-id="${s.id}" onclick="pickService('${s.id}')"><div><div class="t">${escapeHtml(s.title)}</div><div class="s">${s.duration} min · ${escapeHtml(s.category)}</div></div><div class="price">$${Number(s.price).toLocaleString("es-AR")}</div></div>`,
-    )
-    .join("");
+  let services = await getServices();
+  // Si se entró con un profesional ya elegido (botón "Agendar con
+  // [nombre]" en Equipo), el Paso 1 solo debe ofrecer los servicios que
+  // ESE barbero realmente hace — mismo criterio de team.service_ids que
+  // se usa en todos lados (sin tags configurados, el barbero califica
+  // para todos los servicios).
+  if (bookingDraft.preselectProfessional) {
+    const member = (await getTeam()).find((t) => t.name === bookingDraft.preselectProfessional);
+    if (member?.service_ids?.length) {
+      services = services.filter((s) => member.service_ids.includes(s.id));
+    }
+  }
+  list.innerHTML = services.length
+    ? services
+        .map(
+          (s) =>
+            `<div class="pick-item ${preselect === s.id ? "selected" : ""}" data-id="${s.id}" onclick="pickService('${s.id}')"><div><div class="t">${escapeHtml(s.title)}</div><div class="s">${s.duration} min · ${escapeHtml(s.category)}</div></div><div class="price">$${Number(s.price).toLocaleString("es-AR")}</div></div>`,
+        )
+        .join("")
+    : '<div class="empty-state">Este profesional no tiene servicios cargados todavía.</div>';
   if (preselect) pickService(preselect);
 }
 function pickService(id) {
@@ -714,7 +823,7 @@ async function renderStep3() {
     duration: s.duration || 30,
   });
   document.getElementById("booking-summary").innerHTML =
-    `<div><b>Servicio:</b> ${escapeHtml(s.title)}</div><div><b>Fecha:</b> ${bookingDraft.date} &nbsp; <b>Hora:</b> ${bookingDraft.time}</div><div><b>Profesional:</b> ${escapeHtml(bookingDraft.professional)}</div><div><b>Precio:</b> $${Number(s.price || 0).toLocaleString("es-AR")}</div>`;
+    `<div><b>Servicio:</b> ${escapeHtml(s.title)}</div><div><b>Fecha:</b> ${fmtDate(bookingDraft.date)} &nbsp; <b>Hora:</b> ${bookingDraft.time}</div><div><b>Profesional:</b> ${escapeHtml(bookingDraft.professional)}</div><div><b>Precio:</b> $${Number(s.price || 0).toLocaleString("es-AR")}</div>`;
 }
 async function confirmBooking() {
   const name = document.getElementById("client-name").value.trim(),
@@ -762,8 +871,8 @@ async function confirmBooking() {
     goStep(2);
     return;
   }
-  const msg = `Hola! Quiero confirmar mi turno%0A%0A*Servicio:* ${bookingDraft.serviceTitle}%0A*Fecha:* ${bookingDraft.date}%0A*Hora:* ${bookingDraft.time}%0A*Nombre:* ${name}`;
-  window.open(`https://wa.me/${(await getConfig()).whatsapp}?text=${msg}`, "_blank");
+  const msg = `Hola! Quiero confirmar mi turno%0A%0A*Servicio:* ${bookingDraft.serviceTitle}%0A*Fecha:* ${fmtDate(bookingDraft.date)}%0A*Hora:* ${bookingDraft.time}%0A*Nombre:* ${name}`;
+  window.open(`https://wa.me/${sanitizePhoneForWhatsApp((await getConfig()).whatsapp)}?text=${msg}`, "_blank");
   ["step-1", "step-2", "step-3"].forEach((x) =>
     document.getElementById(x).classList.add("hidden"),
   );
@@ -789,7 +898,7 @@ async function goAdmin() {
   document.getElementById("forgot-submit").classList.toggle("hidden", resetMode);
   document.getElementById("reset-submit").classList.toggle("hidden", !resetMode);
   document.getElementById("admin-pass").previousElementSibling.textContent = resetMode ? "Nueva contraseña" : "Clave de acceso";
-  document.getElementById("admin-pass").placeholder = resetMode ? "Mínimo 8 caracteres" : "••••••••";
+  document.getElementById("admin-pass").placeholder = resetMode ? "Mínimo 12 caracteres" : "••••••••";
   if (resetMode) return;
   // Si ya había una sesión activa (supabase-js la guarda en el navegador),
   // entra directo sin pedir login de nuevo.
@@ -827,17 +936,41 @@ async function tryAdminLogin() {
   const password = document.getElementById("admin-pass").value;
   document.getElementById("admin-err").style.display = "none";
   try {
-    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    // Pasa por server.js (POST /api/login) en vez de llamar a Supabase
+    // Auth directo — así hay un freno real a fuerza bruta del lado del
+    // servidor (ver loginRateLimit), algo que un pedido hecho directo
+    // desde el navegador nunca podría tener.
+    const response = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || "Error de login");
+    // El servidor ya hizo el login contra Supabase; acá solo se le pasa
+    // esa sesión al cliente de supabase-js del navegador (setSession),
+    // para que quede guardada y cada pedido posterior (RLS) la use
+    // automáticamente — sin esto, applySessionAndEnter tendría el token
+    // pero supabase-js no.
+    const { error } = await supabaseClient.auth.setSession({
+      access_token: body.session.access_token,
+      refresh_token: body.session.refresh_token,
+    });
     if (error) throw error;
-    await applySessionAndEnter(data.session);
+    await applySessionAndEnter(body.session);
   } catch (error) {
     console.error("Error de login:", error);
-    showLoginError();
+    // Si el servidor frenó por demasiados intentos, se lo mostramos tal
+    // cual — es un mensaje distinto de "contraseña incorrecta" y el
+    // usuario necesita saber que tiene que esperar, no que escribió mal.
+    showLoginError(error.message === "Failed to fetch" ? undefined : error.message);
   }
 }
 
-function showLoginError() {
-  document.getElementById("admin-err").style.display = "block";
+function showLoginError(message) {
+  const el = document.getElementById("admin-err");
+  if (message) el.textContent = message;
+  el.style.display = "block";
 }
 
 function showSignupView() {
@@ -858,6 +991,11 @@ async function registerBusiness() {
 
   if (!businessName || !slug || !email || !password) {
     errEl.textContent = "Completá todos los campos";
+    errEl.style.display = "block";
+    return;
+  }
+  if (password.length < 12) {
+    errEl.textContent = "La contraseña debe tener al menos 12 caracteres";
     errEl.style.display = "block";
     return;
   }
@@ -918,8 +1056,8 @@ async function requestPasswordReset() {
 }
 async function resetPassword() {
   const password = document.getElementById("admin-pass").value;
-  if (password.length < 8) {
-    toast("La nueva contraseña debe tener al menos 8 caracteres");
+  if (password.length < 12) {
+    toast("La nueva contraseña debe tener al menos 12 caracteres");
     return;
   }
   const { error } = await supabaseClient.auth.updateUser({ password });
@@ -975,6 +1113,21 @@ async function renderMyTurnosToday() {
   PANEL ADMINISTRADOR
   Cambia entre las pestañas del panel y actualiza su contenido.
 ================================================================ */
+// Menú del panel en la franja móvil — misma mecánica que el menú del
+// sitio público (toggleMobileNav/closeMobileNav): la barra lateral pasa
+// a ser un cajón que entra deslizando, con backdrop clickeable.
+function toggleAdminMobileNav() {
+  const isOpen = document.getElementById("admin-sidebar").classList.toggle("open");
+  document.getElementById("admin-nav-backdrop").classList.toggle("open", isOpen);
+  document.querySelector(".admin-hamburger").setAttribute("aria-expanded", isOpen);
+  document.body.classList.toggle("nav-open-lock", isOpen);
+}
+function closeAdminMobileNav() {
+  document.getElementById("admin-sidebar")?.classList.remove("open");
+  document.getElementById("admin-nav-backdrop")?.classList.remove("open");
+  document.querySelector(".admin-hamburger")?.setAttribute("aria-expanded", "false");
+  document.body.classList.remove("nav-open-lock");
+}
 async function setAdminTab(tab) {
   clearPageCache();
   const sections = ["dashboard", "turnos", "servicios", "landing", "barberos", "ventas", "stock", "clientes", "usuarios"];
@@ -996,7 +1149,10 @@ async function setAdminTab(tab) {
   document
     .querySelectorAll(".admin-tab-btn[data-tab]")
     .forEach((x) => x.classList.toggle("active", x.dataset.tab === tab));
-  document.getElementById("admin-mobile-select").value = tab;
+  // En la franja móvil, la barra lateral es un cajón desplegable (ver
+  // toggleAdminMobileNav) — elegir una pestaña lo cierra solo, mismo
+  // criterio que los links del sitio público.
+  closeAdminMobileNav();
 
   // Fundido de entrada: arranca en opacity:0 (recién visible) y en el
   // siguiente frame vuelve a opacity:1 — la transición CSS de .admin-main
@@ -1459,8 +1615,8 @@ async function renderTurnosLista() {
     ? bs
         .map((b) =>
           b.type === "break"
-            ? `<tr class="row-break"><td><b>😴 ${escapeHtml(b.clientName)}</b></td><td>—</td><td>${b.date}<br>${b.time}</td><td>${escapeHtml(b.professional)}</td><td class="col-center">—</td><td class="col-center">—</td><td><div class="row-actions"><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Quitar</button></div></td></tr>`
-            : `<tr><td><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td>${escapeHtml(b.serviceTitle)}</td><td>${b.date}<br>${b.time}</td><td>${escapeHtml(b.professional)}</td><td class="col-center">$${Number(b.price).toLocaleString("es-AR")}</td><td class="col-center">${statusPickerHtml(b)}</td><td><div class="row-actions"><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
+            ? `<tr class="row-break"><td><b>😴 ${escapeHtml(b.clientName)}</b></td><td>—</td><td>${fmtDate(b.date)}<br>${b.time}</td><td>${escapeHtml(b.professional)}</td><td class="col-center">—</td><td class="col-center">—</td><td><div class="row-actions"><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Quitar</button></div></td></tr>`
+            : `<tr><td><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td>${escapeHtml(b.serviceTitle)}</td><td>${fmtDate(b.date)}<br>${b.time}</td><td>${escapeHtml(b.professional)}</td><td class="col-center">$${Number(b.price).toLocaleString("es-AR")}</td><td class="col-center">${statusPickerHtml(b)}</td><td><div class="row-actions"><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="7"><div class="empty-state">No hay turnos en esta categoría.</div></td></tr>';
@@ -1547,8 +1703,8 @@ async function sendReminder(id) {
     toast("Este turno no tiene teléfono cargado");
     return;
   }
-  const msg = `Hola ${b.clientName}! 👋 Te recordamos tu turno de *${b.serviceTitle}* el ${b.date} a las ${b.time}hs. ¡Te esperamos!`;
-  window.open(`https://wa.me/${b.clientPhone}?text=${encodeURIComponent(msg)}`, "_blank");
+  const msg = `Hola ${b.clientName}! 👋 Te recordamos tu turno de *${b.serviceTitle}* el ${fmtDate(b.date)} a las ${b.time}hs. ¡Te esperamos!`;
+  window.open(`https://wa.me/${sanitizePhoneForWhatsApp(b.clientPhone)}?text=${encodeURIComponent(msg)}`, "_blank");
 }
 
 /* ---------- Walk-ins (cliente en puerta) ---------- */
@@ -1842,7 +1998,7 @@ async function renderClosuresList() {
     ? closures
         .map(
           (c) =>
-            `<tr><td>${c.date}</td><td>${escapeHtml(c.reason || "—")}</td><td><button class="btn btn-danger btn-sm" onclick="deleteClosure('${c.id}')">Eliminar</button></td></tr>`,
+            `<tr><td>${fmtDate(c.date)}</td><td>${escapeHtml(c.reason || "—")}</td><td><button class="btn btn-danger btn-sm" onclick="deleteClosure('${c.id}')">Eliminar</button></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="3"><div class="empty-state">No hay días cerrados cargados.</div></td></tr>';
@@ -2432,7 +2588,6 @@ async function saveLandingContent() {
 ================================================================ */
 function renderBarberosTab() {
   renderAdminTeam();
-  populateCommissionMonthSelect();
   renderCommissions();
   populateAttendanceSelect();
   if (!document.getElementById("attendance-date").value)
@@ -2466,7 +2621,7 @@ async function renderAbsencesTable() {
     ? rows
         .map((a) => {
           const name = team.find((t) => t.id === a.teamId)?.name || "—";
-          return `<tr><td>${a.date}</td><td>${escapeHtml(name)}</td><td>${escapeHtml(a.reason || "—")}</td><td><button class="btn btn-danger btn-sm" onclick="deleteAbsence('${a.id}')">Eliminar</button></td></tr>`;
+          return `<tr><td>${fmtDate(a.date)}</td><td>${escapeHtml(name)}</td><td>${escapeHtml(a.reason || "—")}</td><td><button class="btn btn-danger btn-sm" onclick="deleteAbsence('${a.id}')">Eliminar</button></td></tr>`;
         })
         .join("")
     : '<tr><td colspan="4"><div class="empty-state">No hay ausencias cargadas.</div></td></tr>';
@@ -2493,23 +2648,10 @@ async function deleteAbsence(id) {
   if (await sbDelete("team_absences", id)) renderAbsencesTable();
 }
 
-function populateCommissionMonthSelect() {
-  const sel = document.getElementById("commission-month");
-  const current = sel.value;
-  const now = new Date();
-  const months = [];
-  for (let i = 0; i < 6; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const value = d.toISOString().slice(0, 7);
-    const label = d.toLocaleDateString("es-AR", { month: "long", year: "numeric" });
-    months.push({ value, label: label.charAt(0).toUpperCase() + label.slice(1) });
-  }
-  sel.innerHTML = months.map((m) => `<option value="${m.value}">${m.label}</option>`).join("");
-  sel.value = months.some((m) => m.value === current) ? current : months[0].value;
-}
-
 async function renderCommissions() {
-  const month = document.getElementById("commission-month").value;
+  // Solo cotiza el mes en curso — es una calculadora de "cuánto le doy a
+  // cada uno ESTE mes", no un historial para andar mirando meses viejos.
+  const month = new Date().toISOString().slice(0, 7);
   const [team, allBookings, allSales] = await Promise.all([getTeam(), getBookings(), getProductSales()]);
   const bookings = allBookings.filter((b) => b.status === "atendido" && b.date.startsWith(month));
   const sales = allSales.filter((s) => s.date.startsWith(month));
@@ -2520,15 +2662,24 @@ async function renderCommissions() {
           const serviceRevenue = tBookings.reduce((sum, b) => sum + Number(b.price), 0);
           const tSales = sales.filter((s) => s.professional === t.name);
           const productRevenue = tSales.reduce((sum, s) => sum + Number(s.total), 0);
-          const rate = t.commissionRate !== undefined ? t.commissionRate : 40;
+          const rate = t.commission_rate !== undefined && t.commission_rate !== null ? t.commission_rate : 40;
           const commission = Math.round(((serviceRevenue + productRevenue) * rate) / 100);
-          return `<tr><td><b>${escapeHtml(t.name)}</b></td><td>${tBookings.length}</td><td>$${serviceRevenue.toLocaleString("es-AR")}</td><td>$${productRevenue.toLocaleString("es-AR")}</td><td><input type="number" class="status-select" style="width:64px" value="${rate}" onchange="updateCommissionRate('${t.id}', this.value)"> %</td><td><b style="color:var(--gold)">$${commission.toLocaleString("es-AR")}</b></td></tr>`;
+          return `<tr><td><b>${escapeHtml(t.name)}</b></td><td>${tBookings.length}</td><td>$${serviceRevenue.toLocaleString("es-AR")}</td><td>$${productRevenue.toLocaleString("es-AR")}</td><td><input type="number" class="status-select" style="width:64px" value="${rate}" min="0" max="99" step="1" onchange="updateCommissionRate('${t.id}', this.value)"> %</td><td><b style="color:var(--gold)">$${commission.toLocaleString("es-AR")}</b></td></tr>`;
         })
         .join("")
     : '<tr><td colspan="6"><div class="empty-state">Todavía no cargaste barberos arriba, en Equipo de barberos.</div></td></tr>';
 }
 async function updateCommissionRate(id, value) {
-  if (await sbUpdate("team", id, { commission_rate: Number(value) })) renderCommissions();
+  const rate = Number(value);
+  // El atributo max="99" del input ya frena las flechitas del campo,
+  // pero no impide escribir "120" a mano y que el navegador lo acepte
+  // igual — la validación real tiene que estar acá.
+  if (!Number.isFinite(rate) || rate < 0 || rate >= 100) {
+    toast("La comisión tiene que ser un número entre 0 y 99%");
+    renderCommissions();
+    return;
+  }
+  if (await sbUpdate("team", id, { commission_rate: rate })) renderCommissions();
 }
 
 async function populateSaleSelects() {
@@ -2588,7 +2739,7 @@ async function renderProductSalesTable() {
     ? sales
         .map(
           (s) =>
-            `<tr><td>${s.date}</td><td>${escapeHtml(s.productName)}</td><td>${s.qty}</td><td>${escapeHtml(s.professional)}</td><td>$${Number(s.total).toLocaleString("es-AR")}</td><td><button class="btn btn-danger btn-sm" onclick="deleteProductSale('${s.id}')">Eliminar</button></td></tr>`,
+            `<tr><td>${fmtDate(s.date)}</td><td>${escapeHtml(s.productName)}</td><td>${s.qty}</td><td>${escapeHtml(s.professional)}</td><td>$${Number(s.total).toLocaleString("es-AR")}</td><td><button class="btn btn-danger btn-sm" onclick="deleteProductSale('${s.id}')">Eliminar</button></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="6"><div class="empty-state">Todavía no se registraron ventas.</div></td></tr>';
@@ -2625,7 +2776,7 @@ async function renderAttendanceTable() {
     ? records
         .map(
           (a) =>
-            `<tr><td>${a.date}</td><td>${escapeHtml(a.professional)}</td><td>${a.checkIn}</td><td>${a.checkOut}</td><td><button class="btn btn-danger btn-sm" onclick="deleteAttendance('${a.id}')">Eliminar</button></td></tr>`,
+            `<tr><td>${fmtDate(a.date)}</td><td>${escapeHtml(a.professional)}</td><td>${escapeHtml(a.checkIn)}</td><td>${escapeHtml(a.checkOut)}</td><td><button class="btn btn-danger btn-sm" onclick="deleteAttendance('${a.id}')">Eliminar</button></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="5"><div class="empty-state">Todavía no hay registros de asistencia.</div></td></tr>';
@@ -2716,7 +2867,7 @@ async function renderStockMovements() {
     ...sales.map((sale) => ({ ...sale, type: "venta", quantity: -Number(sale.qty), note: `Barberos · ${sale.professional}` })),
   ].sort((a, b) => b.createdAt - a.createdAt).slice(0, 30);
   document.getElementById("stock-movements-tbody").innerHTML = movements.length
-    ? movements.map((movement) => `<tr><td>${movement.date}</td><td>${escapeHtml(movement.productName)}</td><td><span class="stock-movement-type ${movement.type}">${movement.type === "ingreso" ? "Ingreso" : movement.type === "ajuste" ? "Ajuste" : "Venta"}</span></td><td class="${movement.quantity < 0 ? "stock-out" : "stock-in"}">${movement.quantity > 0 ? "+" : ""}${movement.quantity}</td><td>${escapeHtml(movement.note || "-")}</td></tr>`).join("")
+    ? movements.map((movement) => `<tr><td>${fmtDate(movement.date)}</td><td>${escapeHtml(movement.productName)}</td><td><span class="stock-movement-type ${movement.type}">${movement.type === "ingreso" ? "Ingreso" : movement.type === "ajuste" ? "Ajuste" : "Venta"}</span></td><td class="${movement.quantity < 0 ? "stock-out" : "stock-in"}">${movement.quantity > 0 ? "+" : ""}${movement.quantity}</td><td>${escapeHtml(movement.note || "-")}</td></tr>`).join("")
     : '<tr><td colspan="5"><div class="empty-state">Todavía no hay movimientos registrados.</div></td></tr>';
 }
 
@@ -2779,8 +2930,8 @@ async function createUser() {
     return;
   }
 
-  if (password.length < 8) {
-    document.getElementById("user-err").textContent = "La contraseña debe tener mín. 8 caracteres";
+  if (password.length < 12) {
+    document.getElementById("user-err").textContent = "La contraseña debe tener mín. 12 caracteres";
     document.getElementById("user-err").style.display = "block";
     return;
   }
@@ -2839,13 +2990,16 @@ async function deleteUser(userId, email) {
       },
     });
 
-    if (!response.ok) throw new Error("Error eliminando usuario");
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error || "Error eliminando usuario");
+    }
 
     toast(`✅ Usuario ${email} eliminado`);
     loadUsersList();
   } catch (error) {
     console.error("Error eliminando usuario:", error);
-    toast("❌ Error al eliminar usuario");
+    toast("❌ " + error.message);
   }
 }
 
@@ -2865,13 +3019,16 @@ async function changeUserRole(userId, newRole, email) {
       body: JSON.stringify({ role: newRole }),
     });
 
-    if (!response.ok) throw new Error("Error cambiando rol");
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error || "Error cambiando rol");
+    }
 
     toast(`✅ Rol de ${email} actualizado a ${newRole}`);
     loadUsersList();
   } catch (error) {
     console.error("Error cambiando rol:", error);
-    toast("❌ Error al cambiar rol");
+    toast("❌ " + error.message);
   }
 }
 
@@ -2913,12 +3070,10 @@ function updateUsersList(users) {
   container.innerHTML = users
     .map(
       (user) =>
-        `<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px">
-      <div>
-        <p style="margin: 0; font-weight: 500">${escapeHtml(user.email)}</p>
-        <p style="margin: 4px 0 0; font-size: 12px; color: var(--text-dim)">Rol: ${user.role}${user.professional_name ? " · " + escapeHtml(user.professional_name) : ""}</p>
-      </div>
-      <div style="display: flex; gap: 8px">
+        `<div style="padding: 12px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px">
+      <p style="margin: 0; font-weight: 500">${escapeHtml(user.email)}</p>
+      <p style="margin: 4px 0 10px; font-size: 12px; color: var(--text-dim)">Rol: ${user.role}${user.professional_name ? " · " + escapeHtml(user.professional_name) : ""}</p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
         <select style="padding: 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--card-2); color: var(--text)" onchange="changeUserRole('${user.id}', this.value, '${escapeHtml(user.email)}')">
           <option value="">Cambiar rol...</option>
           <option value="employee" ${user.role === "employee" ? "selected" : ""}>Empleado</option>
@@ -2942,19 +3097,31 @@ async function renderClients() {
       (c) => c.name.toLowerCase().includes(search) || (c.phone || "").includes(search),
     );
   clients.sort((a, b) => b.visitsCount - a.visitsCount);
+  // El teléfono/nombre viene de reservas públicas, sin login (bookings:
+  // public insert permite a cualquier anónimo cargarlos) — nunca hay que
+  // interpolarlo directo dentro de un atributo onclick="...('${...}')":
+  // alguien podría reservar con un nombre/teléfono armado para romper
+  // las comillas y meter JS que se ejecuta apenas un empleado abre esta
+  // pestaña. Por eso va como atributo data-* (donde HTML lo trata como
+  // texto, no como código) y un único listener delegado en vez de un
+  // onclick por fila.
   document.getElementById("clients-tbody").innerHTML = clients.length
     ? clients
         .map(
           (c) =>
-            `<tr><td><b>${escapeHtml(c.name)}</b></td><td>${escapeHtml(c.phone || "-")}</td><td>${c.visitsCount}</td><td>${escapeHtml(c.preferredService)}</td><td>${c.lastVisitDate}</td><td>$${Number(c.totalSpent).toLocaleString("es-AR")}</td><td><button class="btn btn-ghost btn-sm" onclick="openClientModal('${encodeURIComponent(c.phone || c.name)}')">Ver ficha</button></td></tr>`,
+            `<tr><td><b>${escapeHtml(c.name)}</b></td><td>${escapeHtml(c.phone || "-")}</td><td>${c.visitsCount}</td><td>${escapeHtml(c.preferredService)}</td><td>${fmtDate(c.lastVisitDate)}</td><td>$${Number(c.totalSpent).toLocaleString("es-AR")}</td><td><button class="btn btn-ghost btn-sm" data-client-key="${escapeHtml(c.phone || c.name)}">Ver ficha</button></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="7"><div class="empty-state">Todavía no hay clientes con turnos registrados.</div></td></tr>';
 }
+document.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-client-key]");
+  if (btn) openClientModal(btn.dataset.clientKey);
+});
 
 let currentClientKey = null;
-async function openClientModal(encodedKey) {
-  currentClientKey = decodeURIComponent(encodedKey);
+async function openClientModal(clientKey) {
+  currentClientKey = clientKey;
   const client = (await getClientsList()).find((c) => (c.phone || c.name) === currentClientKey);
   if (!client) return;
   document.getElementById("client-modal-name").textContent = client.name;
@@ -2962,7 +3129,7 @@ async function openClientModal(encodedKey) {
     `<div><b>Teléfono:</b> ${escapeHtml(client.phone || "-")}</div>` +
     `<div><b>Visitas:</b> ${client.visitsCount}</div>` +
     `<div><b>Servicio preferido:</b> ${escapeHtml(client.preferredService)}</div>` +
-    `<div><b>Última visita:</b> ${client.lastVisitDate}</div>` +
+    `<div><b>Última visita:</b> ${fmtDate(client.lastVisitDate)}</div>` +
     `<div><b>Total gastado:</b> $${Number(client.totalSpent).toLocaleString("es-AR")}</div>`;
   document.getElementById("client-modal-notes").value = (await getClientNotes())[currentClientKey] || "";
   document.getElementById("client-overlay").classList.add("active");

@@ -49,16 +49,33 @@ create policy "businesses: public read"
 -- es aceptable a corto plazo.)
 
 -- Migra el negocio existente. Si business_config todavía no tiene fila
--- (base nueva, sin usar), esto no inserta nada — fromwork queda vacío,
--- Task 2 no tiene nada que backfillear y el sistema arranca sin negocios,
--- lo cual es correcto para una base nueva.
-insert into public.businesses (
-  name, slug, whatsapp, hero_title, hero_desc, open_hour, close_hour,
-  address, schedule_text, gallery
-)
-select
-  coalesce(name, 'Mi negocio'), 'negocio-1', whatsapp, hero_title, hero_desc,
-  open_hour, close_hour, address, schedule_text, gallery
-from public.business_config
-where id = 1
-on conflict (slug) do nothing;
+-- (base nueva, sin usar), esto no inserta nada — el sistema arranca sin
+-- negocios, lo cual es correcto para una base nueva.
+--
+-- business_config solo existe hasta que la migración 0020 la borra (una
+-- vez migrados sus datos acá) — así que en cualquier corrida de
+-- migrate-all.mjs que no sea la primera vez sobre esta base (o cualquier
+-- corrida sobre una base que arrancó directamente en la versión
+-- multi-tenant, sin haber tenido nunca business_config), esta tabla ya no
+-- existe y un select directo contra ella rompería con "relation does not
+-- exist" — justo lo que le pasaba a migrate-all.mjs pese a que su propio
+-- comentario promete que volver a correr todo es seguro. El chequeo
+-- to_regclass + SQL dinámico evita que Postgres intente resolver la
+-- tabla cuando no está.
+do $$
+begin
+  if to_regclass('public.business_config') is not null then
+    execute $sql$
+      insert into public.businesses (
+        name, slug, whatsapp, hero_title, hero_desc, open_hour, close_hour,
+        address, schedule_text, gallery
+      )
+      select
+        coalesce(name, 'Mi negocio'), 'negocio-1', whatsapp, hero_title, hero_desc,
+        open_hour, close_hour, address, schedule_text, gallery
+      from public.business_config
+      where id = 1
+      on conflict (slug) do nothing
+    $sql$;
+  end if;
+end $$;

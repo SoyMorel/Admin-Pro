@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "build": "node scripts/build-static.mjs",
     "audit": "node --check server.js && node --check app.js",
     "bootstrap": "node scripts/bootstrap-admin.mjs",
     "db:migrate": "node scripts/run-sql.mjs",
@@ -21,6 +22,10 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "helmet": "^8.0.0",
-    "pg": "^8.23.0"
+    "pg": "^8.23.0",
+    "serverless-http": "^4.0.0"
+  },
+  "devDependencies": {
+    "jsdom": "^30.0.1"
   }
 }

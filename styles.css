@@ -24,7 +24,7 @@
   --radius: 0px; /* Esquinas rectas — look editorial */
   --radius-sm: 0px; /* Ídem, controles */
   --radius-admin: 4px; /* El panel admin no necesita el mismo rigor editorial */
-  --section-pad: clamp(64px, 9vw, 120px); /* Padding vertical de secciones públicas */
+  --section-pad: clamp(0px, 9vw, 0px); /* Padding vertical de secciones públicas */
   --font-body: "Jost", sans-serif; /* Tema por negocio (Task 9, app.js) puede pisar esta variable en tiempo de ejecución */
 }
 * {
@@ -42,6 +42,12 @@ body {
   color: var(--text);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+}
+/* Con el menú móvil abierto, se congela el scroll de fondo (ver
+   toggleMobileNav en app.js) para que no se pueda desplazar el sitio
+   por detrás del cajón mientras está desplegado. */
+body.nav-open-lock {
+  overflow: hidden;
 }
 /* Titulares del sitio público en serif editorial. El admin usa Jost para
    densidad de datos (ver reglas de #admin-view más abajo). */
@@ -387,12 +393,112 @@ input[type="time"]:focus {
   white-space: nowrap;
   transition: color 0.2s ease;
 }
-.nav-links a:hover {
+.nav-links a:hover,
+.nav-links a.active {
   color: var(--gold);
 }
+
+/* Botón hamburguesa: oculto en desktop, solo aparece en la franja móvil
+   de abajo. Las 3 barritas se convierten en una X cuando el menú está
+   abierto (aria-expanded lo controla app.js, ver toggleMobileNav). */
+.nav-hamburger {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.nav-hamburger span {
+  display: block;
+  width: 100%;
+  height: 2px;
+  background: var(--text);
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+.nav-hamburger[aria-expanded="true"] span:nth-child(1) {
+  transform: translateY(7px) rotate(45deg);
+}
+.nav-hamburger[aria-expanded="true"] span:nth-child(2) {
+  opacity: 0;
+}
+.nav-hamburger[aria-expanded="true"] span:nth-child(3) {
+  transform: translateY(-7px) rotate(-45deg);
+}
+
+/* Fondo oscuro detrás del menú desplegado — clickeable para cerrar.
+   Se mantiene en el DOM siempre (display:none por defecto) y solo se
+   activa en la franja móvil, igual que el menú mismo. */
+.nav-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  /* Más chico que el z-index de .public-nav (40, ver arriba). El menú
+     desplegable (.nav-links) vive DENTRO de .public-nav, así que su
+     propio z-index (45, ver abajo) solo se compara contra otros
+     elementos de ADENTRO de ese mismo contenedor — contra el backdrop,
+     que está afuera, lo que cuenta es el z-index del contenedor entero
+     (40). Con el backdrop en 44 quedaba arriba de TODA la barra,
+     tapando los links y comiéndose los clics aunque el menú "se viera"
+     encima — por eso cerraba el menú pero nunca scrolleaba. */
+  z-index: 39;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.nav-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 @media (max-width: 980px) {
+  .public-nav .row {
+    padding: 18px 10px;
+  }
+  .nav-hamburger {
+    display: flex;
+    order: -1;
+  }
+  .brand {
+    flex: 1;
+    justify-content: center;
+  }
+  .nav-backdrop {
+    display: block;
+  }
+  /* El menú pasa de "display:none" a un cajón que entra deslizando
+     desde la izquierda — transform en vez de display para que la
+     transición se pueda animar (display no es animable). */
   .nav-links {
-    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: min(78vw, 320px);
+    background: #1c1c1c;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 100px 28px 28px;
+    transform: translateX(-100%);
+    transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 45;
+    border-right: 1px solid var(--border);
+  }
+  .nav-links.open {
+    transform: translateX(0);
+  }
+  .nav-links a {
+    font-size: 0.85rem;
+    padding: 14px 0;
+    width: 100%;
+    border-bottom: 1px solid var(--border);
   }
 }
 .hero {
@@ -609,8 +715,33 @@ input[type="time"]:focus {
   height: 200px;
 }
 @media (max-width: 640px) {
+  /* Carrusel horizontal en vez de apilado vertical: se pasa de grid a
+     flex con scroll propio, y cada tarjeta usa un ancho fijo en vez de
+     estirarse — así entran "a medias" la próxima tarjeta como pista
+     visual de que se puede seguir deslizando. scroll-snap alinea cada
+     tarjeta prolijamente al soltar el dedo, sin que quede a mitad de
+     camino. */
   #servicios .services-grid {
-    grid-template-columns: 1fr;
+    display: flex;
+    grid-template-columns: unset;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    gap: 16px;
+    padding: 4px 10px 14px;
+    margin: 0 -10px;
+  }
+  #servicios .services-grid::-webkit-scrollbar {
+    display: none;
+  }
+  #servicios .services-grid {
+    scrollbar-width: none;
+  }
+  #servicios .service-card {
+    flex: 0 0 auto;
+    width: 78vw;
+    max-width: 300px;
+    scroll-snap-align: start;
   }
 }
 
@@ -769,6 +900,29 @@ input[type="time"]:focus {
   margin-bottom: 18px;
   padding: 0;
 }
+@media (max-width: 640px) {
+  /* Mismo tratamiento de carrusel que #servicios, ver ese comentario. */
+  #equipo .team-grid {
+    display: flex;
+    grid-template-columns: unset;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    gap: 16px;
+    padding: 4px 10px 14px;
+    margin: 0 -10px;
+    scrollbar-width: none;
+  }
+  #equipo .team-grid::-webkit-scrollbar {
+    display: none;
+  }
+  #equipo .team-card {
+    flex: 0 0 auto;
+    width: 78vw;
+    max-width: 300px;
+    scroll-snap-align: start;
+  }
+}
 
 /* Testimonios con puntuación de estrellas. */
 .testimonials-grid {
@@ -799,14 +953,23 @@ input[type="time"]:focus {
   font-size: 0.85rem;
 }
 /* Foto de fondo oscurecida (segunda foto de la galería del panel, ver
-   renderPublic() en app.js) con background-attachment:fixed — la imagen
-   queda fija en pantalla mientras el resto de la página scrollea, efecto
-   parallax. Sin foto cargada, background-image queda vacío y se ve el
-   var(--bg) sólido de .section como siempre. */
+   renderPublic() en app.js). Sin foto cargada, background-image queda
+   vacío y se ve el var(--bg) sólido de .section como siempre. */
 #opiniones {
   background-size: cover;
   background-position: center;
-  background-attachment: fixed;
+}
+/* background-attachment:fixed (el efecto parallax, la imagen queda fija
+   mientras el resto de la página scrollea) solo se activa en pantallas
+   grandes — en mobile tiene bugs conocidos y documentados (parpadeo o
+   directamente desaparición del fondo al scrollear, sobre todo por cómo
+   los navegadores mobile recalculan el layout cuando la barra de
+   direcciones aparece/desaparece). Se prefiere perder el efecto en
+   mobile antes que tener ese bug. */
+@media (min-width: 768px) {
+  #opiniones {
+    background-attachment: fixed;
+  }
 }
 /* Sitio público: cita centrada sin card, en un carrusel de deriva continua
    (va y vuelve, infinito) — el porcentaje en el keyframe es relativo al
@@ -958,6 +1121,30 @@ input[type="time"]:focus {
   background: var(--whatsapp);
   color: #04120a;
 }
+@media (max-width: 640px) {
+  /* Mismo tratamiento de carrusel que #servicios y #equipo, ver ese
+     comentario. */
+  #productos .products-grid {
+    display: flex;
+    grid-template-columns: unset;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    gap: 16px;
+    padding: 4px 10px 14px;
+    margin: 0 -10px;
+    scrollbar-width: none;
+  }
+  #productos .products-grid::-webkit-scrollbar {
+    display: none;
+  }
+  #productos .product-card {
+    flex: 0 0 auto;
+    width: 78vw;
+    max-width: 300px;
+    scroll-snap-align: start;
+  }
+}
 
 /* Ubicación y preguntas frecuentes. */
 .location-grid {
@@ -1056,10 +1243,60 @@ input[type="time"]:focus {
   margin-bottom: 16px;
   cursor: pointer;
 }
-.checkbox-field input {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--gold);
+/* Checkbox circular: anillo con el mismo degradé dorado que ya usa el
+   spinner de carga del panel (.admin-content-loader-spin) — al tildar,
+   el círculo oscuro del centro se encoge hasta desaparecer y aparece un
+   tilde oscuro (mismo #161207 que ya se usa para texto sobre fondo
+   dorado en el resto del sitio, ver .filter-chip.active). Reemplaza el
+   checkbox nativo del navegador — mismo elemento real <input>, solo
+   redibujado con pseudo-elementos, así que el foco por teclado y el
+   comportamiento de formulario no cambian en nada. */
+.checkbox-field input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold), var(--gold-muted), var(--gold));
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.checkbox-field:hover input[type="checkbox"] {
+  transform: scale(1.08);
+}
+.checkbox-field input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.checkbox-field input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--card-2);
+  transition: transform 0.25s ease;
+}
+.checkbox-field input[type="checkbox"]:checked::before {
+  transform: scale(0);
+}
+.checkbox-field input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 5px;
+  width: 6px;
+  height: 11px;
+  border-right: 2px solid #161207;
+  border-bottom: 2px solid #161207;
+  transform: scale(0) rotate(45deg);
+  opacity: 0;
+  transition: transform 0.3s ease 0.08s, opacity 0.15s ease 0.08s;
+}
+.checkbox-field input[type="checkbox"]:checked::after {
+  transform: scale(1) rotate(45deg);
+  opacity: 1;
 }
 /* Tags de servicios en el formulario de barbero: apagado = fondo oscuro,
    letra clara (mismo look que los botones "Editar" — .btn-ghost); tocarlo
@@ -1343,6 +1580,19 @@ footer {
   gap: 10px;
   margin-top: 22px;
 }
+/* .btn tiene white-space:nowrap (no se corta el texto en dos líneas) y
+   ninguno de los botones puede angostarse por debajo del ancho de su
+   propio texto — con dos botones de texto largo puestos en fila (ver
+   "Confirmar y enviar por WhatsApp" en el paso 3 de la reserva), en
+   pantallas angostas eso desborda el modal. flex-wrap los apila uno
+   arriba del otro en vez de eso — como ya son .btn-block (width:100%)
+   cada uno, apilados quedan prolijos. Sin tocar el diseño en pantallas
+   grandes, donde ya entraban bien en fila. */
+@media (max-width: 640px) {
+  .modal-nav {
+    flex-wrap: wrap;
+  }
+}
 /* Wizard de reserva (público): mismo criterio editorial que el resto del
    sitio — esquinas rectas, líneas finas en vez de cajas rellenas. Se
    escopea a #booking-overlay porque .modal/.field/.pick-item/.time-chip
@@ -1506,6 +1756,15 @@ footer {
   width: 100%;
   text-align: left;
   transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+/* Íconos propios (carpeta /Icons) que reemplazan los emojis de cada
+   pestaña — mismo tamaño fijo para que quede prolijo sin importar las
+   proporciones del PNG original. */
+.tab-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 .admin-tab-btn:hover {
   background: var(--card-2);
@@ -1803,7 +2062,7 @@ th {
   border-bottom: 1px solid var(--border);
 }
 td {
-  padding: 14px 16px;
+  padding: 14px 14px;
   border-bottom: 1px solid var(--border);
   font-size: 0.86rem;
   vertical-align: middle;
@@ -1861,9 +2120,18 @@ td {
 .status-picker-slot.expanded .status-picker,
 .status-picker-slot.closing .status-picker {
   position: absolute;
-  top: 0;
-  left: 0;
+  /* Centrado sobre el centro del slot (38x30), no desde su esquina —
+     la grilla 2x2 es más grande que el ícono único que reemplaza, así
+     que crece pareja hacia los 4 lados en vez de solo hacia abajo y a
+     la derecha. */
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(2, 38px);
+  grid-template-rows: repeat(2, 30px);
+  gap: 4px;
 }
 .status-icon-btn {
   width: 38px;
@@ -1882,17 +2150,17 @@ td {
 .status-picker-slot:not(.expanded) .status-icon-btn:hover {
   transform: scale(1.08);
 }
-/* Botones expandidos: efecto acordeón (Uiverse by joe-watson-sbf) — cada
-   ícono crece al pasar el mouse (sin rotar). El color y el glifo de cada
-   botón no cambian, solo se le suma esta interacción. */
+/* En grilla 2x2 (antes: fila de 4, con acordeón flex). Cada ícono
+   mantiene su tamaño fijo y solo crece un poco al pasar el mouse, mismo
+   criterio que el botón único sin expandir más arriba. */
 .status-picker-slot.expanded .status-icon-btn {
-  width: auto;
-  flex: 1;
+  width: 38px;
+  height: 30px;
   overflow: hidden;
-  transition: flex 0.5s;
+  transition: transform 0.15s ease;
 }
 .status-picker-slot.expanded .status-icon-btn:hover {
-  flex: 4;
+  transform: scale(1.12);
 }
 .status-icon-btn.status-pendiente {
   color: var(--gold);
@@ -1910,9 +2178,10 @@ td {
   color: var(--danger);
   border-color: var(--danger);
 }
-/* Al expandir el selector, los 4 íconos entran de a uno, izquierda a
-   derecha, con un ease de sobrepaso suave (efecto "premium"). Se anima
-   solo al insertarse en el DOM (toggleStatusPicker reemplaza el
+/* Al expandir el selector, los 4 íconos entran de a uno en el orden de
+   la grilla 2x2 (arriba-izquierda, arriba-derecha, abajo-izquierda,
+   abajo-derecha), con un ease de sobrepaso suave (efecto "premium"). Se
+   anima solo al insertarse en el DOM (toggleStatusPicker reemplaza el
    innerHTML), no hace falta disparar la animación a mano. */
 .status-picker-slot.expanded .status-icon-btn {
   animation: statusBtnIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -1932,11 +2201,11 @@ td {
 @keyframes statusBtnIn {
   from {
     opacity: 0;
-    transform: translateX(-10px) scale(0.75);
+    transform: scale(0.75);
   }
   to {
     opacity: 1;
-    transform: translateX(0) scale(1);
+    transform: scale(1);
   }
 }
 /* Al elegir un estado, los 4 íconos se desvanecen antes de que
@@ -1949,11 +2218,11 @@ td {
 @keyframes statusBtnOut {
   from {
     opacity: 1;
-    transform: translateX(0) scale(1);
+    transform: scale(1);
   }
   to {
     opacity: 0;
-    transform: translateX(-8px) scale(0.75);
+    transform: scale(0.75);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2226,11 +2495,17 @@ td {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 @media (max-width: 860px) {
+  /* En desktop se centra respecto del área de contenido (a la derecha
+     de la barra lateral fija). En esta franja la barra ya no ocupa
+     espacio propio (pasa a ser un cajón que se superpone, ver
+     .admin-sidebar más abajo), así que el contenido usa el ancho
+     completo — el botón se centra directo contra la pantalla, en vez
+     de estirarse de borde a borde como quedaba antes. */
   .landing-save-btn {
-    left: 20px;
-    right: 20px;
-    transform: none;
-    max-width: none;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    max-width: 88%;
   }
 }
 /* Espacio extra abajo para que la última tarjeta no quede tapada por el
@@ -2436,12 +2711,75 @@ input[type="file"]::file-selector-button {
     border-radius: 20px;
   }
 }
+/* Hamburguesa del panel admin — mismo ícono de 3 rayitas que el del
+   sitio público (.nav-hamburger), con su propia clase porque vive en un
+   breakpoint distinto (860px acá vs 980px en el público) y conviene no
+   atarlos entre sí. */
+.admin-hamburger {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.admin-hamburger span {
+  display: block;
+  width: 100%;
+  height: 2px;
+  background: var(--text);
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+.admin-hamburger[aria-expanded="true"] span:nth-child(1) {
+  transform: translateY(7px) rotate(45deg);
+}
+.admin-hamburger[aria-expanded="true"] span:nth-child(2) {
+  opacity: 0;
+}
+.admin-hamburger[aria-expanded="true"] span:nth-child(3) {
+  transform: translateY(-7px) rotate(-45deg);
+}
 @media (max-width: 860px) {
+  /* La barra lateral pasa a ser un cajón que entra deslizando desde la
+     izquierda — mismo tratamiento que el menú del sitio público
+     (.nav-links en la franja móvil): transform en vez de display para
+     poder animar, con su propio backdrop clickeable para cerrar. */
   .admin-sidebar {
-    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: min(78vw, 300px);
+    transform: translateX(-100%);
+    transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 45;
+  }
+  .admin-sidebar.open {
+    transform: translateX(0);
+  }
+  /* Más chico y centrado arriba del todo — en el cajón angosto, el
+     tamaño y el padding que tiene en desktop (pensado para una barra de
+     230px fija) se sentía grande y corrido a la izquierda. */
+  .admin-sidebar .brand {
+    justify-content: center;
+    font-size: 0.95rem;
+    padding: 4px 10px 16px;
+  }
+  /* .admin-sidebar pasa a position:fixed (sale del flujo), así que el
+     único hijo que le queda a .admin-shell en el flujo normal es
+     .admin-topbar + .admin-main — sin este cambio quedan en fila (uno
+     al lado del otro, como en desktop) en vez de la barra arriba y el
+     contenido abajo. */
+  .admin-shell {
+    flex-direction: column;
   }
   .admin-topbar {
     display: flex;
+    width: 100%;
   }
   .admin-main {
     padding: 24px 20px 60px;

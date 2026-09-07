@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!--
+  Página de mantenimiento — plantilla genérica y reutilizable.
+
+  Qué es: página estática de reemplazo para cuando un negocio deja de
+  pagar. No tiene JavaScript, no se conecta a Supabase ni a nada del
+  sistema — es un archivo aparte, completamente desconectado del resto
+  del proyecto. Se sube tal cual al hosting del dominio del cliente en
+  vez de la app real (ver mantenimiento/README.md para el paso a paso).
+
+  Cómo reusarla para un cliente nuevo:
+  1. Copiá esta carpeta entera a un lugar aparte para ese cliente.
+  2. Reemplazá logo.png por el logo del negocio (cuadrado, fondo
+     transparente si se puede).
+  3. Reemplazá foto.jpg por una foto de fondo (una del local o del
+     equipo funciona bien; algo horizontal y de buena resolución).
+  4. Cambiá el texto "Nombre del negocio" de acá abajo por el nombre
+     real, si querés personalizar el mensaje.
+  5. Subí index.html + styles.css + logo.png + foto.jpg al hosting del
+     dominio de ese cliente.
+-->
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Volvemos pronto</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="bg-photo"></div>
+    <div class="overlay"></div>
+
+    <main class="content">
+      <div class="logo"></div>
+      <span class="eyebrow">Nombre del negocio</span>
+      <h1>Estamos trabajando<br />para mejorar</h1>
+      <p class="desc">
+        Volvemos pronto con novedades. Gracias por tu paciencia.
+      </p>
+    </main>
+  </body>
+</html>

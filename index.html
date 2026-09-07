@@ -17,7 +17,17 @@
          del panel admin. app.js lo inyecta al vuelo (loadChartJs()) recién
          cuando se abre esa pestaña, así ningún visitante público ni el
          resto del panel paga ese costo. -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <!-- Versión exacta fijada (no "@2" flotante) + hash de integridad: es
+         el script que maneja cada contraseña que se escribe en el login,
+         así que si el CDN alguna vez sirviera un archivo distinto al
+         esperado, el navegador se niega a ejecutarlo en vez de correrlo
+         a ciegas. -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.4/dist/umd/supabase.js"
+      integrity="sha384-ysv13JVP3fufiEXfjML9OdCa/rRbMJvUBOWyor82wfuK8INNZAvmbxHgKIHi+oqz"
+      crossorigin="anonymous"
+      defer
+    ></script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -48,23 +58,33 @@
       </div>
       <nav class="public-nav">
         <div class="container row">
+          <button
+            class="nav-hamburger"
+            onclick="toggleMobileNav()"
+            aria-label="Abrir menú"
+            aria-expanded="false"
+            aria-controls="nav-links"
+          >
+            <span></span><span></span><span></span>
+          </button>
           <div class="brand">
             <span class="dot"></span><span id="nav-brand-name">Studio</span>
           </div>
-          <div class="nav-links">
-            <a href="#hero">Reservá online</a>
-            <a href="#servicios">Catálogo</a>
-            <a href="#portfolio">Portfolio</a>
-            <a href="#equipo">El equipo</a>
-            <a href="#opiniones">Reseñas</a>
-            <a href="#productos">Tienda</a>
-            <a href="#ubicacion">Encontranos</a>
+          <div class="nav-links" id="nav-links">
+            <a href="#hero" onclick="scrollToSection(event, '#hero')">Reservá online</a>
+            <a href="#servicios" onclick="scrollToSection(event, '#servicios')">Catálogo</a>
+            <a href="#portfolio" onclick="scrollToSection(event, '#portfolio')">Portfolio</a>
+            <a href="#equipo" onclick="scrollToSection(event, '#equipo')">El equipo</a>
+            <a href="#opiniones" onclick="scrollToSection(event, '#opiniones')">Reseñas</a>
+            <a href="#productos" onclick="scrollToSection(event, '#productos')">Tienda</a>
+            <a href="#ubicacion" onclick="scrollToSection(event, '#ubicacion')">Encontranos</a>
           </div>
           <button class="btn btn-gold btn-sm nav-cta" onclick="openBooking()">
             Reservar turno
           </button>
         </div>
       </nav>
+      <div class="nav-backdrop" id="nav-backdrop" onclick="closeMobileNav()"></div>
 
       <header class="hero" id="hero">
         <div class="gallery" id="hero-gallery"></div>
@@ -388,9 +408,14 @@
           >
             Volver al sitio
           </button>
+          <!-- Escondido a propósito (2026-09-04): el alta de negocio queda
+               manual por ahora, controlada por el operador. El formulario,
+               la función showSignupView() y la ruta del servidor siguen
+               funcionando igual — para reactivar el autoservicio, sacar el
+               style="display: none" de este botón. -->
           <button
             class="btn btn-ghost btn-block"
-            style="margin-top: 10px"
+            style="margin-top: 10px; display: none"
             onclick="showSignupView()"
           >
             Crear un negocio nuevo
@@ -416,7 +441,7 @@
           </div>
           <div class="field">
             <label>Contraseña</label>
-            <input type="password" id="signup-password" placeholder="Mínimo 8 caracteres" />
+            <input type="password" id="signup-password" placeholder="Mínimo 12 caracteres" />
           </div>
           <span class="err-msg" id="signup-err">No se pudo completar el registro.</span>
           <button class="btn btn-gold btn-block" onclick="registerBusiness()">Crear mi negocio</button>
@@ -427,75 +452,74 @@
       <!-- SHELL -->
       <div class="admin-shell hidden" id="admin-shell">
         <div class="admin-topbar">
+          <button
+            class="admin-hamburger"
+            onclick="toggleAdminMobileNav()"
+            aria-label="Abrir menú"
+            aria-expanded="false"
+            aria-controls="admin-sidebar"
+          >
+            <span></span><span></span><span></span>
+          </button>
           <div class="brand"><span class="dot"></span> Admin</div>
-          <select onchange="setAdminTab(this.value)" id="admin-mobile-select">
-            <option value="dashboard">Dashboard</option>
-            <option value="turnos">Turnos</option>
-            <option value="servicios">Servicios</option>
-            <option value="landing">Landing</option>
-            <option value="barberos">Barberos</option>
-            <option value="ventas">Ventas</option>
-            <option value="stock">Stock</option>
-            <option value="clientes">Clientes</option>
-          </select>
         </div>
-        <aside class="admin-sidebar">
+        <aside class="admin-sidebar" id="admin-sidebar">
           <div class="brand"><span class="dot"></span> Admin Panel</div>
           <button
             class="admin-tab-btn active"
             data-tab="dashboard"
             onclick="setAdminTab('dashboard')"
           >
-            📊 Dashboard
+            <img class="tab-icon" src="/Icons/Dashboard.png" alt="" /> Dashboard
           </button>
           <button
             class="admin-tab-btn"
             data-tab="turnos"
             onclick="setAdminTab('turnos')"
           >
-            📅 Turnos
+            <img class="tab-icon" src="/Icons/Turnos.png" alt="" /> Turnos
           </button>
           <button
             class="admin-tab-btn"
             data-tab="servicios"
             onclick="setAdminTab('servicios')"
           >
-            🛠️ Servicios
+            <img class="tab-icon" src="/Icons/Servicios.png" alt="" /> Servicios
           </button>
           <button
             class="admin-tab-btn"
             data-tab="landing"
             onclick="setAdminTab('landing')"
           >
-            🖼️ Pagina principal
+            <img class="tab-icon" src="/Icons/pagina-principal.png" alt="" /> Pagina principal
           </button>
           <button
             class="admin-tab-btn"
             data-tab="barberos"
             onclick="setAdminTab('barberos')"
           >
-            💈 Barberos
+            <img class="tab-icon" src="/Icons/Barberos.png" alt="" /> Barberos
           </button>
           <button
             class="admin-tab-btn"
             data-tab="ventas"
             onclick="setAdminTab('ventas')"
           >
-            💰 Ventas
+            <img class="tab-icon" src="/Icons/Ventas.png" alt="" /> Ventas
           </button>
           <button
             class="admin-tab-btn"
             data-tab="stock"
             onclick="setAdminTab('stock')"
           >
-            📦 Stock
+            <img class="tab-icon" src="/Icons/Stock.png" alt="" /> Stock
           </button>
           <button
             class="admin-tab-btn"
             data-tab="clientes"
             onclick="setAdminTab('clientes')"
           >
-            👥 Clientes
+            <img class="tab-icon" src="/Icons/Clientes.png" alt="" /> Clientes
           </button>
           <button
             class="admin-tab-btn"
@@ -504,14 +528,14 @@
             onclick="setAdminTab('usuarios')"
             style="display: none"
           >
-            👨‍💼 Usuarios
+            <img class="tab-icon" src="/Icons/usuario.png" alt="" /> Usuarios
           </button>
           <div class="exit">
             <button class="admin-tab-btn" onclick="goPublic()">
               ↩ Ver sitio público
             </button>
             <button class="admin-tab-btn" onclick="logoutAdmin()">
-              🔒 Cerrar sesión
+              <img class="tab-icon" src="/Icons/Cerrar sesion.png" alt="" /> Cerrar sesión
             </button>
           </div>
         </aside>
@@ -971,7 +995,6 @@
             <div class="settings-card">
               <div class="toolbar" style="margin-bottom: 14px">
                 <h4 style="margin-bottom: 0">Comisiones del mes</h4>
-                <select id="commission-month" onchange="renderCommissions()"></select>
               </div>
               <div class="table-wrap">
                 <table>
@@ -1263,7 +1286,7 @@
               </div>
               <div class="field">
                 <label>Contraseña temporal</label>
-                <input type="password" id="new-user-password" placeholder="Mín. 8 caracteres" />
+                <input type="password" id="new-user-password" placeholder="Mín. 12 caracteres" />
               </div>
               <div class="field">
                 <label>Rol</label>
@@ -1289,6 +1312,7 @@
           </section>
         </main>
       </div>
+      <div class="nav-backdrop" id="admin-nav-backdrop" onclick="closeAdminMobileNav()"></div>
 
       <!-- VISTA EMPLEADO: solo sus turnos de hoy, nada más -->
       <div class="admin-shell hidden" id="employee-shell">

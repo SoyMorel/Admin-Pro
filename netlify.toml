@@ -1,0 +1,37 @@
+# netlify.toml
+#
+# "npm run build" arma dist/ con SOLO los archivos públicos (ver
+# scripts/build-static.mjs) — nunca se publica la raíz del repo, porque
+# ahí vive server.js, package.json, los scripts y las migraciones SQL,
+# que no tienen que quedar descargables por cualquiera.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+# /api/* -> la función que envuelve el mismo server.js de siempre. El
+# "/api" repetido en el destino es a propósito: ver el comentario en
+# netlify/functions/api.mjs (basePath) — sin eso, Express recibiría la
+# ruta con el prefijo de la función todavía pegado y no matchearía nada.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/api/:splat"
+  status = 200
+
+# Todo lo demás que no sea un archivo real (una ruta tipo /negocio-1)
+# cae al index.html compartido — resolveBusinessFromUrl() (app.js) se
+# encarga de averiguar qué negocio es, del lado del navegador.
+#
+# OJO — esto NO cubre la resolución dinámica de "página propia por
+# negocio" (custom-pages/<slug>/) que sí hace server.js cuando corre
+# como servidor de verdad: acá siempre se sirve el index.html
+# compartido, nunca una página personalizada. Mientras ningún negocio
+# tenga una página propia en uso esto no importa — el día que la
+# primera página personalizada esté lista para un cliente real, hay que
+# revisar este punto (agregar una regla de redirect específica para ese
+# negocio, o repensar cómo resolver esto en un hosting estático).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

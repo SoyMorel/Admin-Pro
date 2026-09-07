@@ -63,10 +63,8 @@ async function bootstrap() {
     if (updateError) throw updateError;
 
     console.log(`✅ Role actualizado a: admin`);
-    console.log(`\n✅ Bootstrap completado!`);
-    console.log(`📝 Credenciales:`);
-    console.log(`   Email: ${bootstrapEmail}`);
-    console.log(`   Password: ${bootstrapPassword}`);
+    console.log(`\n✅ Bootstrap completado! Usuario: ${bootstrapEmail}`);
+    console.log(`   (la contraseña es la que ya pusiste en ADMIN_BOOTSTRAP_PASSWORD — no se imprime acá para no dejarla en el historial de la terminal)`);
   } catch (error) {
     console.error(`❌ Error:`, error.message);
     process.exit(1);
