@@ -1318,7 +1318,11 @@ function setDashboardRangeToCurrentMonth() {
 async function renderDashboard() {
   const { from, to } = getDashboardRange();
   const bs = await getBookings(),
-    valid = bs.filter((b) => b.status !== "cancelado"),
+    // Todo el Dashboard (ingresos, ticket promedio, ranking por barbero,
+    // los dos gráficos) cuenta como venta real recién a partir de
+    // "confirmado" — un turno "pendiente" todavía puede no confirmarse,
+    // así que no debe impactar ninguna de estas métricas todavía.
+    valid = bs.filter((b) => b.status === "confirmado" || b.status === "atendido"),
     rangeBookings = valid.filter((b) => b.date >= from && b.date <= to),
     rangeAll = bs.filter((b) => b.date >= from && b.date <= to),
     revenue = rangeBookings.reduce((a, b) => a + Number(b.price), 0),
