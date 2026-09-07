@@ -1372,9 +1372,8 @@ body .flatpickr-calendar.arrowBottom:before,
 body .flatpickr-calendar.arrowBottom:after {
   border-top-color: var(--card);
 }
-body .flatpickr-time {
-  height: auto;
-  padding: 10px 6px;
+body .flatpickr-time.time24hr {
+  max-height: 60px;
 }
 body .flatpickr-time input.flatpickr-hour,
 body .flatpickr-time input.flatpickr-minute {
@@ -2416,6 +2415,83 @@ td {
 .day-slot.empty-slot {
   opacity: 0.5;
 }
+
+/* Tooltip "Creado el:" de cada turno (vista Día) — mismo mecanismo que el
+   componente de Uiverse.io que pidió el usuario (flecha, texto con brillo,
+   aparece/desaparece con fade + desplazamiento), pero con la paleta del
+   panel (dorado/oscuro) en vez del violeta/blanco del original. */
+.tooltip-container {
+  position: relative;
+  display: inline-block;
+}
+.created-at-btn {
+  background: var(--card-2);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-family: var(--font-body);
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+.created-at-btn:hover,
+.created-at-btn:focus {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.tooltip-container .tooltip {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  padding: 10px 16px;
+  background: var(--card-2);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+  color: var(--text);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease;
+  border: 1px solid var(--border);
+  z-index: 5;
+}
+.tooltip-container .tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 7px;
+  border-style: solid;
+  border-color: var(--card-2) transparent transparent transparent;
+}
+.tooltip-container:hover .tooltip,
+.created-at-btn:focus + .tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+@keyframes createdAtGlow {
+  0%,
+  100% {
+    text-shadow: 0 0 8px rgba(212, 175, 55, 0.45);
+  }
+  50% {
+    text-shadow: 0 0 16px rgba(212, 175, 55, 0.75);
+  }
+}
+.tooltip-container .tooltip strong {
+  color: var(--gold);
+  animation: createdAtGlow 2s infinite;
+  font-weight: 600;
+}
+.tooltip-container .tooltip i {
+  margin-right: 6px;
+}
+
 /* Vista Semana: grilla de 7 columnas. */
 .week-grid-wrap {
   overflow-x: auto;

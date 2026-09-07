@@ -346,6 +346,17 @@ const fmtDate = (isoDate) =>
   /^\d{4}-\d{2}-\d{2}$/.test(isoDate || "")
     ? isoDate.split("-").reverse().join("/")
     : isoDate || "";
+// Para el tooltip "Creado el:" de la agenda — b.createdAt es un
+// timestamp en ms (mapBooking, ver arriba), no un string "YYYY-MM-DD"
+// como el resto de las fechas de la app, así que fmtDate no le sirve.
+const fmtDateTime = (ms) =>
+  new Date(ms).toLocaleString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 // wa.me necesita el número completo en formato internacional. Los
 // números guardados (el whatsapp del negocio, o el teléfono que un
 // cliente tipeó al reservar) vienen sueltos — a veces con el 0 de larga
@@ -1690,6 +1701,10 @@ function agendaChipHtml(b) {
     <div class="info"><b>${escapeHtml(b.clientName)}</b><span>${escapeHtml(b.serviceTitle)} · ${escapeHtml(b.professional || "")}</span></div>
     <div class="row-actions">
       ${statusPickerHtml(b)}
+      <div class="tooltip-container">
+        <button type="button" class="created-at-btn">Creado el:</button>
+        <div role="tooltip" class="tooltip"><i>🕓</i><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div>
+      </div>
       <button class="icon-btn" onclick="sendReminder('${b.id}')" title="Recordatorio WhatsApp">💬</button>
       <button class="icon-btn" onclick="deleteBooking('${b.id}')" title="Eliminar">✕</button>
     </div>
@@ -1732,7 +1747,7 @@ async function renderWeekView() {
         .map((b) =>
           b.type === "break"
             ? `<div class="week-chip type-break" onclick="jumpToDayFromWeek('${key}')" title="${escapeHtml(b.clientName)} · ${escapeHtml(b.professional || "")}">😴 ${escapeHtml(b.clientName)}</div>`
-            : `<div class="week-chip status-${b.status}" onclick="jumpToDayFromWeek('${key}')" title="${escapeHtml(b.clientName)} · ${escapeHtml(b.serviceTitle)}">${escapeHtml(b.clientName)}<br>${escapeHtml(b.serviceTitle)}</div>`,
+            : `<div class="week-chip status-${b.status}" onclick="jumpToDayFromWeek('${key}')" title="${escapeHtml(b.clientName)} · ${escapeHtml(b.serviceTitle)} · Creado el ${escapeHtml(fmtDateTime(b.createdAt))}">${escapeHtml(b.clientName)}<br>${escapeHtml(b.serviceTitle)}</div>`,
         )
         .join("")}</div>`;
     });
