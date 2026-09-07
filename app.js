@@ -674,6 +674,17 @@ function scrollToSection(event, hash) {
   const top = target.getBoundingClientRect().top + window.scrollY - navHeight - 12;
   window.scrollTo({ top, behavior: "smooth" });
 }
+// El link "Catálogo" del menú siempre tiene que llevar a la 2da sección
+// de la landing (la que está justo después del hero) — hoy esa sección
+// es #combos-section (Combos y packs primero, ver reorder), pero
+// combos-section se oculta sola (class "hidden") cuando el negocio no
+// tiene ningún combo cargado. En ese caso la 2da sección real pasa a ser
+// #servicios (Catálogo) — de ahí este chequeo en vez de un href fijo.
+function scrollToCatalog(event) {
+  const combos = document.getElementById("combos-section");
+  const hash = combos && !combos.classList.contains("hidden") ? "#combos-section" : "#servicios";
+  scrollToSection(event, hash);
+}
 // Marca en dorado el link de la sección que está en pantalla en cada
 // momento, a medida que se scrollea — mismo criterio que .active en
 // filtros/vistas del resto del sitio. La franja angosta al medio del
