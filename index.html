@@ -805,6 +805,17 @@
                 ><input type="text" id="cfg-name" />
               </div>
               <div class="field">
+                <label for="cfg-logo">Logo (opcional, JPG o PNG)</label
+                ><input type="file" id="cfg-logo" accept="image/jpeg,image/png" />
+              </div>
+              <div class="image-upload-preview hidden" id="cfg-logo-preview-wrap">
+                <img
+                  id="cfg-logo-preview"
+                  alt="Vista previa del logo"
+                /><span id="cfg-logo-name"></span>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="removeLogo()">Quitar</button>
+              </div>
+              <div class="field">
                 <label
                   >WhatsApp de notificaciones (con código de país, sin +)</label
                 ><input

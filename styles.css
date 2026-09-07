@@ -2821,6 +2821,16 @@ input[type="file"]::file-selector-button {
   border-radius: 8px;
   border: 1px solid var(--border);
 }
+/* El logo es un ícono chico (va al lado del nombre en el nav), no una
+   foto rectangular como las de servicios/equipo — cover lo recortaría
+   feo si no es 72x52. Cuadrado + contain para que se vea completo. */
+#cfg-logo-preview-wrap img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  background: var(--card-2);
+  padding: 4px;
+}
 /* Notificaciones breves que aparecen después de una acción. */
 .toast {
   position: fixed;

@@ -2192,6 +2192,45 @@ async function renderAdminServices() {
 }
 // Contiene temporalmente la imagen seleccionada como una data URL.
 let pendingImage = null;
+// Logo del negocio (Landing → Datos del negocio). null = no se tocó en
+// esta pasada por el formulario (saveSettings mantiene el que ya había);
+// "" = se sacó a propósito con el botón "Quitar" (saveSettings sí debe
+// guardar eso). Mismo patrón que pendingImage, variable aparte porque
+// son dos formularios distintos que pueden convivir abiertos.
+let pendingLogo = null;
+function handleLogoImage(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!["image/jpeg", "image/png"].includes(file.type)) {
+    toast("Solo se permiten archivos JPG o PNG");
+    event.target.value = "";
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    toast("La imagen no puede superar 2 MB");
+    event.target.value = "";
+    return;
+  }
+  compressImage(file)
+    .then((data) => {
+      pendingLogo = data;
+      showLogoPreview(pendingLogo, file.name);
+    })
+    .catch(() => {
+      toast("No se pudo subir el logo");
+      event.target.value = "";
+    });
+}
+function removeLogo() {
+  pendingLogo = "";
+  document.getElementById("cfg-logo").value = "";
+  showLogoPreview("", "");
+}
+function showLogoPreview(src, name) {
+  document.getElementById("cfg-logo-preview-wrap").classList.toggle("hidden", !src);
+  document.getElementById("cfg-logo-preview").src = src;
+  document.getElementById("cfg-logo-name").textContent = name;
+}
 async function openServiceForm(id) {
   document.getElementById("service-overlay").classList.add("active");
   pendingImage = null;
@@ -2277,6 +2316,9 @@ async function deleteService(id) {
 async function renderSettingsForm() {
   const c = await getConfig();
   document.getElementById("cfg-name").value = c.name || "";
+  pendingLogo = null;
+  document.getElementById("cfg-logo").value = "";
+  showLogoPreview(c.logoUrl || "", c.logoUrl ? "Logo actual" : "");
   document.getElementById("cfg-whatsapp").value = c.whatsapp || "";
   document.getElementById("cfg-hero-title").value = (c.heroTitle || "").replace(
     /<\/?em>/g,
@@ -2397,6 +2439,10 @@ async function saveSettings() {
     scheduleText: document.getElementById("cfg-schedule-text").value.trim(),
     openHour: document.getElementById("cfg-open").value,
     closeHour: document.getElementById("cfg-close").value,
+    // null = no se tocó el logo en esta pasada por el formulario, se
+    // mantiene el que ya había (...c más arriba). "" (Quitar) sí debe
+    // pisarlo, por eso el chequeo es contra null puntual, no un if truthy.
+    ...(pendingLogo !== null ? { logoUrl: pendingLogo } : {}),
   };
   if (!(await saveConfigDb(updated))) return;
   renderPublic();
@@ -3402,6 +3448,9 @@ initSupabase();
 document
   .getElementById("svc-image")
   .addEventListener("change", handleServiceImage);
+document
+  .getElementById("cfg-logo")
+  .addEventListener("change", handleLogoImage);
 document
   .getElementById("pick-professional")
   .addEventListener("change", () => {
