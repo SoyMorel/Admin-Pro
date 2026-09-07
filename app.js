@@ -1028,16 +1028,35 @@ async function confirmBooking() {
 async function goAdmin() {
   document.getElementById("public-view").classList.add("hidden");
   document.getElementById("admin-view").classList.remove("hidden");
-  document.getElementById("admin-login").classList.remove("hidden");
+  // Ninguno de los dos se muestra todavía — se decide recién más abajo,
+  // después de chequear si ya hay sesión. Antes se mostraba el
+  // formulario de login primero y el chequeo de sesión (asíncrono) lo
+  // tapaba después si correspondía: alguien ya logueado alcanzaba a ver
+  // el login aparecer un instante (o quedaba trabado ahí si la red
+  // tardaba) antes de entrar al panel.
+  document.getElementById("admin-login").classList.add("hidden");
   document.getElementById("admin-shell").classList.add("hidden");
-  hidePageLoader();
   const employeeShell = document.getElementById("employee-shell");
   if (employeeShell) employeeShell.classList.add("hidden");
   // Supabase manda el link de "recuperar contraseña" (type=recovery) y el
   // de "invitación a empleado nuevo" (type=invite) con esto en el hash de
   // la URL (no en ?query=), y supabase-js ya lo toma solo al cargar. Ambos
-  // casos terminan en la misma pantalla de "elegí tu contraseña".
+  // casos terminan en la misma pantalla de "elegí tu contraseña" — nunca
+  // deben saltar directo al panel aunque haya una sesión activa.
   const resetMode = location.hash.includes("type=recovery") || location.hash.includes("type=invite");
+  if (!resetMode) {
+    // Si ya había una sesión activa (supabase-js la guarda en el
+    // navegador), entra directo al panel sin mostrar el login ni un
+    // instante.
+    const { data } = await supabaseClient.auth.getSession();
+    if (data.session) {
+      hidePageLoader();
+      await applySessionAndEnter(data.session);
+      return;
+    }
+  }
+  hidePageLoader();
+  document.getElementById("admin-login").classList.remove("hidden");
   document.getElementById("admin-email").classList.toggle("hidden", resetMode);
   document.getElementById("admin-email").previousElementSibling.classList.toggle("hidden", resetMode);
   document.getElementById("auth-submit").classList.toggle("hidden", resetMode);
@@ -1045,11 +1064,6 @@ async function goAdmin() {
   document.getElementById("reset-submit").classList.toggle("hidden", !resetMode);
   document.getElementById("admin-pass").previousElementSibling.textContent = resetMode ? "Nueva contraseña" : "Clave de acceso";
   document.getElementById("admin-pass").placeholder = resetMode ? "Mínimo 12 caracteres" : "••••••••";
-  if (resetMode) return;
-  // Si ya había una sesión activa (supabase-js la guarda en el navegador),
-  // entra directo sin pedir login de nuevo.
-  const { data } = await supabaseClient.auth.getSession();
-  if (data.session) await applySessionAndEnter(data.session);
 }
 function goPublic() {
   document.getElementById("admin-view").classList.add("hidden");
@@ -1114,6 +1128,12 @@ async function tryAdminLogin() {
 }
 
 function showLoginError(message) {
+  // Se asegura de que el formulario esté visible, no solo el mensaje de
+  // error — goAdmin() ahora puede llegar hasta acá con #admin-login
+  // todavía oculto (caso: había sesión guardada pero applySessionAndEnter
+  // falló, ej. el perfil ya no existe) — sin esto el error quedaría
+  // escrito en un elemento invisible, pantalla en blanco.
+  document.getElementById("admin-login").classList.remove("hidden");
   const el = document.getElementById("admin-err");
   if (message) el.textContent = message;
   el.style.display = "block";
