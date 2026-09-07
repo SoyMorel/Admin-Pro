@@ -889,9 +889,11 @@ async function goAdmin() {
   hidePageLoader();
   const employeeShell = document.getElementById("employee-shell");
   if (employeeShell) employeeShell.classList.add("hidden");
-  // Supabase manda el link de "recuperar contraseña" con esto en el hash
-  // de la URL (no en ?query=), y supabase-js ya lo toma solo al cargar.
-  const resetMode = location.hash.includes("type=recovery");
+  // Supabase manda el link de "recuperar contraseña" (type=recovery) y el
+  // de "invitación a empleado nuevo" (type=invite) con esto en el hash de
+  // la URL (no en ?query=), y supabase-js ya lo toma solo al cargar. Ambos
+  // casos terminan en la misma pantalla de "elegí tu contraseña".
+  const resetMode = location.hash.includes("type=recovery") || location.hash.includes("type=invite");
   document.getElementById("admin-email").classList.toggle("hidden", resetMode);
   document.getElementById("admin-email").previousElementSibling.classList.toggle("hidden", resetMode);
   document.getElementById("auth-submit").classList.toggle("hidden", resetMode);
@@ -2920,18 +2922,11 @@ async function createUser() {
   }
 
   const email = document.getElementById("new-user-email").value.trim();
-  const password = document.getElementById("new-user-password").value;
   const role = document.getElementById("new-user-role").value;
   const professionalName = document.getElementById("new-user-professional-name").value.trim();
 
-  if (!email || !password) {
-    document.getElementById("user-err").textContent = "Completa email y contraseña";
-    document.getElementById("user-err").style.display = "block";
-    return;
-  }
-
-  if (password.length < 12) {
-    document.getElementById("user-err").textContent = "La contraseña debe tener mín. 12 caracteres";
+  if (!email) {
+    document.getElementById("user-err").textContent = "Completa el correo";
     document.getElementById("user-err").style.display = "block";
     return;
   }
@@ -2943,7 +2938,7 @@ async function createUser() {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${window.supabaseToken}`,
       },
-      body: JSON.stringify({ email, password, role, professionalName }),
+      body: JSON.stringify({ email, role, professionalName }),
     });
 
     if (!response.ok) {
@@ -2961,11 +2956,10 @@ async function createUser() {
 
     document.getElementById("user-err").style.display = "none";
     document.getElementById("new-user-email").value = "";
-    document.getElementById("new-user-password").value = "";
     document.getElementById("new-user-role").value = "employee";
     document.getElementById("new-user-professional-name").value = "";
 
-    toast(`✅ Usuario ${email} creado con rol ${role}`);
+    toast(`✅ Invitación enviada a ${email}`);
     loadUsersList();
   } catch (error) {
     console.error("Error creando usuario:", error);
@@ -3155,11 +3149,12 @@ document
     checkStep2Complete();
     renderTimeGrid();
   });
-// Supabase redirige acá después de un link de "recuperar contraseña" con
-// #access_token=...&type=recovery en el hash (no con "#admin" literal), así
-// que hay que detectar ambos casos o el link manda a la página pública.
+// Supabase redirige acá después de un link de "recuperar contraseña" o de
+// "invitación a empleado nuevo" con #access_token=...&type=recovery (o
+// type=invite) en el hash (no con "#admin" literal), así que hay que
+// detectar los tres casos o el link manda a la página pública.
 const isAdminOrRecoveryHash = () =>
-  location.hash === "#admin" || location.hash.includes("type=recovery");
+  location.hash === "#admin" || location.hash.includes("type=recovery") || location.hash.includes("type=invite");
 window.addEventListener("hashchange", () => {
   if (isAdminOrRecoveryHash()) goAdmin();
   // Un hash vacío NO manda al sitio público acá: supabase-js limpia el

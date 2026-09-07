@@ -275,25 +275,24 @@ app.get("/api/admin/users", verifySupabaseToken, requireAdmin, async (req, res) 
 
 // POST /api/admin/users - Crear nuevo usuario
 app.post("/api/admin/users", sameOrigin, verifySupabaseToken, requireAdmin, async (req, res) => {
-  const { email, password, role, professionalName } = req.body;
+  const { email, role, professionalName } = req.body;
 
-  if (!email || !password || !role) {
-    return res.status(400).json({ error: "email, password y role requeridos" });
+  if (!email || !role) {
+    return res.status(400).json({ error: "email y role requeridos" });
   }
 
   if (!["admin", "employee"].includes(role)) {
     return res.status(400).json({ error: "role debe ser 'admin' o 'employee'" });
   }
 
-  if (password.length < 12 || password.length > 256) {
-    return res.status(400).json({ error: "La contraseña debe tener 12-256 caracteres" });
-  }
-
   try {
-    const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
+    // inviteUserByEmail crea la cuenta SIN contraseña y le manda un mail
+    // con un link mágico (usa el SMTP configurado en Supabase) — el
+    // empleado la elige él mismo al entrar por ese link, en vez de que el
+    // dueño le tenga que decir una por WhatsApp. redirectTo sin "#": ver
+    // el comentario en requestPasswordReset (app.js) sobre el doble hash.
+    const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
+      redirectTo: origin + "/",
     });
 
     if (createError) {
