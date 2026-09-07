@@ -231,6 +231,7 @@ const getConfig = () => {
         openHour: data.open_hour, closeHour: data.close_hour,
         address: data.address, scheduleText: data.schedule_text, gallery: data.gallery || [],
         themeColor: data.theme_color, logoUrl: data.logo_url, themeFont: data.theme_font,
+        instagramUrl: data.instagram_url, facebookUrl: data.facebook_url, tiktokUrl: data.tiktok_url,
       };
     });
   pageCache.set(cacheKey, promise);
@@ -242,6 +243,7 @@ const saveConfigDb = async (c) => {
     open_hour: c.openHour, close_hour: c.closeHour,
     address: c.address, schedule_text: c.scheduleText, gallery: c.gallery,
     theme_color: c.themeColor, logo_url: c.logoUrl, theme_font: c.themeFont,
+    instagram_url: c.instagramUrl, facebook_url: c.facebookUrl, tiktok_url: c.tiktokUrl,
   }).eq("id", currentBusinessId);
   pageCache.delete("businesses:" + currentBusinessId);
   if (error) {
@@ -540,6 +542,7 @@ async function renderPublic() {
     : '<div class="empty-state">Todavía no hay servicios cargados.</div>';
 
   renderInfoBar(cfg);
+  renderSocialLinks(cfg);
   renderCombos(services);
   renderPortfolio();
   renderTeam();
@@ -548,6 +551,27 @@ async function renderPublic() {
   renderFaqPublic();
   renderMap(cfg);
   hidePageLoader();
+}
+
+// Instagram/Facebook/TikTok son opcionales (Task social links) — cada
+// negocio carga los que quiera desde Landing → Datos del negocio; el
+// ícono de la red que no cargó ninguna URL directamente no se muestra
+// (nunca queda un botón roto apuntando a "").
+const SOCIAL_NETWORKS = [
+  { key: "instagramUrl", name: "Instagram", icon: "/Icons/instagram.png" },
+  { key: "facebookUrl", name: "Facebook", icon: "/Icons/facebook.png" },
+  { key: "tiktokUrl", name: "TikTok", icon: "/Icons/tik-tok.png" },
+];
+function renderSocialLinks(cfg) {
+  const wrap = document.getElementById("social-links");
+  const active = SOCIAL_NETWORKS.filter((n) => cfg[n.key]);
+  wrap.classList.toggle("hidden", active.length === 0);
+  wrap.innerHTML = active
+    .map(
+      (n) =>
+        `<li class="icon-content"><a href="${escapeHtml(cfg[n.key])}" target="_blank" rel="noopener" aria-label="${n.name}"><div class="filled"></div><img src="${n.icon}" alt="" loading="lazy"></a><div class="tooltip">${n.name}</div></li>`,
+    )
+    .join("");
 }
 
 function renderInfoBar(cfg) {
@@ -2145,6 +2169,9 @@ async function renderSettingsForm() {
   );
   document.getElementById("cfg-hero-desc").value = c.heroDesc || "";
   document.getElementById("cfg-address").value = c.address || "";
+  document.getElementById("cfg-instagram").value = c.instagramUrl || "";
+  document.getElementById("cfg-facebook").value = c.facebookUrl || "";
+  document.getElementById("cfg-tiktok").value = c.tiktokUrl || "";
   document.getElementById("cfg-schedule-text").value = c.scheduleText || "";
   document.getElementById("cfg-open").value = c.openHour || "09:00";
   document.getElementById("cfg-close").value = c.closeHour || "19:00";
@@ -2249,6 +2276,9 @@ async function saveSettings() {
     heroTitle: document.getElementById("cfg-hero-title").value.trim(),
     heroDesc: document.getElementById("cfg-hero-desc").value.trim(),
     address: document.getElementById("cfg-address").value.trim(),
+    instagramUrl: document.getElementById("cfg-instagram").value.trim(),
+    facebookUrl: document.getElementById("cfg-facebook").value.trim(),
+    tiktokUrl: document.getElementById("cfg-tiktok").value.trim(),
     scheduleText: document.getElementById("cfg-schedule-text").value.trim(),
     openHour: document.getElementById("cfg-open").value,
     closeHour: document.getElementById("cfg-close").value,
