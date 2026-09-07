@@ -378,6 +378,28 @@ const escapeHtml = (str) =>
         m
       ],
   );
+// Foto rota en cualquier <img> del sitio (se borró del bucket de
+// Storage, la URL quedó inválida, etc.) — sin esto el navegador muestra
+// su ícono nativo de "imagen rota" a tamaño real, que en una tarjeta con
+// alto fijo (catálogo/equipo/portfolio) se ve mal aunque no llegue a
+// descuadrar el layout (los contenedores ya tienen alto fijo propio). Un
+// solo listener en la fase de captura (el evento "error" de <img> no
+// burbujea, así que delegarlo normal no alcanza) cubre TODAS las
+// imágenes del sitio — presentes y las que se agreguen después — sin
+// tener que escribir onerror="" a mano en cada plantilla.
+const BROKEN_IMG_PLACEHOLDER =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23232323'/%3E%3Ccircle cx='38' cy='36' r='7' fill='%233a3a3a'/%3E%3Cpath d='M22 72 L42 46 L56 62 L68 44 L80 72 Z' fill='%233a3a3a'/%3E%3C/svg%3E";
+document.addEventListener(
+  "error",
+  (event) => {
+    const img = event.target;
+    if (img.tagName !== "IMG" || img.dataset.fallbackApplied) return;
+    img.dataset.fallbackApplied = "true";
+    img.src = BROKEN_IMG_PLACEHOLDER;
+    img.style.objectFit = "contain";
+  },
+  true,
+);
 // Las fechas se guardan en la base como YYYY-MM-DD (formato ISO, el que
 // entienden los <input type="date">) — para mostrarlas en pantalla se
 // convierten a DD/MM/AAAA. Si no matchea ese patrón (fechas vacías, el
@@ -1151,6 +1173,25 @@ async function registerBusiness() {
   }
 }
 
+// Se llama desde cualquier fetch a /api/admin/* que devuelva 401 en medio
+// de una acción del panel (token JWT vencido por inactividad, no un login
+// fallido — eso es un flujo aparte). Limpia la sesión igual que
+// logoutAdmin(), pero manda directo a la pantalla de Login (goAdmin) en
+// vez de al sitio público, para que quede claro qué pasó y cómo seguir.
+async function handleExpiredSession() {
+  try {
+    await supabaseClient.auth.signOut();
+  } catch (error) {
+    console.error("Error al cerrar sesión:", error);
+  }
+  window.supabaseToken = null;
+  window.supabaseUser = null;
+  window.userRole = null;
+  window.userProfessionalName = null;
+  currentBusinessId = null;
+  toast("Tu sesión expiró — iniciá sesión de nuevo");
+  goAdmin();
+}
 async function logoutAdmin() {
   try {
     await supabaseClient.auth.signOut();
@@ -2373,6 +2414,7 @@ async function openTeamForm(id) {
     const response = await fetch("/api/admin/users", {
       headers: { Authorization: `Bearer ${window.supabaseToken}` },
     });
+    if (response.status === 401) return handleExpiredSession();
     if (response.ok) eligibleUsers = await response.json();
   } catch (e) {
     console.error("Error cargando usuarios para el formulario de barbero:", e);
@@ -3103,6 +3145,7 @@ async function createUser() {
       },
       body: JSON.stringify({ email, role, professionalName }),
     });
+    if (response.status === 401) return handleExpiredSession();
 
     if (!response.ok) {
       // Si el servidor no devolvió JSON válido (por ejemplo, se reinició a
@@ -3146,6 +3189,7 @@ async function deleteUser(userId, email) {
         "Authorization": `Bearer ${window.supabaseToken}`,
       },
     });
+    if (response.status === 401) return handleExpiredSession();
 
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
@@ -3175,6 +3219,7 @@ async function changeUserRole(userId, newRole, email) {
       },
       body: JSON.stringify({ role: newRole }),
     });
+    if (response.status === 401) return handleExpiredSession();
 
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
@@ -3198,6 +3243,7 @@ async function loadUsersList() {
         "Authorization": `Bearer ${window.supabaseToken}`,
       },
     });
+    if (response.status === 401) return handleExpiredSession();
 
     if (!response.ok) {
       let detail = `HTTP ${response.status}`;
