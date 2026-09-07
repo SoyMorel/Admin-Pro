@@ -908,14 +908,22 @@ async function renderTimeGrid() {
   grid.innerHTML = slots
     .map(
       (s) =>
-        `<div class="time-chip ${bookingDraft.time === s.time ? "selected" : ""} ${s.available ? "" : "disabled"}" onclick="${s.available ? `pickTime('${s.time}')` : ""}">${s.time}</div>`,
+        `<a href="#" data-time="${s.time}" class="time-chip ${bookingDraft.time === s.time ? "selected" : ""} ${s.available ? "" : "disabled"}" onclick="event.preventDefault(); ${s.available ? `pickTime('${s.time}')` : ""}">${s.time}</a>`,
     )
     .join("");
 }
+// No reconstruye toda la grilla (antes llamaba a renderTimeGrid(), que
+// además volvía a pedirle los horarios disponibles a Supabase en cada
+// click): solo mueve la clase "selected" de un <a> al otro, sobre los
+// mismos elementos que ya estaban en pantalla. Así la transición de
+// .time-chip (ver CSS) se puede animar de verdad — reemplazar el HTML
+// entero no anima nada, el cambio "aparece" ya hecho de golpe.
 function pickTime(time) {
   bookingDraft.time = time;
   bookingDraft.date = document.getElementById("pick-date").value;
-  renderTimeGrid();
+  document.querySelectorAll("#time-grid .time-chip").forEach((el) => {
+    el.classList.toggle("selected", el.dataset.time === time);
+  });
   checkStep2Complete();
 }
 function onDateChange() {
