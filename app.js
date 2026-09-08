@@ -400,6 +400,60 @@ document.addEventListener(
   },
   true,
 );
+
+// ================================================================
+// SCROLL REVEAL (landing pública) — elementos con [data-reveal] entran
+// suave la primera vez que asoman en pantalla (nunca se repite al
+// scrollear de un lado a otro, una sola entrada por elemento, más
+// prolijo que un parpadeo constante). El estilo visual de cada variante
+// (fade de texto, o "tarjeta" con desplazamiento + pop) vive en el CSS
+// — acá solo se decide CUÁNDO agregar la clase .revealed.
+//
+// Como casi todo el contenido de la landing se arma con innerHTML en
+// funciones que corren en paralelo (ver renderPublic), en vez de tener
+// que enganchar esto a mano en cada una, un MutationObserver sobre
+// #public-view agarra cualquier [data-reveal] que aparezca en el DOM,
+// sea cuando sea, y lo pone en observación solo.
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const revealObserver = new IntersectionObserver(
+  (entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add("revealed");
+      revealObserver.unobserve(entry.target);
+    });
+  },
+  { threshold: 0.15, rootMargin: "0px 0px -8% 0px" },
+);
+function observeReveal(el) {
+  // Quien pidió esto pidió explícitamente animaciones controladas — a
+  // alguien con prefers-reduced-motion activado (mareos/migrañas con
+  // movimiento en pantalla) se le respeta directo mostrando todo ya
+  // revelado, sin pasar ni un frame por el observer.
+  if (prefersReducedMotion) {
+    el.classList.add("revealed");
+    return;
+  }
+  revealObserver.observe(el);
+}
+new MutationObserver((mutations) => {
+  mutations.forEach((m) => {
+    m.addedNodes.forEach((node) => {
+      if (node.nodeType !== 1) return;
+      if (node.matches?.("[data-reveal]")) observeReveal(node);
+      node.querySelectorAll?.("[data-reveal]:not(.revealed)").forEach(observeReveal);
+    });
+  });
+}).observe(document.getElementById("public-view"), { childList: true, subtree: true });
+// Los 7 <div class="section-head"> son HTML estático (ya están en la
+// página desde el primer momento, un MutationObserver nunca los ve
+// "aparecer") — se observan una vez acá, a mano.
+document.querySelectorAll("#public-view [data-reveal]").forEach(observeReveal);
+// Delay creciente entre tarjetas de una misma grilla (servicios, equipo,
+// portfolio, etc.) para que entren en cascada, una atrás de otra, en vez
+// de las 8 a la vez — tope en 6 items para que una grilla larga no
+// tarde una eternidad en terminar de aparecer.
+const staggerDelay = (i) => `transition-delay:${Math.min(i, 6) * 70}ms`;
 // Las fechas se guardan en la base como YYYY-MM-DD (formato ISO, el que
 // entienden los <input type="date">) — para mostrarlas en pantalla se
 // convierten a DD/MM/AAAA. Si no matchea ese patrón (fechas vacías, el
@@ -570,8 +624,8 @@ async function renderPublic() {
     ? services
         .filter((s) => !s.is_combo)
         .map(
-          (s) =>
-            `<div class="service-card"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+          (s, i) =>
+            `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay servicios cargados.</div>';
@@ -656,8 +710,8 @@ function renderCombos(services) {
   section.classList.toggle("hidden", combos.length === 0);
   document.getElementById("combos-grid").innerHTML = combos
     .map(
-      (s) =>
-        `<div class="service-card"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}<span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+      (s, i) =>
+        `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}<span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
     )
     .join("");
 }
@@ -718,8 +772,8 @@ async function renderPortfolio() {
           // navegador animar el reacomodo al cambiar de filtro (ver
           // setPortfolioFilter). Sin esto, View Transitions solo haría un
           // fundido general de toda la sección, no el reacomodo de cada foto.
-          (p) =>
-            `<div class="portfolio-item" data-category="${escapeHtml(p.category)}" style="view-transition-name: portfolio-item-${p.id}"><img src="${p.image}" alt="${escapeHtml(p.category)}" loading="lazy"></div>`,
+          (p, i) =>
+            `<div class="portfolio-item" data-category="${escapeHtml(p.category)}" data-reveal="card" style="view-transition-name: portfolio-item-${p.id}; ${staggerDelay(i)}"><img src="${p.image}" alt="${escapeHtml(p.category)}" loading="lazy"></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay fotos en el portfolio.</div>';
@@ -734,8 +788,8 @@ async function renderTeam() {
   document.getElementById("team-grid").innerHTML = team.length
     ? team
         .map(
-          (t) =>
-            `<div class="team-card"><div class="photo">${t.photo ? `<img src="${t.photo}" alt="${escapeHtml(t.name)}" loading="lazy">` : ""}</div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(formatBarberServices(t, services))}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" onclick="openBooking(null, ${escapeHtml(JSON.stringify(t.name))})">Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
+          (t, i) =>
+            `<div class="team-card" data-reveal="card" style="${staggerDelay(i)}"><div class="photo">${t.photo ? `<img src="${t.photo}" alt="${escapeHtml(t.name)}" loading="lazy">` : ""}</div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(formatBarberServices(t, services))}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" onclick="openBooking(null, ${escapeHtml(JSON.stringify(t.name))})">Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste el equipo.</div>';
@@ -746,8 +800,8 @@ async function renderTestimonials() {
   document.getElementById("testimonials-grid").innerHTML = list.length
     ? list
         .map(
-          (r) =>
-            `<div class="testimonial-card"><div class="stars">${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</div><p>"${escapeHtml(r.comment)}"</p><div class="author">${escapeHtml(r.name)}</div></div>`,
+          (r, i) =>
+            `<div class="testimonial-card" data-reveal="card" style="${staggerDelay(i)}"><div class="stars">${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</div><p>"${escapeHtml(r.comment)}"</p><div class="author">${escapeHtml(r.name)}</div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay reseñas cargadas.</div>';
@@ -758,8 +812,8 @@ async function renderProducts() {
   document.getElementById("products-grid").innerHTML = list.length
     ? list
         .map(
-          (p) =>
-            `<div class="product-card"><div class="img">${p.image ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">$${Number(p.price).toLocaleString("es-AR")}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
+          (p, i) =>
+            `<div class="product-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${p.image ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">$${Number(p.price).toLocaleString("es-AR")}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste productos.</div>';

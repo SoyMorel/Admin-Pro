@@ -24,7 +24,7 @@
   --radius: 0px; /* Esquinas rectas — look editorial */
   --radius-sm: 0px; /* Ídem, controles */
   --radius-admin: 4px; /* El panel admin no necesita el mismo rigor editorial */
-  --section-pad: clamp(0px, 9vw, 0px); /* Padding vertical de secciones públicas */
+  --section-pad: clamp(56px, 9vw, 110px); /* Padding vertical de secciones públicas — antes clamp(0px,9vw,0px) colapsaba siempre a 0 (min=max), nada respiraba entre secciones */
   --font-body: "Jost", sans-serif; /* Tema por negocio (Task 9, app.js) puede pisar esta variable en tiempo de ejecución */
 }
 * {
@@ -610,6 +610,47 @@ input[type="time"]:focus {
   padding: var(--section-pad) 0;
   background: var(--bg);
   scroll-margin-top: 90px;
+}
+/* Scroll reveal — ver el MutationObserver/IntersectionObserver en
+   app.js, que agrega .revealed la primera vez que cada [data-reveal]
+   asoma en pantalla. Dos variantes nada más, a propósito (el pedido fue
+   "controlado", no un catálogo de efectos distintos):
+   - [data-reveal="text"]: fade suave + un toque de deslizamiento hacia
+     arriba, para títulos/texto (los 7 .section-head).
+   - [data-reveal="card"]: entra desde la izquierda + "pop" (empieza un
+     poco más chica y se agranda a su tamaño normal), para tarjetas/fotos.
+   cubic-bezier con overshoot leve en el pop da la sensación de "entrada
+   con vida" sin pasarse de rebote — controlado, no juguetón.
+   A propósito SIN prefijo ".section " ni otro empujón de especificidad:
+   .portfolio-item ya trae su propia transition (0.35s, para el hover Y
+   el reacomodo al filtrar) — si esta regla le ganara esa pelea de
+   especificidad, el hover de portfolio (hoy rápido) pasaría a heredar
+   los 0.7s del reveal y se sentiría pegajoso en cada pasada de mouse.
+   Mejor dejar que .portfolio-item (más abajo en el archivo, misma
+   especificidad, gana el empate) se quede con su propio timing — solo
+   implica que ESE card puntual entra un poco más rápido (0.35s) que el
+   resto (0.7s), diferencia mínima, y a cambio el hover queda intacto. */
+[data-reveal] {
+  opacity: 0;
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+[data-reveal].revealed {
+  opacity: 1;
+  transform: none;
+}
+[data-reveal="text"] {
+  transform: translateY(14px);
+}
+[data-reveal="card"] {
+  transform: translateX(-30px) scale(0.94);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    transition: none;
+    opacity: 1;
+    transform: none;
+  }
 }
 .section .container {
   width: 100%;
