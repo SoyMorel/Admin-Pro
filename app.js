@@ -3427,8 +3427,8 @@ function updateUsersList(users) {
     .map(
       (user) =>
         `<div style="padding: 12px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px">
-      <p style="margin: 0; font-weight: 500">${escapeHtml(user.email)}</p>
-      <p style="margin: 4px 0 10px; font-size: 12px; color: var(--text-dim)">Rol: ${user.role}${user.professional_name ? " · " + escapeHtml(user.professional_name) : ""}</p>
+      <p style="margin: 0; font-weight: 500">${escapeHtml(user.professional_name || user.email)}</p>
+      <p style="margin: 4px 0 10px; font-size: 12px; color: var(--text-dim)">Rol: ${user.role}</p>
       <div style="display: flex; gap: 8px; flex-wrap: wrap">
         <select style="padding: 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--card-2); color: var(--text)" onchange="changeUserRole('${user.id}', this.value, '${escapeHtml(user.email)}')">
           <option value="">Cambiar rol...</option>
