@@ -566,11 +566,40 @@ function applyBusinessTheme(cfg) {
     loadThemeFont(cfg.themeFont);
     root.setProperty("--font-body", fontFamily);
   }
+}
+// Arma el contenido de la marca del nav público (logo y/o nombre) según
+// lo que el negocio tenga cargado — antes esto vivía repartido en dos
+// lugares (acá reemplazaba el punto por el logo si había uno, y
+// renderPublic ponía el nombre aparte, con "Studio" de relleno si
+// estaba vacío), así que nunca quedaba realmente vacío. Ahora es una
+// sola decisión: si hay logo, el logo solo ocupa todo el espacio (sin
+// texto al lado); si no hay logo pero sí nombre, el punto + el nombre
+// de siempre; si no hay ninguno de los dos, no se muestra nada ahí — el
+// resto del nav (links, botón de reservar) ocupa ese lugar solo.
+//
+// Escopeado a ".public-nav .brand" a propósito, no "el primer .brand
+// que encuentre": el panel admin también tiene sus propios ".brand"
+// (con su propio ".dot") en el topbar y el sidebar — un selector más
+// amplio los pisaría con el logo del negocio sin querer.
+function renderNavBrand(cfg) {
+  const brand = document.querySelector(".public-nav .brand");
+  if (!brand) return;
   if (cfg.logoUrl) {
-    document.querySelectorAll(".brand .dot").forEach((dot) => {
-      dot.outerHTML = `<img src="${cfg.logoUrl}" alt="" style="width:22px;height:22px;object-fit:contain;border-radius:4px">`;
-    });
+    brand.innerHTML = `<img src="${cfg.logoUrl}" alt="${escapeHtml(cfg.name || "")}" style="width:22px;height:22px;object-fit:contain;border-radius:4px">`;
+  } else if (cfg.name) {
+    brand.innerHTML = `<span class="dot"></span><span id="nav-brand-name">${escapeHtml(cfg.name)}</span>`;
+  } else {
+    brand.innerHTML = "";
   }
+  // Sin nombre ni logo no queda nada para mostrar — se saca el <a> del
+  // layout (no solo vacío por dentro) para que no quede un link
+  // invisible pero clickeable/tabulable ocupando ese lugar. Clase
+  // ".hidden" (con !important, ver styles.css) y no el atributo
+  // "hidden" nativo a propósito: .brand ya trae su propio
+  // "display:flex", que le ganaría al "display:none" del atributo
+  // nativo (mismo peso de selector, pero un estilo de autor le gana a
+  // uno del navegador) y el elemento no llegaría a esconderse de verdad.
+  brand.classList.toggle("hidden", !cfg.logoUrl && !cfg.name);
 }
 async function renderPublic() {
   if (!currentBusinessId && !(await resolveBusinessFromUrl())) {
@@ -596,7 +625,7 @@ async function renderPublic() {
   const [cfg, services] = cachedPublicData || (await Promise.all([getConfig(), getServices()]));
   if (!cachedPublicData) writeLocalCache(publicDataCacheKey, [cfg, services]);
   applyBusinessTheme(cfg);
-  document.getElementById("nav-brand-name").textContent = cfg.name || "Studio";
+  renderNavBrand(cfg);
   document.getElementById("footer-brand").textContent = cfg.name || "Studio";
   document.getElementById("footer-year").textContent = new Date().getFullYear();
   document.getElementById("hero-title").innerHTML = cfg.heroTitle || "";
