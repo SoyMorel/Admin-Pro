@@ -574,8 +574,13 @@ function applyBusinessTheme(cfg) {
 }
 async function renderPublic() {
   if (!currentBusinessId && !(await resolveBusinessFromUrl())) {
-    document.body.innerHTML = '<div style="padding:60px;text-align:center;color:#fffef7;background:#1c1c1c;min-height:100vh">Negocio no encontrado.</div>';
-    hidePageLoader();
+    // No se pudo resolver a qué negocio corresponde esta URL — puede ser
+    // un slug que realmente no existe, o (como pasó) que Supabase esté
+    // pausado/caído y ni siquiera se pudo preguntar. En los dos casos,
+    // mandar a la página de error real (standalone, no depende de
+    // Supabase) es mejor que un mensaje suelto sin ningún link para
+    // seguir navegando.
+    window.location.href = "/404.html";
     return;
   }
   clearPageCache();
