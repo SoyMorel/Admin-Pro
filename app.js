@@ -2030,7 +2030,7 @@ async function renderTurnosLista() {
         .map((b) =>
           b.type === "break"
             ? `<tr class="row-break"><td class="col-center"><b>😴 ${escapeHtml(b.clientName)}</b></td><td class="col-center">—</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">—</td><td class="col-center">—</td><td class="col-center"><div class="row-actions" style="justify-content:center"><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Quitar</button></div></td></tr>`
-            : `<tr><td class="col-center"><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td class="col-center">${escapeHtml(b.serviceTitle)}</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">$${Number(b.price).toLocaleString("es-AR")}</td><td class="col-center">${statusPickerHtml(b)}</td><td class="col-center"><div class="row-actions" style="justify-content:center"><div class="tooltip-container"><button type="button" class="created-at-btn">Reservado el:</button><div role="tooltip" class="tooltip"><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div></div><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
+            : `<tr><td class="col-center"><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td class="col-center">${escapeHtml(b.serviceTitle)}</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">$${Number(b.price).toLocaleString("es-AR")}</td><td class="col-center">${statusPickerHtml(b)}</td><td class="col-center"><div class="row-actions" style="justify-content:center"><div class="tooltip-container"><button type="button" class="created-at-btn">Reservado el:</button><div role="tooltip" class="tooltip"><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div></div><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-gold btn-sm confirm-btn" onclick="sendConfirmation('${b.id}', this)">✓ Confirmar</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="7"><div class="empty-state">No hay turnos en esta categoría.</div></td></tr>';
@@ -2054,6 +2054,7 @@ function agendaChipHtml(b) {
         <div role="tooltip" class="tooltip"><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div>
       </div>
       <button class="icon-btn" onclick="sendReminder('${b.id}')" title="Recordatorio WhatsApp">💬</button>
+      <button class="icon-btn confirm-btn" onclick="sendConfirmation('${b.id}', this)" title="Enviar confirmación">✓</button>
       <button class="icon-btn" onclick="deleteBooking('${b.id}')" title="Eliminar">✕</button>
     </div>
   </div>`;
@@ -2122,6 +2123,28 @@ async function sendReminder(id) {
     return;
   }
   const msg = `Hola ${b.clientName}! 👋 Te recordamos tu turno de *${b.serviceTitle}* el ${fmtDate(b.date)} a las ${b.time}hs. ¡Te esperamos!`;
+  window.open(`https://wa.me/${sanitizePhoneForWhatsApp(b.clientPhone)}?text=${encodeURIComponent(msg)}`, "_blank");
+}
+// Distinto de sendReminder (arriba): ese es para avisar de un turno que
+// ya está confirmado, antes de que llegue la fecha; este es para el
+// momento en que el admin confirma el turno con el cliente. El tick
+// visual (clase "sent", ver .confirm-btn en styles.css) es puramente
+// del lado del cliente — no depende de si wa.me/WhatsApp llega a abrir,
+// pasa en simultáneo con eso, no uno atrás del otro. Reusa
+// sanitizePhoneForWhatsApp (ver arriba) — ya se usa en los otros 4
+// lugares del archivo que arman un link wa.me, no hace falta una nueva.
+async function sendConfirmation(id, btnEl) {
+  const b = (await getBookings()).find((x) => x.id === id);
+  if (!b) return;
+  if (!b.clientPhone || b.clientPhone === "-") {
+    toast("Este turno no tiene teléfono cargado");
+    return;
+  }
+  if (btnEl) {
+    btnEl.classList.add("sent");
+    setTimeout(() => btnEl.classList.remove("sent"), 1800);
+  }
+  const msg = `Hola ${b.clientName}, te envío mensaje para confirmar la reserva de hoy ${fmtDate(b.date)} a las ${b.time}hs, ¿Confirmamos?`;
   window.open(`https://wa.me/${sanitizePhoneForWhatsApp(b.clientPhone)}?text=${encodeURIComponent(msg)}`, "_blank");
 }
 

@@ -3037,6 +3037,23 @@ input[type="file"]::file-selector-button {
   border-color: var(--gold);
   color: var(--gold);
 }
+/* Feedback visual del botón "Enviar confirmación" (sendConfirmation,
+   app.js) — puramente del lado del cliente, no depende de que wa.me
+   llegue a abrir. Transición simple: solo cambia de color, reusando la
+   transition que .icon-btn/.btn ya traen de fábrica, sin agregar una
+   nueva — por eso acá no hace falta declarar "transition" de nuevo.
+   --whatsapp es el mismo verde que ya usa el resto del sitio para
+   "estado positivo". La versión ícono (día) pesa más que la genérica
+   para no heredar el "background" que sí lleva la de botón (lista). */
+.icon-btn.confirm-btn.sent {
+  border-color: var(--whatsapp);
+  color: var(--whatsapp);
+}
+.confirm-btn.sent {
+  background: var(--whatsapp);
+  border-color: var(--whatsapp);
+  color: #fff;
+}
 .image-upload-preview {
   display: flex;
   align-items: center;
