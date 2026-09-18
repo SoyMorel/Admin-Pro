@@ -1224,8 +1224,23 @@ async function tryAdminLogin() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error || "Error de login");
+    // Si la respuesta no es JSON (servidor caído, puerto equivocado,
+    // una página de error genérica del hosting, etc.) .json() tira su
+    // propio error de parseo — antes eso se colaba tal cual hasta la
+    // pantalla ("Unexpected end of JSON input"), un mensaje que no le
+    // dice nada a quien está tratando de entrar. Sin nada útil que
+    // sacar de ahí, cae al mensaje genérico de más abajo.
+    let body = {};
+    try {
+      body = await response.json();
+    } catch {}
+    if (!response.ok) {
+      throw new Error(
+        body.error === "Email o contraseña incorrectos"
+          ? "Contraseña incorrecta. Si no la recordás, usá \"¿Olvidaste tu contraseña?\" debajo."
+          : body.error || "No se pudo conectar con el servidor. Probá de nuevo en un momento.",
+      );
+    }
     // El servidor ya hizo el login contra Supabase; acá solo se le pasa
     // esa sesión al cliente de supabase-js del navegador (setSession),
     // para que quede guardada y cada pedido posterior (RLS) la use
