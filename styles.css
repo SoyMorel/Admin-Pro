@@ -707,7 +707,7 @@ input[type="time"]:focus {
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 16px;
 }
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   /* minmax(240px, ...) es un piso duro, no relativo a la pantalla — en
      un celular mas angosto que eso (mas el padding del contenedor) la
      grilla no se achica para entrar y el panel admin se pasa del ancho
@@ -726,7 +726,7 @@ input[type="time"]:focus {
 .scroll-hint {
   display: none;
 }
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .scroll-hint {
     display: flex;
     align-items: center;

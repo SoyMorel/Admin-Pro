@@ -788,9 +788,6 @@
               </button>
             </div>
             <div class="admin-services-grid" id="admin-services-grid"></div>
-            <div class="scroll-hint" id="servicios-scroll-hint">
-              <span class="scroll-hint-arrow">⌄</span> Deslizá para ver más
-            </div>
           </section>
 
           <!-- TAB: LANDING -->
@@ -1674,6 +1671,17 @@
         key: 'sb_publishable_WBEVzfG8Xjlvkyp8ehjNDA_ytYA1iDk',
       };
     </script>
+    <!-- Hijo directo de <body>, a propósito: .admin-main es su propio
+         contenedor de scroll (overflow-x:hidden le computa overflow-y a
+         auto solo) — un position:fixed anidado ahí adentro queda
+         recortado/invisible en varios navegadores, un bug clásico de
+         CSS. Viviendo acá afuera, position:fixed se posiciona relativo
+         a la ventana de verdad, sin que ningún overflow de en medio lo
+         tape. Solo lo controla su id (initScrollHint, app.js), su
+         lugar en el DOM no importa para eso. -->
+    <div class="scroll-hint" id="servicios-scroll-hint">
+      <span class="scroll-hint-arrow">⌄</span> Deslizá para ver más
+    </div>
     <script src="/app.js" defer></script>
   </body>
 </html>

@@ -2290,20 +2290,28 @@ async function saveWalkin() {
 // utility class global con display:none!important de todo el sitio,
 // que no se puede animar/transicionar) apenas el usuario hace el
 // primer scroll, y no vuelve a aparecer.
+//
+// El scroll real NO pasa por window/document acá: .admin-main tiene
+// overflow-x:hidden, y por una regla de CSS poco intuitiva (si un eje
+// no es "visible" y el otro no se tocó, ese otro pasa a computar como
+// "auto" solo), eso convierte a .admin-main en su propio contenedor de
+// scroll interno — es ESE elemento el que hay que medir y escuchar, no
+// la ventana (que nunca se mueve acá adentro).
 function initScrollHint(hintId) {
   const hint = document.getElementById(hintId);
-  if (!hint) return;
+  const scroller = document.querySelector(".admin-main");
+  if (!hint || !scroller) return;
   hint.classList.remove("faded");
   // Recién en el próximo frame el layout ya refleja el contenido que se
   // acaba de renderizar (la grilla) — medir scrollHeight antes de eso
   // daría el alto viejo, de antes de esta pasada.
   requestAnimationFrame(() => {
-    const hasOverflow = document.documentElement.scrollHeight > window.innerHeight + 40;
+    const hasOverflow = scroller.scrollHeight > scroller.clientHeight + 40;
     if (!hasOverflow) {
       hint.classList.add("faded");
       return;
     }
-    window.addEventListener("scroll", () => hint.classList.add("faded"), { once: true, passive: true });
+    scroller.addEventListener("scroll", () => hint.classList.add("faded"), { once: true, passive: true });
   });
 }
 async function renderAdminServices() {
