@@ -377,6 +377,25 @@ input[type="time"]:focus {
   border-radius: 50%;
   background: var(--gold);
 }
+/* Logo del negocio en el nav — grande a propósito (casi el alto de la
+   barra, no un iconito), ver renderNavBrand en app.js. width:auto +
+   max-width para que un logo horizontal no se estire ni se recorte raro
+   manteniendo su proporción real. .public-nav .row tiene 22px de
+   padding arriba/abajo (ver más arriba) — al ser más alto que el resto
+   del contenido del nav, la fila crece para contenerlo entero. */
+.nav-logo {
+  display: block;
+  height: 52px;
+  width: auto;
+  max-width: 220px;
+  object-fit: contain;
+}
+@media (max-width: 640px) {
+  .nav-logo {
+    height: 38px;
+    max-width: 160px;
+  }
+}
 .nav-links {
   display: flex;
   align-items: center;

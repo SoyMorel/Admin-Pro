@@ -585,7 +585,7 @@ function renderNavBrand(cfg) {
   const brand = document.querySelector(".public-nav .brand");
   if (!brand) return;
   if (cfg.logoUrl) {
-    brand.innerHTML = `<img src="${cfg.logoUrl}" alt="${escapeHtml(cfg.name || "")}" style="width:22px;height:22px;object-fit:contain;border-radius:4px">`;
+    brand.innerHTML = `<img src="${cfg.logoUrl}" alt="${escapeHtml(cfg.name || "")}" class="nav-logo">`;
   } else if (cfg.name) {
     brand.innerHTML = `<span class="dot"></span><span id="nav-brand-name">${escapeHtml(cfg.name)}</span>`;
   } else {
