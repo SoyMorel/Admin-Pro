@@ -228,7 +228,17 @@ input[type="time"]:focus {
   font-size: 0.76rem;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  transition: all 0.25s ease;
+  /* Antes: "all". Reemplazado por la lista real de propiedades que
+     cambian en algún :hover/:active/:disabled/.sent de .btn o sus
+     variantes (.btn-gold, .btn-ghost, .btn-whatsapp, .btn-danger,
+     .confirm-btn.sent) — verificado revisando cada una, ninguna anima
+     nada más que esto. */
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    opacity 0.25s ease,
+    transform 0.25s ease;
   white-space: nowrap;
 }
 .btn:active {
@@ -789,7 +799,11 @@ input[type="time"]:focus {
 }
 .service-card .img,
 .admin-service-card .img {
-  height: 150px;
+  /* height la pone cada vista por separado más abajo (200px pública en
+     .services-grid .service-card .img, 120px admin en
+     .admin-service-card .img) — antes había un height:150px acá que
+     ninguna de las dos vistas llegaba a mostrar, porque las dos reglas
+     de abajo siempre lo pisaban por orden de aparición. */
   background-size: cover;
   background-position: center;
   background-color: var(--card-2);
