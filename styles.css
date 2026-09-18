@@ -2163,6 +2163,15 @@ footer {
 .chart-card {
   padding: 20px;
   height: 320px;
+  /* Sin esto, un <canvas> de Chart.js (que tiene su propio ancho "real"
+     en píxeles) le impide a la columna del grid achicarse por debajo de
+     ese tamaño — los grid items no se achican más allá del tamaño
+     natural de su contenido a menos que se les diga explícitamente que
+     pueden. Resultado sin este min-width: la tarjeta (y toda la fila)
+     crece de más y se pasa del margen del resto de la pantalla, en vez
+     de que el canvas (responsive:true, ver app.js) se achique para
+     entrar en el ancho disponible. */
+  min-width: 0;
 }
 .chart-card h4 {
   font-size: 0.92rem;
