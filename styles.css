@@ -717,6 +717,63 @@ input[type="time"]:focus {
     grid-template-columns: 1fr;
   }
 }
+/* Aviso flotante "deslizá para ver más" — solo en mobile, y solo si hay
+   contenido de sobra para justificarlo (ver initScrollHint en app.js,
+   que lo esconde de entrada si la lista ya entra completa en pantalla).
+   Mismo estilo que el resto del panel (fondo --card-2, borde, dorado
+   para el acento) en vez de un banner genérico. Desaparece suave apenas
+   el usuario hace el primer scroll — no vuelve a aparecer después. */
+.scroll-hint {
+  display: none;
+}
+@media (max-width: 560px) {
+  .scroll-hint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    z-index: 30;
+    opacity: 1;
+    transition: opacity 0.45s ease, visibility 0.45s ease;
+    pointer-events: none;
+  }
+  .scroll-hint.faded {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.scroll-hint-arrow {
+  color: var(--gold);
+  font-size: 0.95rem;
+  animation: scrollHintBounce 1.4s ease-in-out infinite;
+}
+@keyframes scrollHintBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-hint-arrow {
+    animation: none;
+  }
+}
 .service-card,
 .admin-service-card,
 .kpi-card,

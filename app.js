@@ -2283,6 +2283,29 @@ async function saveWalkin() {
   GESTION DE SERVICIOS
   Permite crear, editar y eliminar servicios desde el administrador.
 ================================================================ */
+// "Deslizá para ver más" en mobile (ver .scroll-hint en styles.css) —
+// solo se muestra si de verdad hay contenido de sobra debajo del
+// pliegue; si ya entra todo en pantalla, no tiene sentido mostrarlo.
+// Desaparece suave con la clase "faded" (no "hidden" — esa ya es la
+// utility class global con display:none!important de todo el sitio,
+// que no se puede animar/transicionar) apenas el usuario hace el
+// primer scroll, y no vuelve a aparecer.
+function initScrollHint(hintId) {
+  const hint = document.getElementById(hintId);
+  if (!hint) return;
+  hint.classList.remove("faded");
+  // Recién en el próximo frame el layout ya refleja el contenido que se
+  // acaba de renderizar (la grilla) — medir scrollHeight antes de eso
+  // daría el alto viejo, de antes de esta pasada.
+  requestAnimationFrame(() => {
+    const hasOverflow = document.documentElement.scrollHeight > window.innerHeight + 40;
+    if (!hasOverflow) {
+      hint.classList.add("faded");
+      return;
+    }
+    window.addEventListener("scroll", () => hint.classList.add("faded"), { once: true, passive: true });
+  });
+}
 async function renderAdminServices() {
   document.getElementById("admin-services-grid").innerHTML =
     (await getServices())
@@ -2292,6 +2315,7 @@ async function renderAdminServices() {
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste servicios.</div>';
+  initScrollHint("servicios-scroll-hint");
 }
 // Contiene temporalmente la imagen seleccionada como una data URL.
 let pendingImage = null;
