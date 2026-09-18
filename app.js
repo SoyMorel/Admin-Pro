@@ -2291,15 +2291,14 @@ async function saveWalkin() {
 // que no se puede animar/transicionar) apenas el usuario hace el
 // primer scroll, y no vuelve a aparecer.
 //
-// .admin-main tiene overflow-x:hidden, que por una regla de CSS poco
-// intuitiva (si un eje no es "visible" y el otro no se tocó, ese otro
-// pasa a computar como "auto" solo) técnicamente lo vuelve su propio
-// contenedor de scroll — PERO .admin-shell usa min-height:100vh, no
-// height fija, así que .admin-main puede crecer más allá de la
-// pantalla sin que su overflow:auto llegue a activarse de verdad; el
-// scroll termina pasando por la ventana normal. En vez de apostar a
-// cuál de los dos es en cada caso, se escuchan y miden los dos — el que
-// efectivamente se mueva dispara el desvanecido, sin importar cuál sea.
+// Cuál elemento scrollea de verdad acá (window vs .admin-main) resultó
+// más escurridizo de lo esperado — ya erré esa apuesta dos veces
+// tratando de adivinarlo desde el CSS. En vez de seguir adivinando: un
+// solo listener en la FASE DE CAPTURA sobre document. "scroll" no
+// burbujea, pero sí viaja en la fase de captura desde window hacia
+// abajo antes de llegar a su objetivo — un listener ahí, en captura,
+// se entera de un scroll pase en el elemento que pase, sin tener que
+// saber de antemano cuál es.
 function initScrollHint(hintId) {
   const hint = document.getElementById(hintId);
   if (!hint) return;
@@ -2316,17 +2315,11 @@ function initScrollHint(hintId) {
       hint.classList.add("faded");
       return;
     }
-    // No se usa {once:true} en los dos a la vez: si uno dispara primero,
-    // el otro (con once:true) se quedaría escuchando para siempre — se
-    // van acumulando cada vez que se reabre la pestaña. Se sacan los dos
-    // a mano apenas cualquiera de ellos se mueve.
-    const fade = () => {
-      hint.classList.add("faded");
-      window.removeEventListener("scroll", fade);
-      if (scroller) scroller.removeEventListener("scroll", fade);
-    };
-    window.addEventListener("scroll", fade, { passive: true });
-    if (scroller) scroller.addEventListener("scroll", fade, { passive: true });
+    document.addEventListener("scroll", () => hint.classList.add("faded"), {
+      capture: true,
+      once: true,
+      passive: true,
+    });
   });
 }
 async function renderAdminServices() {
