@@ -39,6 +39,18 @@ const supabaseAdmin = createClient(process.env.SUPABASE_URL, process.env.SUPABAS
 // no tendría forma de contarlos ni de frenarlos.
 const supabaseAnon = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
 
+// Únicos roles válidos para un usuario dentro de un negocio.
+const VALID_ROLES = ["admin", "employee"];
+
+// code "email_exists" es el campo estructurado que manda Supabase Auth
+// para esto — más confiable que buscar texto en el mensaje (el texto en
+// inglés cambió de versión a versión del SDK; en algún punto pasó a decir
+// "already been registered", no "already registered", y la comparación
+// por texto dejaba de funcionar).
+function isEmailAlreadyRegisteredError(err) {
+  return err.code === "email_exists" || err.message.includes("already registered");
+}
+
 // Middleware
 app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
@@ -146,7 +158,6 @@ async function requireAdmin(req, res, next) {
     return res.status(403).json({ error: "Solo admins pueden acceder aquí" });
   }
 
-  req.role = profile.role;
   req.businessId = profile.business_id;
   next();
 }
@@ -223,7 +234,7 @@ app.post("/api/businesses", sameOrigin, businessSignupRateLimit, async (req, res
     });
     if (createError) {
       await supabaseAdmin.from("businesses").delete().eq("id", business.id);
-      if (createError.code === "email_exists" || createError.message.includes("already registered")) {
+      if (isEmailAlreadyRegisteredError(createError)) {
         return res.status(409).json({ error: "El correo ya está registrado" });
       }
       throw createError;
@@ -281,7 +292,7 @@ app.post("/api/admin/users", sameOrigin, verifySupabaseToken, requireAdmin, asyn
     return res.status(400).json({ error: "email y role requeridos" });
   }
 
-  if (!["admin", "employee"].includes(role)) {
+  if (!VALID_ROLES.includes(role)) {
     return res.status(400).json({ error: "role debe ser 'admin' o 'employee'" });
   }
 
@@ -296,12 +307,7 @@ app.post("/api/admin/users", sameOrigin, verifySupabaseToken, requireAdmin, asyn
     });
 
     if (createError) {
-      // code "email_exists" es el campo estructurado que manda Supabase
-      // Auth para esto — más confiable que buscar texto en el mensaje
-      // (el texto en inglés cambió de versión a versión del SDK; en algún
-      // punto pasó a decir "already been registered", no "already
-      // registered", y la comparación por texto dejaba de funcionar).
-      if (createError.code === "email_exists" || createError.message.includes("already registered")) {
+      if (isEmailAlreadyRegisteredError(createError)) {
         return res.status(409).json({ error: "El correo ya está registrado" });
       }
       throw createError;
@@ -337,7 +343,7 @@ app.patch("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireAd
   const { userId } = req.params;
   const { role } = req.body;
 
-  if (!role || !["admin", "employee"].includes(role)) {
+  if (!role || !VALID_ROLES.includes(role)) {
     return res.status(400).json({ error: "role debe ser 'admin' o 'employee'" });
   }
 

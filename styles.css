@@ -2090,9 +2090,9 @@ footer {
    Es una herramienta de trabajo, no la landing — recupera esquinas con
    radio (--radius-admin) en vez del look editorial sin bordes redondeados
    del sitio público. Se re-escopean las variables --radius/--radius-sm acá
-   (mismo truco que .section-alt) para no tener que tocar cada regla que
-   ya las usa (kpi-card, table-wrap, badges, inputs, botones, etc.), sin
-   tocar cada regla una por una. Los modales del admin (walk-in/servicio/
+   para no tener que tocar cada regla que ya las usa (kpi-card, table-wrap,
+   badges, inputs, botones, etc.), sin tocar cada regla una por una. Los
+   modales del admin (walk-in/servicio/
    barbero/producto/cliente) quedan fuera del DOM de #admin-view, así que
    se listan aparte. */
 #admin-view,

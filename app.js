@@ -52,9 +52,6 @@ function clearPageCache() {
 // (slug 'negocio-1'), así el negocio que ya existía sigue andando en la
 // misma URL que usa hoy, sin pedirle nada nuevo a nadie.
 let currentBusinessId = null;
-function getCurrentBusinessId() {
-  return currentBusinessId;
-}
 // Primero mira si el dominio actual es un dominio propio ya conectado
 // (Decisión 7 del spec: businesses.custom_domain, conectado a mano por
 // el operador) — si no hay coincidencia (el caso normal hoy, con 0
@@ -1013,7 +1010,7 @@ function goStep(n) {
 async function renderStep2() {
   bookingDraft.time = null;
   const date = document.getElementById("pick-date"),
-    today = new Date().toISOString().slice(0, 10);
+    today = fmtDateKey(new Date());
   if (!date.value) {
     date.value = today;
     date.min = today;
@@ -1430,7 +1427,7 @@ async function showAdminShell() {
   }
 }
 async function renderMyTurnosToday() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = fmtDateKey(new Date());
   const mine = (await getBookings()).filter(
     (b) =>
       b.date === today &&
@@ -1646,7 +1643,7 @@ async function renderDashboard() {
     rangeBookings = valid.filter((b) => b.date >= from && b.date <= to),
     rangeAll = bs.filter((b) => b.date >= from && b.date <= to),
     revenue = rangeBookings.reduce((a, b) => a + Number(b.price), 0),
-    today = new Date().toISOString().slice(0, 10);
+    today = fmtDateKey(new Date());
   document.getElementById("kpi-revenue").textContent =
     "$" + revenue.toLocaleString("es-AR");
   document.getElementById("kpi-today").textContent = bs.filter(
@@ -2156,7 +2153,7 @@ async function openWalkinForm() {
     .map((s) => `<option value="${s.id}">${escapeHtml(s.title)} — $${Number(s.price).toLocaleString("es-AR")}</option>`)
     .join("");
   await populateWalkinProfessionals(document.getElementById("walkin-service").value);
-  document.getElementById("walkin-date").value = new Date().toISOString().slice(0, 10);
+  document.getElementById("walkin-date").value = fmtDateKey(new Date());
   document.getElementById("walkin-name").value = "";
   document.getElementById("walkin-phone").value = "";
   document.getElementById("walkin-attended").checked = false;
@@ -2185,7 +2182,7 @@ async function renderWalkinTimeOptions() {
   sel.innerHTML = slots
     .map((s) => `<option value="${s.time}" ${s.available ? "" : "disabled"}>${s.time}${s.available ? "" : " (ocupado)"}</option>`)
     .join("");
-  if (dateVal === new Date().toISOString().slice(0, 10)) {
+  if (dateVal === fmtDateKey(new Date())) {
     const nowTime = new Date().toTimeString().slice(0, 5);
     const closest = slots.find((s) => s.time >= nowTime && s.available);
     if (closest) sel.value = closest.time;
@@ -2205,7 +2202,7 @@ async function openBreakForm() {
   document.getElementById("break-professional").innerHTML = profs
     .map((p) => `<option>${escapeHtml(p)}</option>`)
     .join("");
-  document.getElementById("break-date").value = new Date().toISOString().slice(0, 10);
+  document.getElementById("break-date").value = fmtDateKey(new Date());
   document.getElementById("break-duration").value = 30;
   document.getElementById("break-reason").value = "";
   await renderBreakTimeOptions();
@@ -3248,7 +3245,7 @@ async function registerProductSale() {
     qty,
     total: product.price * qty,
     professional,
-    sale_date: new Date().toISOString().slice(0, 10),
+    sale_date: fmtDateKey(new Date()),
   });
   if (!sale) return;
   await sbUpdate("products", productId, { stock: product.stock - qty });
@@ -3346,7 +3343,7 @@ async function registerStockMovement() {
   await sbUpdate("products", productId, { stock: currentStock + delta });
   await sbInsert("stock_movements", {
     product_id: productId, product_name: product.name, type, quantity: delta, note,
-    movement_date: new Date().toISOString().slice(0, 10),
+    movement_date: fmtDateKey(new Date()),
   });
   document.getElementById("stock-movement-note").value = "";
   renderStockTab();
