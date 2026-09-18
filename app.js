@@ -2291,27 +2291,42 @@ async function saveWalkin() {
 // que no se puede animar/transicionar) apenas el usuario hace el
 // primer scroll, y no vuelve a aparecer.
 //
-// El scroll real NO pasa por window/document acá: .admin-main tiene
-// overflow-x:hidden, y por una regla de CSS poco intuitiva (si un eje
-// no es "visible" y el otro no se tocó, ese otro pasa a computar como
-// "auto" solo), eso convierte a .admin-main en su propio contenedor de
-// scroll interno — es ESE elemento el que hay que medir y escuchar, no
-// la ventana (que nunca se mueve acá adentro).
+// .admin-main tiene overflow-x:hidden, que por una regla de CSS poco
+// intuitiva (si un eje no es "visible" y el otro no se tocó, ese otro
+// pasa a computar como "auto" solo) técnicamente lo vuelve su propio
+// contenedor de scroll — PERO .admin-shell usa min-height:100vh, no
+// height fija, así que .admin-main puede crecer más allá de la
+// pantalla sin que su overflow:auto llegue a activarse de verdad; el
+// scroll termina pasando por la ventana normal. En vez de apostar a
+// cuál de los dos es en cada caso, se escuchan y miden los dos — el que
+// efectivamente se mueva dispara el desvanecido, sin importar cuál sea.
 function initScrollHint(hintId) {
   const hint = document.getElementById(hintId);
-  const scroller = document.querySelector(".admin-main");
-  if (!hint || !scroller) return;
+  if (!hint) return;
   hint.classList.remove("faded");
   // Recién en el próximo frame el layout ya refleja el contenido que se
   // acaba de renderizar (la grilla) — medir scrollHeight antes de eso
   // daría el alto viejo, de antes de esta pasada.
   requestAnimationFrame(() => {
-    const hasOverflow = scroller.scrollHeight > scroller.clientHeight + 40;
+    const scroller = document.querySelector(".admin-main");
+    const hasOverflow =
+      document.documentElement.scrollHeight > window.innerHeight + 40 ||
+      (scroller && scroller.scrollHeight > scroller.clientHeight + 40);
     if (!hasOverflow) {
       hint.classList.add("faded");
       return;
     }
-    scroller.addEventListener("scroll", () => hint.classList.add("faded"), { once: true, passive: true });
+    // No se usa {once:true} en los dos a la vez: si uno dispara primero,
+    // el otro (con once:true) se quedaría escuchando para siempre — se
+    // van acumulando cada vez que se reabre la pestaña. Se sacan los dos
+    // a mano apenas cualquiera de ellos se mueve.
+    const fade = () => {
+      hint.classList.add("faded");
+      window.removeEventListener("scroll", fade);
+      if (scroller) scroller.removeEventListener("scroll", fade);
+    };
+    window.addEventListener("scroll", fade, { passive: true });
+    if (scroller) scroller.addEventListener("scroll", fade, { passive: true });
   });
 }
 async function renderAdminServices() {
