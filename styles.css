@@ -1784,7 +1784,13 @@ footer {
 .password-wrap input[type="text"] {
   padding-right: 44px;
 }
-.pw-toggle {
+/* .field label (más arriba) le pone display:block + font-size chico a
+   CUALQUIER <label> dentro de un .field — como este botón también es un
+   <label>, esa regla (0,1,1: una clase + una etiqueta) le ganaba a
+   ".pw-toggle" sola (0,1,0: una clase) sin importar el orden en el
+   archivo, pisándole el display:flex (necesario para centrarlo) y el
+   tamaño. ".field .pw-toggle" (0,2,0) le gana de vuelta. */
+.field .pw-toggle {
   --color: var(--text-dim);
   position: absolute;
   right: 12px;
@@ -1792,6 +1798,7 @@ footer {
   transform: translateY(-50%);
   display: flex;
   align-items: center;
+  margin-bottom: 0;
   font-size: 1.05rem;
   cursor: pointer;
   user-select: none;
