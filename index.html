@@ -1692,8 +1692,18 @@
          CSS. Viviendo acá afuera, position:fixed se posiciona relativo
          a la ventana de verdad, sin que ningún overflow de en medio lo
          tape. Solo lo controla su id (initScrollHint, app.js), su
-         lugar en el DOM no importa para eso. -->
-    <div class="scroll-hint" id="admin-scroll-hint">
+         lugar en el DOM no importa para eso.
+
+         Arrancan con "faded" los dos (invisibles) a propósito: hay dos
+         elementos ".scroll-hint" viviendo siempre en el DOM (uno para
+         cada vista), y el CSS le aplica a cualquiera con esa clase, la
+         haya tocado initScrollHint en esta sesión o no. Sin este estado
+         inicial, quien entra directo al sitio público ve el de ADMIN
+         quedarse pegado ahí para siempre (nunca nadie lo desvanece,
+         porque nunca se visitó el panel) apilado justo arriba del
+         público — parece "nunca desaparece" cuando en realidad es el
+         otro, el que nadie gestionó todavía. -->
+    <div class="scroll-hint faded" id="admin-scroll-hint">
       <span class="scroll-hint-arrow">⌄</span> Deslizá
     </div>
     <!-- Mismo hint, para el sitio público (renderPublic llama a
@@ -1701,7 +1711,7 @@
          aparte del de arriba porque cada uno vive en su propio momento
          (nunca se muestran los dos a la vez: goAdmin/goPublic apagan el
          del otro lado al cambiar de vista), no porque haga falta. -->
-    <div class="scroll-hint" id="public-scroll-hint">
+    <div class="scroll-hint faded" id="public-scroll-hint">
       <span class="scroll-hint-arrow">⌄</span> Deslizá
     </div>
     <script src="/app.js" defer></script>
