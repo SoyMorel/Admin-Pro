@@ -1992,6 +1992,12 @@ footer {
   position: sticky;
   top: 0;
   height: 100vh;
+  /* Sin esto, si la lista de botones (una por pestaña + cerrar sesión)
+     no entra completa en los 100vh de alto, lo que sobra queda cortado
+     sin ninguna forma de llegar ahí — no hay scroll implícito en un
+     flex container solo por tener una altura fija. En pantallas bajas
+     (laptops chicas, zoom del navegador, etc.) faltaban botones. */
+  overflow-y: auto;
 }
 .admin-sidebar .brand {
   padding: 6px 10px 22px;
