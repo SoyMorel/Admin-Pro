@@ -1261,6 +1261,14 @@ async function tryAdminLogin() {
   }
 }
 
+// El checkbox oculto de .pw-toggle (styles.css) ya anima el cambio de
+// ícono (ojo abierto/tachado) solo, vía CSS — esto es lo que además
+// hace el cambio real: sin tocar el "type" del input, el ícono cambiaría
+// pero la contraseña seguiría tapada por los puntitos del navegador.
+function togglePasswordVisibility(inputId, show) {
+  const input = document.getElementById(inputId);
+  if (input) input.type = show ? "text" : "password";
+}
 function showLoginError(message) {
   // Se asegura de que el formulario esté visible, no solo el mensaje de
   // error — goAdmin() ahora puede llegar hasta acá con #admin-login

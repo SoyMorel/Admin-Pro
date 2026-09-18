@@ -1770,6 +1770,77 @@ footer {
 .field textarea:focus {
   border-color: var(--gold);
 }
+/* Botón de "mostrar contraseña" (ícono de ojo) — adaptado de un
+   componente de Uiverse.io que trajo el usuario de referencia, con los
+   colores del sitio (dorado al pasar el mouse) en vez del gris genérico
+   del original. El checkbox oculto sigue siendo el que anima el cambio
+   de ícono vía CSS (:checked ~ .eye/.eye-slash); togglePasswordVisibility
+   (app.js) es lo que además cambia el type del input real a "text" —
+   sin eso el ícono cambiaría pero la contraseña seguiría tapada. */
+.password-wrap {
+  position: relative;
+}
+.password-wrap input[type="password"],
+.password-wrap input[type="text"] {
+  padding-right: 44px;
+}
+.pw-toggle {
+  --color: var(--text-dim);
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  font-size: 1.05rem;
+  cursor: pointer;
+  user-select: none;
+  fill: var(--color);
+  transition: fill 0.2s ease;
+}
+.pw-toggle:hover {
+  --color: var(--gold);
+}
+.pw-toggle input {
+  position: absolute;
+  opacity: 0;
+  height: 0;
+  width: 0;
+  cursor: pointer;
+}
+.pw-toggle .eye,
+.pw-toggle .eye-slash {
+  position: absolute;
+  animation: pwEyeFill 0.3s ease;
+}
+.pw-toggle .eye-slash {
+  display: none;
+}
+.pw-toggle input:checked ~ .eye {
+  display: none;
+}
+.pw-toggle input:checked ~ .eye-slash {
+  display: block;
+}
+@keyframes pwEyeFill {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pw-toggle .eye,
+  .pw-toggle .eye-slash {
+    animation: none;
+  }
+}
 /* Campo de link de red social: prefijo fijo (instagram.com/, etc.) +
    input que solo pide el usuario — se ven como un único campo, no dos
    pegados. El input interno pisa el estilo genérico de .field input de
