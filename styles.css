@@ -1818,6 +1818,7 @@ footer {
 .pw-toggle .eye,
 .pw-toggle .eye-slash {
   position: absolute;
+  right: 1px;
   animation: pwEyeFill 0.3s ease;
 }
 .pw-toggle .eye-slash {
