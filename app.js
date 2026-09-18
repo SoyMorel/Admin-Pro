@@ -673,6 +673,7 @@ async function renderPublic() {
   renderProducts();
   renderFaqPublic();
   renderMap(cfg);
+  initScrollHint("public-scroll-hint");
   hidePageLoader();
 }
 
@@ -1147,6 +1148,13 @@ async function confirmBooking() {
 async function goAdmin() {
   document.getElementById("public-view").classList.add("hidden");
   document.getElementById("admin-view").classList.remove("hidden");
+  // El hint de scroll del sitio público vive fuera de #public-view (ver
+  // el comentario en index.html — es position:fixed, no puede estar
+  // anidado en un ancestro con overflow sin arriesgarse a quedar
+  // recortado) — así que ocultar #public-view no lo tapa solo. Si
+  // todavía no se había desvanecido (nadie scrolleó), quedaría flotando
+  // encima del panel admin sin esto.
+  document.getElementById("public-scroll-hint")?.classList.add("faded");
   // Ninguno de los dos se muestra todavía — se decide recién más abajo,
   // después de chequear si ya hay sesión. Antes se mostraba el
   // formulario de login primero y el chequeo de sesión (asíncrono) lo
@@ -1187,6 +1195,9 @@ async function goAdmin() {
 function goPublic() {
   document.getElementById("admin-view").classList.add("hidden");
   document.getElementById("public-view").classList.remove("hidden");
+  // Mismo motivo que en goAdmin(), al revés: el hint del panel tampoco
+  // queda tapado solo por ocultar #admin-view.
+  document.getElementById("admin-scroll-hint")?.classList.add("faded");
   renderPublic();
   location.hash = "";
 }
@@ -2298,9 +2309,9 @@ async function saveWalkin() {
 // con la clase "faded" (no "hidden" — esa ya es la utility class global
 // con display:none!important de todo el sitio, que no se puede animar/
 // transicionar) apenas el usuario hace el primer scroll, y no vuelve a
-// aparecer. Genérico a propósito (un solo hint, no uno por pestaña) —
-// setAdminTab() lo relanza cada vez que se cambia de pestaña, así vale
-// para todo el panel, no solo Servicios.
+// aparecer. Recibe el id del hint a usar — hay uno para el panel admin
+// (setAdminTab lo relanza en cada cambio de pestaña) y otro aparte para
+// el sitio público (renderPublic), cada uno con su propio elemento.
 //
 // El elemento que scrollea de verdad acá varía (a veces window, a
 // veces .admin-main según el contenido) — confirmado con logs reales
