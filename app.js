@@ -1496,6 +1496,7 @@ async function setAdminTab(tab) {
   if (tab === "stock") renderStockTab();
   if (tab === "clientes") renderClientesTab();
   if (tab === "usuarios") loadUsersList();
+  initScrollHint("admin-scroll-hint");
 }
 // Referencias a los gráficos para destruirlos antes de volver a dibujarlos.
 let chartRevenue, chartCategory;
@@ -2283,34 +2284,36 @@ async function saveWalkin() {
   GESTION DE SERVICIOS
   Permite crear, editar y eliminar servicios desde el administrador.
 ================================================================ */
-// "Deslizá para ver más" en mobile (ver .scroll-hint en styles.css) —
-// solo se muestra si de verdad hay contenido de sobra debajo del
-// pliegue; si ya entra todo en pantalla, no tiene sentido mostrarlo.
-// Desaparece suave con la clase "faded" (no "hidden" — esa ya es la
-// utility class global con display:none!important de todo el sitio,
-// que no se puede animar/transicionar) apenas el usuario hace el
-// primer scroll, y no vuelve a aparecer.
+// "Deslizá" en mobile (ver .scroll-hint en styles.css) — solo se
+// muestra si de verdad hay contenido de sobra debajo del pliegue; si ya
+// entra todo en pantalla, no tiene sentido mostrarlo. Desaparece suave
+// con la clase "faded" (no "hidden" — esa ya es la utility class global
+// con display:none!important de todo el sitio, que no se puede animar/
+// transicionar) apenas el usuario hace el primer scroll, y no vuelve a
+// aparecer. Genérico a propósito (un solo hint, no uno por pestaña) —
+// setAdminTab() lo relanza cada vez que se cambia de pestaña, así vale
+// para todo el panel, no solo Servicios.
 //
-// Cuál elemento scrollea de verdad acá (window vs .admin-main) resultó
-// más escurridizo de lo esperado — ya erré esa apuesta dos veces
-// tratando de adivinarlo desde el CSS. En vez de seguir adivinando: un
-// solo listener en la FASE DE CAPTURA sobre document. "scroll" no
+// El elemento que scrollea de verdad acá varía (a veces window, a
+// veces .admin-main según el contenido) — confirmado con logs reales
+// que valía la pena escuchar los dos con un solo listener en la FASE DE
+// CAPTURA sobre document en vez de apostar a uno solo: "scroll" no
 // burbujea, pero sí viaja en la fase de captura desde window hacia
-// abajo antes de llegar a su objetivo — un listener ahí, en captura,
-// se entera de un scroll pase en el elemento que pase, sin tener que
-// saber de antemano cuál es.
+// abajo antes de llegar a su objetivo, así que un listener ahí se
+// entera pase lo que pase, sin tener que saber de antemano cuál es.
 function initScrollHint(hintId) {
   const hint = document.getElementById(hintId);
   if (!hint) return;
   hint.classList.remove("faded");
-  // Recién en el próximo frame el layout ya refleja el contenido que se
-  // acaba de renderizar (la grilla) — medir scrollHeight antes de eso
-  // daría el alto viejo, de antes de esta pasada.
-  requestAnimationFrame(() => {
+  // setTimeout, no requestAnimationFrame: varias pestañas (Ventas,
+  // Clientes, etc.) piden sus datos de forma asíncrona y recién arman
+  // su HTML cuando responde Supabase — un solo frame no alcanza para
+  // que ese contenido ya esté en el DOM al medir.
+  setTimeout(() => {
     const scroller = document.querySelector(".admin-main");
     const hasOverflow =
       document.documentElement.scrollHeight > window.innerHeight + 40 ||
-      (scroller && scroller.scrollHeight > scroller.clientHeight + 40);
+      (!!scroller && scroller.scrollHeight > scroller.clientHeight + 40);
     if (!hasOverflow) {
       hint.classList.add("faded");
       return;
@@ -2320,7 +2323,7 @@ function initScrollHint(hintId) {
       once: true,
       passive: true,
     });
-  });
+  }, 300);
 }
 async function renderAdminServices() {
   document.getElementById("admin-services-grid").innerHTML =
@@ -2331,7 +2334,6 @@ async function renderAdminServices() {
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste servicios.</div>';
-  initScrollHint("servicios-scroll-hint");
 }
 // Contiene temporalmente la imagen seleccionada como una data URL.
 let pendingImage = null;
