@@ -717,48 +717,45 @@ input[type="time"]:focus {
     grid-template-columns: 1fr;
   }
 }
-/* Aviso flotante "deslizá para ver más" — solo en mobile, y solo si hay
-   contenido de sobra para justificarlo (ver initScrollHint en app.js,
-   que lo esconde de entrada si la lista ya entra completa en pantalla).
-   Mismo estilo que el resto del panel (fondo --card-2, borde, dorado
-   para el acento) en vez de un banner genérico. Desaparece suave apenas
-   el usuario hace el primer scroll — no vuelve a aparecer después. */
+/* Aviso flotante "deslizá" — solo en mobile, y solo si hay contenido de
+   sobra para justificarlo (ver initScrollHint en app.js, que lo esconde
+   de entrada si la lista ya entra completa en pantalla). A propósito
+   discreto — sin fondo, sin borde, sin sombra, semi-transparente — es
+   una pista al margen, no un banner que compita por atención. Se
+   desvanece lento apenas el usuario hace el primer scroll — no vuelve a
+   aparecer después. */
 .scroll-hint {
   display: none;
 }
 @media (max-width: 640px) {
   .scroll-hint {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 1px;
     position: fixed;
     left: 50%;
-    bottom: 18px;
+    bottom: 16px;
     transform: translateX(-50%);
-    background: var(--card-2);
-    border: 1px solid var(--border);
-    color: var(--text-dim);
-    padding: 8px 16px;
-    border-radius: 999px;
-    font-size: 0.7rem;
+    color: var(--text-faint);
+    font-size: 0.62rem;
     font-weight: 500;
     text-transform: uppercase;
-    letter-spacing: 0.1em;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    letter-spacing: 0.12em;
     z-index: 30;
-    opacity: 1;
-    transition: opacity 0.45s ease, visibility 0.45s ease;
+    opacity: 0.6;
+    transition: opacity 1.6s ease;
     pointer-events: none;
   }
   .scroll-hint.faded {
     opacity: 0;
-    visibility: hidden;
   }
 }
 .scroll-hint-arrow {
   color: var(--gold);
-  font-size: 0.95rem;
-  animation: scrollHintBounce 1.4s ease-in-out infinite;
+  font-size: 0.8rem;
+  opacity: 0.75;
+  animation: scrollHintBounce 1.8s ease-in-out infinite;
 }
 @keyframes scrollHintBounce {
   0%,
@@ -766,7 +763,7 @@ input[type="time"]:focus {
     transform: translateY(0);
   }
   50% {
-    transform: translateY(4px);
+    transform: translateY(3px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
