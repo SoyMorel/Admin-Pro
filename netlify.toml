@@ -35,3 +35,44 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Caché de estáticos. app.js y styles.css se referencian desde el HTML
+# con "?v=<commit>" (ver build-static.mjs), así que cada deploy nuevo
+# apunta a una URL distinta — por eso son seguros de cachear "para
+# siempre" (immutable): la URL vieja nunca se vuelve a pedir sola.
+[[headers]]
+  for = "/app.js"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/styles.css"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Iconos propios del código (no son fotos subidas por negocios — esas
+# viven en Supabase Storage). Cambian poco y no tienen versionado, así
+# que 30 días en vez de "para siempre": si algún día se reemplaza un
+# ícono reusando el mismo nombre de archivo, como mucho un visitante
+# queda con la versión vieja un mes, no un año.
+[[headers]]
+  for = "/Icons/*"
+  [headers.values]
+    Cache-Control = "public, max-age=2592000"
+
+# Reafirma no-store para /api/* aunque el catch-all de abajo también
+# aplicaría a esta ruta — server.js ya pone este mismo header, esto es
+# una capa extra explícita para no depender de si Netlify conserva o
+# pisa el header que puso la Function.
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    Cache-Control = "no-store"
+
+# Todo lo demás (index.html, 404.html, y cualquier página propia de
+# negocio en custom-pages/ el día que exista) — siempre revalidado, para
+# que un cambio publicado desde el panel/CMS se vea al instante.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "no-cache"

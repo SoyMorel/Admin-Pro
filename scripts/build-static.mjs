@@ -11,7 +11,7 @@
 //
 // Uso: node scripts/build-static.mjs
 
-import { cpSync, rmSync, mkdirSync, existsSync } from "node:fs";
+import { cpSync, rmSync, mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,4 +35,21 @@ for (const dir of dirs) {
   else console.warn(`(aviso) no se encontró la carpeta ${dir}, se omite`);
 }
 
-console.log(`✅ dist/ armada con: ${[...files, ...dirs].join(", ")}`);
+// Versiona las referencias a app.js/styles.css con "?v=<commit>" para que
+// netlify.toml pueda cachearlos agresivamente (immutable) sin que un
+// negocio se quede viendo una versión vieja: cada deploy apunta a una URL
+// distinta, así que la vieja nunca se vuelve a pedir. COMMIT_REF lo define
+// Netlify solo en cada build; fuera de Netlify (build local) no existe, así
+// que se usa la hora del build como fallback.
+const version = (process.env.COMMIT_REF || String(Date.now())).slice(0, 10);
+for (const htmlFile of ["index.html", "404.html"]) {
+  const distPath = path.join(dist, htmlFile);
+  if (!existsSync(distPath)) continue;
+  const html = readFileSync(distPath, "utf8")
+    .replace('href="/styles.css"', `href="/styles.css?v=${version}"`)
+    .replace('href="styles.css"', `href="styles.css?v=${version}"`)
+    .replace('src="/app.js"', `src="/app.js?v=${version}"`);
+  writeFileSync(distPath, html);
+}
+
+console.log(`✅ dist/ armada con: ${[...files, ...dirs].join(", ")} (versión de caché: ${version})`);
