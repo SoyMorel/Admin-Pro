@@ -280,6 +280,20 @@ input[type="time"]:focus {
 .btn-block {
   width: 100%;
 }
+@media (max-width: 640px) {
+  /* .btn hereda white-space:nowrap de la regla base (a propósito, para
+     que los botones chicos/con ícono no se rompan) — pero un
+     .btn-block ocupa todo el ancho de su contenedor solo, así que un
+     texto largo (ej: "Recuperar contraseña" en mayúscula, con el
+     letter-spacing del botón) puede no entrarle en una sola línea en
+     una pantalla angosta y termina saliéndose por los bordes en vez de
+     partirse. Solo se toca .btn-block (no todo .btn) para no afectar
+     los botones chicos/en fila del resto del sitio. */
+  .btn-block {
+    white-space: normal;
+    text-align: center;
+  }
+}
 .btn:disabled {
   opacity: 0.4;
   pointer-events: none;
