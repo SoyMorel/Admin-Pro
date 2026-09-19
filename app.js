@@ -460,6 +460,7 @@ const fmtDate = (isoDate) =>
   /^\d{4}-\d{2}-\d{2}$/.test(isoDate || "")
     ? isoDate.split("-").reverse().join("/")
     : isoDate || "";
+const fmtPrice = (n) => "$" + Number(n).toLocaleString("es-AR");
 // Para el tooltip "Creado el:" de la agenda — b.createdAt es un
 // timestamp en ms (mapBooking, ver arriba), no un string "YYYY-MM-DD"
 // como el resto de las fechas de la app, así que fmtDate no le sirve.
@@ -656,7 +657,7 @@ async function renderPublic() {
         .filter((s) => !s.is_combo)
         .map(
           (s, i) =>
-            `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+            `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay servicios cargados.</div>';
@@ -743,7 +744,7 @@ function renderCombos(services) {
   document.getElementById("combos-grid").innerHTML = combos
     .map(
       (s, i) =>
-        `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}<span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">$${Number(s.price).toLocaleString("es-AR")}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+        `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}<span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
     )
     .join("");
 }
@@ -845,7 +846,7 @@ async function renderProducts() {
     ? list
         .map(
           (p, i) =>
-            `<div class="product-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${p.image ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">$${Number(p.price).toLocaleString("es-AR")}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
+            `<div class="product-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${p.image ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">${fmtPrice(p.price)}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste productos.</div>';
@@ -983,7 +984,7 @@ async function renderStep1(preselect) {
     ? services
         .map(
           (s) =>
-            `<div class="pick-item ${preselect === s.id ? "selected" : ""}" data-id="${s.id}" onclick="pickService('${s.id}')"><div><div class="t">${escapeHtml(s.title)}</div><div class="s">${s.duration} min · ${escapeHtml(s.category)}</div></div><div class="price">$${Number(s.price).toLocaleString("es-AR")}</div></div>`,
+            `<div class="pick-item ${preselect === s.id ? "selected" : ""}" data-id="${s.id}" onclick="pickService('${s.id}')"><div><div class="t">${escapeHtml(s.title)}</div><div class="s">${s.duration} min · ${escapeHtml(s.category)}</div></div><div class="price">${fmtPrice(s.price)}</div></div>`,
         )
         .join("")
     : '<div class="empty-state">Este profesional no tiene servicios cargados todavía.</div>';
@@ -1084,7 +1085,7 @@ async function renderStep3() {
     duration: s.duration || 30,
   });
   document.getElementById("booking-summary").innerHTML =
-    `<div><b>Servicio:</b> ${escapeHtml(s.title)}</div><div><b>Fecha:</b> ${fmtDate(bookingDraft.date)} &nbsp; <b>Hora:</b> ${bookingDraft.time}</div><div><b>Profesional:</b> ${escapeHtml(bookingDraft.professional)}</div><div><b>Precio:</b> $${Number(s.price || 0).toLocaleString("es-AR")}</div>`;
+    `<div><b>Servicio:</b> ${escapeHtml(s.title)}</div><div><b>Fecha:</b> ${fmtDate(bookingDraft.date)} &nbsp; <b>Hora:</b> ${bookingDraft.time}</div><div><b>Profesional:</b> ${escapeHtml(bookingDraft.professional)}</div><div><b>Precio:</b> ${fmtPrice(s.price || 0)}</div>`;
 }
 async function confirmBooking() {
   const name = document.getElementById("client-name").value.trim(),
@@ -1361,6 +1362,17 @@ async function handleExpiredSession() {
   currentBusinessId = null;
   toast("Tu sesión expiró — iniciá sesión de nuevo");
   goAdmin();
+}
+// Wrapper de fetch para /api/admin/*: solo inyecta el header Authorization
+// con el token actual — cada caller sigue haciendo su propio chequeo de
+// response.status === 401 y su propio manejo de error, porque no todos
+// reaccionan igual a una falla (algunos cortan la función al toque,
+// openTeamForm sigue de largo con una lista vacía).
+function adminFetch(url, options = {}) {
+  return fetch(url, {
+    ...options,
+    headers: { ...options.headers, Authorization: `Bearer ${window.supabaseToken}` },
+  });
 }
 async function logoutAdmin() {
   try {
@@ -1645,7 +1657,7 @@ async function renderDashboard() {
     revenue = rangeBookings.reduce((a, b) => a + Number(b.price), 0),
     today = fmtDateKey(new Date());
   document.getElementById("kpi-revenue").textContent =
-    "$" + revenue.toLocaleString("es-AR");
+    fmtPrice(revenue);
   document.getElementById("kpi-today").textContent = bs.filter(
     (b) => b.date === today && b.status !== "cancelado",
   ).length;
@@ -1681,7 +1693,7 @@ async function renderDashboard() {
   document.getElementById("ranking-profesionales-list").innerHTML = ranking
     .map(
       ([name, s], i) =>
-        `<div class="rank-item"><span class="rank-num">${i + 1}</span><span class="rank-name">${escapeHtml(name)}</span><span class="rank-stat">${s.count} turnos · $${s.revenue.toLocaleString("es-AR")}</span></div>`,
+        `<div class="rank-item"><span class="rank-num">${i + 1}</span><span class="rank-name">${escapeHtml(name)}</span><span class="rank-stat">${s.count} turnos · ${fmtPrice(s.revenue)}</span></div>`,
     )
     .join("");
 
@@ -2027,7 +2039,7 @@ async function renderTurnosLista() {
         .map((b) =>
           b.type === "break"
             ? `<tr class="row-break"><td class="col-center"><b>😴 ${escapeHtml(b.clientName)}</b></td><td class="col-center">—</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">—</td><td class="col-center">—</td><td class="col-center"><div class="row-actions" style="justify-content:center"><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Quitar</button></div></td></tr>`
-            : `<tr><td class="col-center"><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td class="col-center">${escapeHtml(b.serviceTitle)}</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">$${Number(b.price).toLocaleString("es-AR")}</td><td class="col-center">${statusPickerHtml(b)}</td><td class="col-center"><div class="row-actions" style="justify-content:center"><div class="tooltip-container"><button type="button" class="created-at-btn">Reservado el:</button><div role="tooltip" class="tooltip"><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div></div><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-gold btn-sm confirm-btn" onclick="sendConfirmation('${b.id}', this)">✓ Confirmar</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
+            : `<tr><td class="col-center"><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td class="col-center">${escapeHtml(b.serviceTitle)}</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">${fmtPrice(b.price)}</td><td class="col-center">${statusPickerHtml(b)}</td><td class="col-center"><div class="row-actions" style="justify-content:center"><div class="tooltip-container"><button type="button" class="created-at-btn">Reservado el:</button><div role="tooltip" class="tooltip"><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div></div><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-gold btn-sm confirm-btn" onclick="sendConfirmation('${b.id}', this)">✓ Confirmar</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="7"><div class="empty-state">No hay turnos en esta categoría.</div></td></tr>';
@@ -2150,7 +2162,7 @@ async function openWalkinForm() {
   document.getElementById("walkin-overlay").classList.add("active");
   const services = await getServices();
   document.getElementById("walkin-service").innerHTML = services
-    .map((s) => `<option value="${s.id}">${escapeHtml(s.title)} — $${Number(s.price).toLocaleString("es-AR")}</option>`)
+    .map((s) => `<option value="${s.id}">${escapeHtml(s.title)} — ${fmtPrice(s.price)}</option>`)
     .join("");
   await populateWalkinProfessionals(document.getElementById("walkin-service").value);
   document.getElementById("walkin-date").value = fmtDateKey(new Date());
@@ -2369,7 +2381,7 @@ async function renderAdminServices() {
     (await getServices())
       .map(
         (s) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${s.image || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(s.title)}</b><div>${escapeHtml(s.category)} · ${s.duration} min</div></div><div class="price">$${Number(s.price).toLocaleString("es-AR")}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openServiceForm('${s.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteService('${s.id}')">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${s.image || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(s.title)}</b><div>${escapeHtml(s.category)} · ${s.duration} min</div></div><div class="price">${fmtPrice(s.price)}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openServiceForm('${s.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteService('${s.id}')">Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste servicios.</div>';
@@ -2385,16 +2397,7 @@ let pendingLogo = null;
 function handleLogoImage(event) {
   const file = event.target.files[0];
   if (!file) return;
-  if (!["image/jpeg", "image/png"].includes(file.type)) {
-    toast("Solo se permiten archivos JPG o PNG");
-    event.target.value = "";
-    return;
-  }
-  if (file.size > 2 * 1024 * 1024) {
-    toast("La imagen no puede superar 2 MB");
-    event.target.value = "";
-    return;
-  }
+  if (!validateImageFile(file, event.target)) return;
   compressImage(file)
     .then((data) => {
       pendingLogo = data;
@@ -2441,16 +2444,7 @@ function showImagePreview(src, name) {
 function handleServiceImage(event) {
   const file = event.target.files[0];
   if (!file) return;
-  if (!["image/jpeg", "image/png"].includes(file.type)) {
-    toast("Solo se permiten archivos JPG o PNG");
-    event.target.value = "";
-    return;
-  }
-  if (file.size > 2 * 1024 * 1024) {
-    toast("La imagen no puede superar 2 MB");
-    event.target.value = "";
-    return;
-  }
+  if (!validateImageFile(file, event.target)) return;
   compressImage(file)
     .then((data) => {
       pendingImage = data;
@@ -2567,6 +2561,23 @@ async function uploadPhoto(blob) {
   return supabaseClient.storage.from(PHOTOS_BUCKET).getPublicUrl(path).data
     .publicUrl;
 }
+// Valida tipo (JPG/PNG) y tamaño (máx. 2MB) de una imagen recién
+// seleccionada, antes de gastar tiempo comprimiéndola/subiéndola. Si
+// rechaza, ya muestra el toast y limpia el input — el caller solo
+// necesita cortar (return) cuando esto da false.
+function validateImageFile(file, input) {
+  if (!["image/jpeg", "image/png"].includes(file.type)) {
+    toast("Solo se permiten archivos JPG o PNG");
+    input.value = "";
+    return false;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    toast("La imagen no puede superar 2 MB");
+    input.value = "";
+    return false;
+  }
+  return true;
+}
 function compressImage(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -2664,9 +2675,7 @@ async function openTeamForm(id) {
   const usedNames = team.filter((x) => x.id !== id).map((x) => x.name);
   let eligibleUsers = [];
   try {
-    const response = await fetch("/api/admin/users", {
-      headers: { Authorization: `Bearer ${window.supabaseToken}` },
-    });
+    const response = await adminFetch("/api/admin/users");
     if (response.status === 401) return handleExpiredSession();
     if (response.ok) eligibleUsers = await response.json();
   } catch (e) {
@@ -2717,11 +2726,7 @@ function closeTeamForm() {
 document.getElementById("team-photo").addEventListener("change", (event) => {
   const file = event.target.files[0];
   if (!file) return;
-  if (!["image/jpeg", "image/png"].includes(file.type)) {
-    toast("Solo se permiten archivos JPG o PNG");
-    event.target.value = "";
-    return;
-  }
+  if (!validateImageFile(file, event.target)) return;
   compressImage(file)
     .then((data) => {
       pendingTeamPhoto = data;
@@ -2788,7 +2793,7 @@ async function renderAdminProducts() {
     (await getProducts())
       .map(
         (p) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${p.image || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.name)}</b></div><div class="price">$${Number(p.price).toLocaleString("es-AR")}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openProductForm('${p.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${p.image || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.name)}</b></div><div class="price">${fmtPrice(p.price)}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openProductForm('${p.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste productos.</div>';
@@ -2823,11 +2828,7 @@ document
   .addEventListener("change", (event) => {
     const file = event.target.files[0];
     if (!file) return;
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
-      toast("Solo se permiten archivos JPG o PNG");
-      event.target.value = "";
-      return;
-    }
+    if (!validateImageFile(file, event.target)) return;
     compressImage(file)
       .then((data) => {
         pendingProductPhoto = data;
@@ -2906,11 +2907,7 @@ function closePortfolioForm() {
 document.getElementById("portfolio-photo").addEventListener("change", (event) => {
   const file = event.target.files[0];
   if (!file) return;
-  if (!["image/jpeg", "image/png"].includes(file.type)) {
-    toast("Solo se permiten archivos JPG o PNG");
-    event.target.value = "";
-    return;
-  }
+  if (!validateImageFile(file, event.target)) return;
   compressImage(file)
     .then((data) => {
       pendingPortfolioPhoto = data;
@@ -2976,10 +2973,7 @@ document.getElementById("gallery-upload-input").addEventListener("change", (even
   const file = event.target.files[0];
   event.target.value = "";
   if (!file) return;
-  if (!["image/jpeg", "image/png"].includes(file.type)) {
-    toast("Solo se permiten archivos JPG o PNG");
-    return;
-  }
+  if (!validateImageFile(file, event.target)) return;
   compressImage(file)
     .then(async (data) => {
       const cfg = await getConfig();
@@ -3197,7 +3191,7 @@ async function renderCommissions() {
           const productRevenue = tSales.reduce((sum, s) => sum + Number(s.total), 0);
           const rate = t.commission_rate !== undefined && t.commission_rate !== null ? t.commission_rate : 40;
           const commission = Math.round(((serviceRevenue + productRevenue) * rate) / 100);
-          return `<tr><td><b>${escapeHtml(t.name)}</b></td><td>${tBookings.length}</td><td>$${serviceRevenue.toLocaleString("es-AR")}</td><td>$${productRevenue.toLocaleString("es-AR")}</td><td><input type="number" class="status-select" style="width:64px" value="${rate}" min="0" max="99" step="1" onchange="updateCommissionRate('${t.id}', this.value)"> %</td><td><b style="color:var(--gold)">$${commission.toLocaleString("es-AR")}</b></td></tr>`;
+          return `<tr><td><b>${escapeHtml(t.name)}</b></td><td>${tBookings.length}</td><td>${fmtPrice(serviceRevenue)}</td><td>${fmtPrice(productRevenue)}</td><td><input type="number" class="status-select" style="width:64px" value="${rate}" min="0" max="99" step="1" onchange="updateCommissionRate('${t.id}', this.value)"> %</td><td><b style="color:var(--gold)">${fmtPrice(commission)}</b></td></tr>`;
         })
         .join("")
     : '<tr><td colspan="6"><div class="empty-state">Todavía no cargaste barberos arriba, en Equipo de barberos.</div></td></tr>';
@@ -3266,7 +3260,7 @@ async function renderProductSalesTable() {
     ? sales
         .map(
           (s) =>
-            `<tr><td>${fmtDate(s.date)}</td><td>${escapeHtml(s.productName)}</td><td>${s.qty}</td><td>${escapeHtml(s.professional)}</td><td>$${Number(s.total).toLocaleString("es-AR")}</td><td><button class="btn btn-danger btn-sm" onclick="deleteProductSale('${s.id}')">Eliminar</button></td></tr>`,
+            `<tr><td>${fmtDate(s.date)}</td><td>${escapeHtml(s.productName)}</td><td>${s.qty}</td><td>${escapeHtml(s.professional)}</td><td>${fmtPrice(s.total)}</td><td><button class="btn btn-danger btn-sm" onclick="deleteProductSale('${s.id}')">Eliminar</button></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="6"><div class="empty-state">Todavía no se registraron ventas.</div></td></tr>';
@@ -3284,8 +3278,8 @@ async function renderStockTab() {
   document.getElementById("stock-kpi-grid").innerHTML = [
     ["Unidades disponibles", products.reduce((sum, p) => sum + Number(p.stock), 0), ""],
     ["Productos con alerta", low.length, low.length ? "danger" : ""],
-    ["Valor del inventario", "$" + stockValue.toLocaleString("es-AR"), "gold"],
-    ["Ventas del mes", "$" + monthSales.toLocaleString("es-AR"), "neon"],
+    ["Valor del inventario", fmtPrice(stockValue), "gold"],
+    ["Ventas del mes", fmtPrice(monthSales), "neon"],
   ]
     .map((item) => `<div class="kpi-card ${item[2]}"><div class="label">${item[0]}</div><div class="value">${item[1]}</div></div>`)
     .join("");
@@ -3420,12 +3414,9 @@ async function createUser() {
   }
 
   try {
-    const response = await fetch("/api/admin/users", {
+    const response = await adminFetch("/api/admin/users", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${window.supabaseToken}`,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, role, professionalName }),
     });
     if (response.status === 401) return handleExpiredSession();
@@ -3466,11 +3457,8 @@ async function deleteUser(userId, email) {
   if (!confirm(`¿Estás seguro de que querés eliminar a ${email}?`)) return;
 
   try {
-    const response = await fetch(`/api/admin/users/${userId}`, {
+    const response = await adminFetch(`/api/admin/users/${userId}`, {
       method: "DELETE",
-      headers: {
-        "Authorization": `Bearer ${window.supabaseToken}`,
-      },
     });
     if (response.status === 401) return handleExpiredSession();
 
@@ -3494,12 +3482,9 @@ async function changeUserRole(userId, newRole, email) {
   }
 
   try {
-    const response = await fetch(`/api/admin/users/${userId}`, {
+    const response = await adminFetch(`/api/admin/users/${userId}`, {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${window.supabaseToken}`,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ role: newRole }),
     });
     if (response.status === 401) return handleExpiredSession();
@@ -3521,11 +3506,7 @@ async function loadUsersList() {
   if (window.userRole !== "admin") return;
 
   try {
-    const response = await fetch("/api/admin/users", {
-      headers: {
-        "Authorization": `Bearer ${window.supabaseToken}`,
-      },
-    });
+    const response = await adminFetch("/api/admin/users");
     if (response.status === 401) return handleExpiredSession();
 
     if (!response.ok) {
@@ -3595,7 +3576,7 @@ async function renderClients() {
     ? clients
         .map(
           (c) =>
-            `<tr><td><b>${escapeHtml(c.name)}</b></td><td>${escapeHtml(c.phone || "-")}</td><td>${c.visitsCount}</td><td>${escapeHtml(c.preferredService)}</td><td>${fmtDate(c.lastVisitDate)}</td><td>$${Number(c.totalSpent).toLocaleString("es-AR")}</td><td><button class="btn btn-ghost btn-sm" data-client-key="${escapeHtml(c.phone || c.name)}">Ver ficha</button></td></tr>`,
+            `<tr><td><b>${escapeHtml(c.name)}</b></td><td>${escapeHtml(c.phone || "-")}</td><td>${c.visitsCount}</td><td>${escapeHtml(c.preferredService)}</td><td>${fmtDate(c.lastVisitDate)}</td><td>${fmtPrice(c.totalSpent)}</td><td><button class="btn btn-ghost btn-sm" data-client-key="${escapeHtml(c.phone || c.name)}">Ver ficha</button></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="7"><div class="empty-state">Todavía no hay clientes con turnos registrados.</div></td></tr>';
@@ -3616,7 +3597,7 @@ async function openClientModal(clientKey) {
     `<div><b>Visitas:</b> ${client.visitsCount}</div>` +
     `<div><b>Servicio preferido:</b> ${escapeHtml(client.preferredService)}</div>` +
     `<div><b>Última visita:</b> ${fmtDate(client.lastVisitDate)}</div>` +
-    `<div><b>Total gastado:</b> $${Number(client.totalSpent).toLocaleString("es-AR")}</div>`;
+    `<div><b>Total gastado:</b> ${fmtPrice(client.totalSpent)}</div>`;
   document.getElementById("client-modal-notes").value = (await getClientNotes())[currentClientKey] || "";
   document.getElementById("client-overlay").classList.add("active");
 }
