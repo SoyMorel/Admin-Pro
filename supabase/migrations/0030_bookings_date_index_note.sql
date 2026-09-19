@@ -1,0 +1,19 @@
+-- 0030_bookings_date_index_note.sql
+--
+-- Sin cambios de esquema — solo deja constancia de un hallazgo de la
+-- auditoría de performance (Fase 1, sep. 2026): "bookings" no tiene
+-- ningún índice que cubra un filtro por (business_id, date). El único
+-- índice existente sobre esta tabla es el EXCLUDE GiST de
+-- bookings_no_overlap (0011_availability.sql, business_id recreado en
+-- 0020_business_id_columns.sql) — cubre business_id + professional +
+-- rango de horario, pero NO ayuda a un filtro simple de igualdad por
+-- fecha como el que usa get_bookings_availability()
+-- (0025_bookings_availability_rpc.sql), llamado en cada visita del
+-- sitio público al elegir profesional/fecha.
+--
+-- Verificado en la misma auditoría (paso 0 antes de aplicar nada): hoy
+-- negocio-1 tiene 6 filas en bookings — no vale la pena crear el índice
+-- todavía. Prioridad futura, a revisar cuando algún negocio acumule
+-- volumen real (misma condición que la nota en getBookings(), app.js:
+-- ~500-1000 turnos).
+select 1;

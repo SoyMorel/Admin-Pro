@@ -273,6 +273,10 @@ const mapBooking = (r) => ({
   clientName: r.client_name, clientPhone: r.client_phone, status: r.status, type: r.type,
   createdAt: new Date(r.created_at).getTime(),
 });
+// Prioridad futura, no de esta ronda (auditoría de performance): trae
+// TODA la historia de turnos del negocio, sin paginar ni filtrar por
+// fecha. Hoy es barato (negocios chicos, pocas filas), pero conviene
+// revisar cuando algún negocio supere ~500-1000 turnos acumulados.
 const getBookings = async () => (await sbList("bookings")).map(mapBooking);
 
 // Disponibilidad pública sin PII (ver migración 0025) — la usa
@@ -1748,14 +1752,17 @@ async function renderDashboardCharts(valid, rangeBookings, from, to) {
     data = [];
   const fromDate = new Date(from + "T00:00:00"),
     toDate = new Date(to + "T00:00:00");
+  // Antes: por cada día del rango se recorría TODO "valid" de nuevo con
+  // .filter() — O(días × reservas). Se agrupa una sola vez en un mapa
+  // {fecha: total} y el loop solo hace una lectura por día.
+  const revenueByDate = valid.reduce((acc, b) => {
+    acc[b.date] = (acc[b.date] || 0) + Number(b.price);
+    return acc;
+  }, {});
   for (let d = new Date(fromDate); d <= toDate; d.setDate(d.getDate() + 1)) {
     const key = d.toISOString().slice(0, 10);
     labels.push(d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" }));
-    data.push(
-      valid
-        .filter((b) => b.date === key)
-        .reduce((sum, b) => sum + Number(b.price), 0),
-    );
+    data.push(revenueByDate[key] || 0);
   }
   if (chartRevenue) chartRevenue.destroy();
   chartRevenue = new Chart(document.getElementById("chart-revenue"), {
