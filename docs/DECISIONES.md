@@ -236,3 +236,50 @@ de esta ronda: queda documentado en `RIESGOS_RESIDUALES.md` como
 pendiente real, con el diseño ya pensado para la próxima vez.
 
 ---
+
+## Tarea 5 — Rate limit en Postgres
+
+- Migración **0034** (aditiva, aplicada): tabla `rate_limits` + función
+  `check_rate_limit(key, max, window_seconds)` — atómica (un solo
+  `INSERT ... ON CONFLICT`), `security definer`, sin policy de RLS para
+  nadie del cliente.
+- **Bug real encontrado y corregido en el momento**: `revoke all ...
+  from public` NO le saca el permiso a `anon`/`authenticated` —
+  Supabase les da `EXECUTE` a esos dos roles en cualquier función nueva
+  por defecto (`ALTER DEFAULT PRIVILEGES` a nivel de proyecto). Se
+  comprobó llamando a la función con la clave anon ANTES de corregirlo:
+  respondía normal, sin ningún error. Se agregó el `revoke` explícito
+  para esos dos roles (tanto en la base real como en el archivo de
+  migración, para que un proyecto nuevo no tenga el mismo agujero) y se
+  volvió a verificar: ahora "permission denied" para anon, sigue
+  funcionando para la service role.
+- `loginRateLimit` y `businessSignupRateLimit` (server.js) migrados del
+  `Map` en memoria (que en Netlify serverless casi nunca persiste entre
+  pedidos reales) a esta función.
+- **Simplificación deliberada**: el límite de login antes solo contaba
+  intentos FALLIDOS (se pisaba el contador con cada login exitoso). La
+  función atómica nueva cuenta cualquier llamada, porque la atomicidad
+  que pide la tarea (`INSERT ... ON CONFLICT` en un solo paso) no se
+  lleva bien con "incrementar solo a veces". Efecto práctico: alguien
+  que falla la contraseña 2 veces y entra bien la tercera sigue
+  gastando esos 3 intentos del límite de 5 cada 15 minutos, en vez de
+  solo los 2 fallidos. Se considera un trade-off aceptable (el límite
+  sigue siendo generoso para el uso normal) a cambio de una función
+  simple y realmente atómica.
+- **Fail-open, con criterio explícito**: si la consulta a
+  `check_rate_limit` falla (Supabase con problemas), tanto login como
+  alta de negocio DEJAN PASAR el pedido en vez de bloquearlo. Motivo:
+  las dos rutas ya tienen una defensa más fuerte e independiente de
+  este limitador (Supabase Auth tiene sus propias protecciones
+  internas; el alta de negocio ya está detrás de `PROVISION_TOKEN`) —
+  que un problema transitorio de Supabase bloquee el login de los 50
+  negocios sería mucho peor que dejar pasar unos pocos intentos de más
+  mientras dura el problema. El error se loguea sin datos personales
+  (ni la clave del limitador, que trae IP/correo, ni el body del
+  pedido — solo el mensaje de error de Postgres).
+- La ruta de reservas públicas (Tarea 6) usa este mismo mecanismo, con
+  criterio fail-CLOSED — ver esa sección para el porqué.
+- Probado de punta a punta contra el login real: 5 intentos permitidos,
+  el 6to bloqueado con 429, filas de prueba borradas después.
+
+---

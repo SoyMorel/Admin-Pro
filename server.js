@@ -129,53 +129,70 @@ function requireProvisionToken(req, res, next) {
   next();
 }
 
-// Rate limiter mínimo en memoria, solo para POST /api/businesses (la única
-// ruta pública sin autenticación de todo el server — sin esto es una
-// fábrica sin límite de negocios/usuarios). No hay librería de rate
-// limiting en las dependencias (package.json) y no se agrega una nueva
-// para esto — un Map alcanza. Un solo proceso, un solo store: si esta app
-// alguna vez corre multi-proceso/multi-instancia, este contador dejaría de
-// ser compartido entre instancias y habría que pasar a un store externo
-// (Redis, etc.) — aceptable por ahora.
-const BUSINESS_SIGNUP_WINDOW_MS = 15 * 60 * 1000;
+// Rate limiting vía Postgres (check_rate_limit, migración 0034) en vez
+// de un Map en memoria: Netlify corre cada pedido en una instancia de
+// función potencialmente nueva, así que un contador en memoria de
+// proceso casi nunca persiste entre pedidos reales — el límite dejaba
+// de contar de verdad. La función de la base es atómica (un solo
+// INSERT ... ON CONFLICT), así que es segura ante pedidos concurrentes.
+//
+// Simplificación deliberada respecto del límite viejo: antes solo
+// contaba intentos de login FALLIDOS; ahora cuenta cualquier intento
+// (se llama antes de preguntarle a Supabase Auth), porque la función
+// atómica está pensada para incrementar siempre que se la llama, no
+// para "contar solo a veces" — hacerlo distinto rompería la atomicidad
+// que pide la Tarea 5. Efecto práctico: alguien que se equivoca de
+// contraseña y después entra bien sigue contando ese último intento
+// exitoso contra el límite de 5 cada 15 minutos, igual que los
+// fallidos. Ver docs/DECISIONES.md, Tarea 5, para el detalle.
+async function checkRateLimit(key, max, windowSeconds) {
+  const { data, error } = await supabaseAdmin.rpc("check_rate_limit", {
+    p_key: key,
+    p_max: max,
+    p_window_seconds: windowSeconds,
+  });
+  if (error) {
+    // Sin datos personales en el log: ni la key (trae IP/correo) ni el
+    // body del pedido, solo el mensaje de error de Postgres.
+    console.error("Error consultando el limitador de intentos:", error.message);
+    return null; // null = "no se pudo verificar" — cada caller decide qué hacer
+  }
+  return data;
+}
+
+const BUSINESS_SIGNUP_WINDOW_S = 15 * 60;
 const BUSINESS_SIGNUP_MAX_REQUESTS = 5;
-const businessSignupAttempts = new Map(); // ip -> [timestamps]
 
-function businessSignupRateLimit(req, res, next) {
-  const now = Date.now();
-  const windowStart = now - BUSINESS_SIGNUP_WINDOW_MS;
-  const attempts = (businessSignupAttempts.get(req.ip) || []).filter((t) => t > windowStart);
-
-  if (attempts.length >= BUSINESS_SIGNUP_MAX_REQUESTS) {
-    businessSignupAttempts.set(req.ip, attempts);
+// Fail-open: si falla la consulta del limitador, se deja pasar el
+// pedido. Esta ruta ya tiene una defensa mucho más fuerte e
+// independiente del limitador (el token de PROVISION_TOKEN, Tarea 3) —
+// que un Supabase con problemas transitorios bloquee TODO el alta de
+// negocios (incluida la del propio operador) es peor que dejar pasar
+// unos pocos pedidos de más mientras dura el problema.
+async function businessSignupRateLimit(req, res, next) {
+  const allowed = await checkRateLimit(`signup:${req.ip}`, BUSINESS_SIGNUP_MAX_REQUESTS, BUSINESS_SIGNUP_WINDOW_S);
+  if (allowed === false) {
     return res.status(429).json({ error: "Demasiados intentos, esperá unos minutos y volvé a intentar" });
   }
-
-  attempts.push(now);
-  businessSignupAttempts.set(req.ip, attempts);
   next();
 }
 
-// Mismo criterio que arriba, pero para login — no había ningún freno acá
-// porque el login llamaba directo a Supabase Auth desde el navegador
-// (ver POST /api/login más abajo, que ahora lo reemplaza). Clave
-// IP+correo, no solo IP: así un atacante no evade el límite probando
-// muchas cuentas distintas desde la misma IP, y una sola cuenta no
-// puede ser atacada en paralelo desde muchas IPs sin que ESA cuenta
-// puntual también se frene.
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+// Clave IP+correo, no solo IP: así un atacante no evade el límite
+// probando muchas cuentas distintas desde la misma IP, y una sola
+// cuenta no puede ser atacada en paralelo desde muchas IPs sin que ESA
+// cuenta puntual también se frene.
+//
+// Fail-open, mismo criterio que arriba: Supabase Auth tiene sus propias
+// protecciones internas independientes de este limitador — que se
+// caiga la consulta del limitador no debería tumbar el login de los 50
+// negocios.
+const LOGIN_WINDOW_S = 15 * 60;
 const LOGIN_MAX_ATTEMPTS = 5;
-const loginAttempts = new Map(); // "ip|correo" -> [timestamps de intentos fallidos]
 
-function loginRateLimit(req, res, next) {
+async function loginRateLimit(req, res, next) {
   const email = String(req.body?.email || "").trim().toLowerCase();
-  const key = req.ip + "|" + email;
-  const now = Date.now();
-  const windowStart = now - LOGIN_WINDOW_MS;
-  const attempts = (loginAttempts.get(key) || []).filter((t) => t > windowStart);
-  loginAttempts.set(key, attempts);
-
-  if (attempts.length >= LOGIN_MAX_ATTEMPTS) {
+  const allowed = await checkRateLimit(`login:${req.ip}:${email}`, LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_S);
+  if (allowed === false) {
     return res.status(429).json({ error: "Demasiados intentos fallidos. Esperá unos minutos y volvé a intentar." });
   }
   next();
@@ -233,27 +250,21 @@ async function requireAdmin(req, res, next) {
 // directo a supabaseClient.auth.signInWithPassword() desde el navegador
 // — funcionaba, pero ninguna protección de este archivo (ni siquiera
 // verla pasar) aplicaba, porque el pedido nunca tocaba el servidor.
-// Ahora pasa por acá primero: si ya gastó los intentos de la ventana,
-// se corta antes de preguntarle nada a Supabase; si Supabase rechaza la
-// contraseña, cuenta como un intento fallido más para esa combinación
-// IP+correo. El login exitoso limpia el contador de esa clave.
+// Ahora pasa por acá primero: si ya gastó los intentos de la ventana
+// (loginRateLimit, contra Postgres), se corta antes de preguntarle nada
+// a Supabase.
 app.post("/api/login", sameOrigin, loginRateLimit, async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ error: "Email y contraseña requeridos" });
   }
 
-  const key = req.ip + "|" + String(email).trim().toLowerCase();
   try {
     const { data, error } = await supabaseAnon.auth.signInWithPassword({ email, password });
     if (error) {
-      const attempts = loginAttempts.get(key) || [];
-      attempts.push(Date.now());
-      loginAttempts.set(key, attempts);
-      console.warn(`Login fallido para "${email}" desde ${req.ip} (intento ${attempts.length}/${LOGIN_MAX_ATTEMPTS})`);
+      console.warn(`Login fallido desde ${req.ip}`);
       return res.status(401).json({ error: "Email o contraseña incorrectos" });
     }
-    loginAttempts.delete(key);
     res.json({ session: data.session });
   } catch (error) {
     console.error("Error en login:", error);
