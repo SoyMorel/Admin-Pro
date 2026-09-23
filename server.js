@@ -2,9 +2,11 @@ import "dotenv/config";
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createHash, timingSafeEqual } from "node:crypto";
 import express from "express";
 import helmet from "helmet";
 import { createClient } from "@supabase/supabase-js";
+import { createBusiness, isEmailAlreadyRegisteredError } from "./scripts/lib/provisioning.mjs";
 
 // __dirname solo se usa para servir archivos estáticos en modo servidor
 // real (ver app.listen() más abajo) — en Netlify/Vercel esas rutas ni se
@@ -42,15 +44,6 @@ const supabaseAnon = createClient(process.env.SUPABASE_URL, process.env.SUPABASE
 // Únicos roles válidos para un usuario dentro de un negocio.
 const VALID_ROLES = ["admin", "employee"];
 
-// code "email_exists" es el campo estructurado que manda Supabase Auth
-// para esto — más confiable que buscar texto en el mensaje (el texto en
-// inglés cambió de versión a versión del SDK; en algún punto pasó a decir
-// "already been registered", no "already registered", y la comparación
-// por texto dejaba de funcionar).
-function isEmailAlreadyRegisteredError(err) {
-  return err.code === "email_exists" || err.message.includes("already registered");
-}
-
 // Middleware
 app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
@@ -63,6 +56,36 @@ app.use((req, res, next) => {
 function sameOrigin(req, res, next) {
   const requestOrigin = req.get("origin");
   if (requestOrigin !== origin) return res.status(403).json({ error: "Origen no permitido" });
+  next();
+}
+
+// Compara dos strings sin filtrar por timing cuánto coinciden — hashea
+// las dos a un largo fijo (sha256) antes de comparar, así timingSafeEqual
+// nunca recibe buffers de largo distinto (que tira una excepción en vez
+// de comparar) y ninguna medición de tiempo de respuesta puede servir
+// para adivinar el token letra por letra.
+function timingSafeEqualStrings(a, b) {
+  const hashA = createHash("sha256").update(String(a)).digest();
+  const hashB = createHash("sha256").update(String(b)).digest();
+  return timingSafeEqual(hashA, hashB);
+}
+
+// POST /api/businesses queda cerrada por defecto: hoy el alta de negocio
+// autoadministrado no se usa (el operador da de alta a mano, ver
+// scripts/create-business.mjs) — el botón está oculto en el sitio a
+// propósito (ver Contexto del proyecto.md), pero la ruta HTTP seguía
+// respondiendo para cualquiera que la llamara directo. Sin
+// PROVISION_TOKEN configurado en el entorno, la ruta responde 404 (como
+// si no existiera) en vez de 403 — así no delata ni que la ruta existe.
+// Si en algún momento se quiere reabrir el autoregistro público de
+// verdad, sacar este middleware de la ruta alcanza.
+function requireProvisionToken(req, res, next) {
+  const expected = process.env.PROVISION_TOKEN;
+  if (!expected) return res.status(404).json({ error: "Ruta no encontrada" });
+  const provided = req.get("x-provision-token") || "";
+  if (!timingSafeEqualStrings(provided, expected)) {
+    return res.status(404).json({ error: "Ruta no encontrada" });
+  }
   next();
 }
 
@@ -203,54 +226,16 @@ app.post("/api/login", sameOrigin, loginRateLimit, async (req, res) => {
 // sola operación. Pública a propósito (nadie tiene cuenta todavía en su
 // primer uso) — sameOrigin sigue aplicando para que no se pueda llamar
 // desde cualquier sitio externo.
-app.post("/api/businesses", sameOrigin, businessSignupRateLimit, async (req, res) => {
+app.post("/api/businesses", requireProvisionToken, sameOrigin, businessSignupRateLimit, async (req, res) => {
   const { businessName, slug, email, password } = req.body;
-
-  if (!businessName || !slug || !email || !password) {
-    return res.status(400).json({ error: "businessName, slug, email y password requeridos" });
-  }
-  if (!/^[a-z0-9-]+$/.test(slug)) {
-    return res.status(400).json({ error: "El slug solo puede tener minúsculas, números y guiones" });
-  }
-  if (password.length < 12 || password.length > 256) {
-    return res.status(400).json({ error: "La contraseña debe tener 12-256 caracteres" });
-  }
-
   try {
-    const { data: existing } = await supabaseAdmin.from("businesses").select("id").eq("slug", slug).maybeSingle();
-    if (existing) {
-      return res.status(409).json({ error: "Ese slug ya está en uso, elegí otro" });
-    }
-
-    const { data: business, error: businessError } = await supabaseAdmin
-      .from("businesses")
-      .insert({ name: businessName, slug })
-      .select()
-      .single();
-    if (businessError) throw businessError;
-
-    const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
-      email, password, email_confirm: true,
-    });
-    if (createError) {
-      await supabaseAdmin.from("businesses").delete().eq("id", business.id);
-      if (isEmailAlreadyRegisteredError(createError)) {
-        return res.status(409).json({ error: "El correo ya está registrado" });
-      }
-      throw createError;
-    }
-
-    const { error: updateError } = await supabaseAdmin
-      .from("profiles")
-      .update({ role: "admin", business_id: business.id })
-      .eq("id", newUser.user.id);
-    if (updateError) throw updateError;
-
-    res.status(201).json({
-      business: { id: business.id, slug: business.slug },
-      user: { id: newUser.user.id, email: newUser.user.email },
-    });
+    const result = await createBusiness(supabaseAdmin, { businessName, slug, email, password });
+    res.status(201).json(result);
   } catch (error) {
+    if (error.code === "VALIDATION") return res.status(400).json({ error: error.message });
+    if (error.code === "SLUG_TAKEN" || error.code === "EMAIL_TAKEN") {
+      return res.status(409).json({ error: error.message });
+    }
     console.error("Error creando negocio:", error);
     res.status(500).json({ error: "Error creando el negocio" });
   }

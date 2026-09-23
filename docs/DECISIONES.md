@@ -137,3 +137,36 @@ de cuentas fantasma), no un cierre de agujero de seguridad, porque ya
 no hay ninguno que cerrar ahí.
 
 ---
+
+## Tarea 3 — Alta de negocios protegida
+
+- Lógica de alta extraída a `scripts/lib/provisioning.mjs`
+  (`createBusiness()`, `validateSlug()`, `generateStrongPassword()`,
+  `isEmailAlreadyRegisteredError()`) — la usan tanto `server.js` como
+  `scripts/create-business.mjs`, así los dos caminos validan exactamente
+  lo mismo.
+- `POST /api/businesses` ahora exige el header `x-provision-token`,
+  comparado en tiempo constante (hash sha256 + `timingSafeEqual`, para
+  que largos distintos no rompan la comparación ni deleten nada por
+  timing) contra la variable de entorno `PROVISION_TOKEN`. **Sin esa
+  variable configurada, la ruta responde 404** (no 403) — así no delata
+  ni que la ruta existe. Esto es coherente con lo que ya dice
+  `Contexto del proyecto.md`: el autoregistro público está "escondido a
+  propósito" en la UI; esto lo cierra también del lado del servidor.
+- Slugs reservados (`RESERVED_SLUGS` en el módulo compartido): `api`,
+  `admin`, `login`, `mantenimiento`, `custom-pages`, `icons`, `netlify`,
+  `www`, `robots`, `sitemap`, `favicon`, `static`, `assets`, `public`,
+  `health`, `app`, `styles` — los que colisionan con una carpeta/ruta
+  real del repo, más nombres obvios de sistema.
+- Probado contra 3 casos con negocios `zzz-`: CLI con slug reservado
+  (rechazado), CLI con slug corto (rechazado), y HTTP con los 3 casos
+  de token (ausente → 404, incorrecto → 404, correcto → 201) — los 2
+  negocios de prueba creados durante la verificación se borraron
+  después (negocio + su usuario de Auth), confirmado por relectura.
+- `businessSignupRateLimit` (el limitador en memoria que ya existía) se
+  deja como capa extra detrás del token — no molesta y ya estaba.
+- Pendiente manual: configurar `PROVISION_TOKEN` como variable de
+  entorno en Netlify (ver `PASOS_MANUALES.md` y la Tarea 16 para el
+  `.env.example` actualizado).
+
+---
