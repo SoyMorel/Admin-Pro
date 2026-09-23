@@ -46,6 +46,23 @@ secciones que menciono entre paréntesis.
 
 ---
 
+## Verificar las cabeceras de seguridad después del próximo deploy
+
+No se pudo probar en este entorno (los headers de `netlify.toml` solo
+los aplica la CDN real de Netlify). Después de deployar, correr:
+```
+curl -I https://tu-sitio.netlify.app/
+```
+Y confirmar que aparecen `strict-transport-security`,
+`x-content-type-options`, `referrer-policy`, `permissions-policy` y
+`content-security-policy` en la respuesta. Si algo del panel admin
+deja de funcionar después de este deploy (un botón que no hace nada,
+algo que debería abrirse y no abre), lo primero a sospechar es el CSP
+nuevo — se puede sacar la línea `Content-Security-Policy` de
+`netlify.toml` como solución rápida mientras se investiga.
+
+---
+
 ## GitHub Actions (CI)
 
 - [ ] Ya corre solo en cada push: sintaxis, tests y escaneo de

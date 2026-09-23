@@ -367,6 +367,39 @@ pendiente real, con el diseño ya pensado para la próxima vez.
 
 ---
 
+## Tarea 8 (parcial) — Cabeceras de seguridad
+
+- `netlify.toml`: se agregaron `Strict-Transport-Security` (1 año,
+  `includeSubDomains`, **sin** `preload` — a propósito, para que siga
+  siendo reversible si algún dominio propio de un cliente nuevo todavía
+  no tiene SSL bien verificado; `preload` es mucho más difícil de dar
+  de baja después), `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`,
+  `Permissions-Policy` (deshabilita cámara/micrófono/geolocalización/
+  pagos, que esta app no usa), y un CSP **parcial** — exactamente lo
+  que pedía el pedido original: `frame-ancestors 'none'`, `base-uri
+  'self'`, `object-src 'none'`, `form-action 'self'`, sin tocar
+  `script-src` (el sitio usa `onclick=""` en cientos de botones, un
+  `script-src` estricto rompería el panel entero — deuda documentada a
+  propósito en `docs/RIESGOS_RESIDUALES.md`, no un olvido).
+- Van en `netlify.toml`, no en `server.js`/`helmet`, porque Netlify
+  sirve los archivos estáticos (incluido `index.html`) directo desde su
+  CDN sin pasar por Express — mismo hallazgo que ya se documentó para
+  el `Cache-Control` en una sesión anterior de este mismo hardening.
+- **No se pudo verificar contra un deploy real** (headers de Netlify
+  solo se aplican en su CDN, no corriendo `node server.js` local) —
+  queda un paso de verificación con `curl -I` después del próximo
+  deploy en `docs/PASOS_MANUALES.md`.
+- **El resto de la Tarea 8 no se hizo en esta ronda**: la auditoría de
+  los ~64 usos de `innerHTML` en app.js, el `safeUrl()` para
+  image/photo/logoUrl/gallery/redes, y la validación de
+  `themeColor`/`themeFont` (cliente + CHECK constraints) quedan
+  documentados como pendientes reales en `docs/RIESGOS_RESIDUALES.md`
+  — es un trabajo grande (revisar 64 sitios uno por uno) que no entraba
+  con el tiempo restante de esta ronda sin arriesgar hacerlo mal.
+
+---
+
 ## Tarea 15 (parcial) — `security-check.mjs` y `verify-schema.mjs`
 
 - `scripts/security-check.mjs`: crea 2 negocios descartables

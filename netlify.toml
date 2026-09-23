@@ -72,7 +72,24 @@
 # Todo lo demás (index.html, 404.html, y cualquier página propia de
 # negocio en custom-pages/ el día que exista) — siempre revalidado, para
 # que un cambio publicado desde el panel/CMS se vea al instante.
+#
+# Cabeceras de seguridad (hardening pre-lanzamiento, sep. 2026, ver
+# docs/DECISIONES.md Tarea 8) — van acá y no en server.js/helmet porque
+# Netlify sirve los archivos estáticos (index.html incluido) directo
+# desde su CDN, sin pasar por Express (helmet ya tiene el CSP
+# deshabilitado a propósito ahí, ver server.js).
+#
+# El CSP es PARCIAL a propósito: frame-ancestors/base-uri/object-src/
+# form-action, sin tocar script-src — el sitio usa onclick="" pegado
+# directo en cientos de botones, así que un script-src estricto rompe
+# el panel entero. Queda como deuda documentada (ver
+# docs/RIESGOS_RESIDUALES.md), no es un olvido.
 [[headers]]
   for = "/*"
   [headers.values]
     Cache-Control = "no-cache"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Content-Security-Policy = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"

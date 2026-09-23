@@ -9,6 +9,44 @@ el estado completo.)
 
 ---
 
+## Tarea 8 (resto) — auditoría de `innerHTML`, `safeUrl()`, validación de tema
+
+**Estado**: sin hacer. Solo se aplicaron las cabeceras HTTP (HSTS,
+nosniff, Referrer-Policy, Permissions-Policy, CSP parcial) — ver
+`DECISIONES.md`. Lo que sigue pendiente:
+
+1. **Auditar los ~64 usos de `innerHTML` en `app.js`** — confirmar que
+   todo lo que viene de la base de datos pasa por `escapeHtml()` antes
+   de insertarse en el DOM. La mayoría ya lo hace (patrón establecido
+   en el proyecto), pero no se revisó uno por uno en esta ronda.
+2. **`safeUrl()`**: función nueva que solo acepte URLs `https:` (más un
+   `data:image/...` propio de placeholder, si existe uno) — aplicarla a
+   cada lugar que interpola `image`, `photo`, `logoUrl`, `gallery`, y
+   los links de redes sociales antes de meterlos en un `src=`/`href=`
+   (evita que un admin de un negocio, o alguien que comprometa su
+   cuenta, guarde `javascript:...` en uno de estos campos).
+3. **Validación de `themeColor`/`themeFont`**: regex hex estricto para
+   color (`/^#[0-9a-f]{6}$/i`) del lado del cliente, más un `check
+   constraint` en la migración de `businesses` (`theme_color ~
+   '^#[0-9a-f]{6}$'`); `themeFont` limitado a las claves conocidas de
+   `THEME_FONTS` en app.js, mismo criterio (constraint `check
+   (theme_font is null or theme_font in (...))`).
+
+**Por qué no se hizo**: es un trabajo grande (revisar 64 sitios uno por
+uno con cuidado de no romper el render de ningún negocio) que no
+entraba con el tiempo restante de esta ronda sin arriesgar hacerlo
+superficialmente. El CSP parcial ya aplicado (Tarea 8, parcial) reduce
+algo el impacto de un XSS que sí exista (no puede iframear el sitio en
+otro, no puede mandar un formulario a otro origen), pero no lo
+elimina.
+
+**Impacto real si se deja así**: medio — un admin comprometido de un
+negocio, o un bug de escapeo no detectado, podría inyectar HTML/JS en
+el sitio público de SU PROPIO negocio (no afecta a otros negocios,
+gracias al aislamiento por `business_id` que sí está bien cubierto).
+
+---
+
 ## `team.commission_rate` sigue siendo legible por `anon`
 
 **Estado**: sin resolver. Se intentó y se revirtió — ver
