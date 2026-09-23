@@ -93,3 +93,47 @@ documentado.
   guardadas en la base no cambian.
 
 ---
+
+## Tarea 2 — Registro abierto / `business_id is not null` en policies
+
+Se verificó **contra la base real** (no solo leyendo las migraciones)
+con `select * from pg_policies` cuáles son las policies que están
+REALMENTE activas hoy, tabla por tabla. Resultado: de las ~25 policies
+de escritura/lectura privada que existen, **todas menos una** ya
+comparan `profiles.business_id = <tabla>.business_id` — y esa
+comparación ya es segura ante `NULL` por cómo funciona SQL: `NULL =
+cualquier_cosa` nunca da `TRUE` (ni siquiera `NULL = NULL`), así que un
+perfil sin negocio asignado (`business_id` nulo) no puede matchear
+ninguna fila de ninguna tabla, ya hoy, sin necesitar un `is not null`
+explícito.
+
+La única excepción real era `"photos: staff write"` (Storage) — no
+comparaba contra ningún `business_id`, solo pedía "que exista un
+perfil". Esa es la que se corrigió en la Tarea 1 (migración 0032, con
+`business_id is not null` explícito ahí sí, porque ahí la comparación es
+contra un segmento de texto de una ruta, no otra columna — sí hace
+falta el chequeo explícito en ese caso puntual).
+
+**Decisión: no se reescribieron las ~24 policies de tablas que ya
+estaban bien.** Agregar `and business_id is not null` a cada una sería
+puramente defensivo (no cierra ningún agujero real, porque ya no hay
+ninguno ahí) a cambio de tocar 15+ policies ya correctas y en uso en
+producción — más riesgo de romper algo por una reescritura masiva que
+beneficio real. Se prioriza "no tocar lo que ya funciona bien" sobre
+"agregar la misma palabra en todos lados por prolijidad".
+
+`profiles` en sí mismo solo tiene una policy (`profiles: user reads own
+row`, SELECT de la propia fila) — no hay ninguna policy de
+INSERT/UPDATE/DELETE para `authenticated`, así que ni un usuario
+autoregistrado sin negocio puede escribirse a sí mismo ningún campo
+(business_id, role, lo que sea) — eso solo lo hace `server.js` con la
+service role. Confirma que el registro abierto, aunque quedara
+habilitado, no le da a nadie ningún poder real más allá de tener una
+sesión que no matchea nada.
+
+Sí se deja en `PASOS_MANUALES.md` el paso de desactivar "Allow new
+users to sign up" en el dashboard de Supabase — es higiene (evita spam
+de cuentas fantasma), no un cierre de agujero de seguridad, porque ya
+no hay ninguno que cerrar ahí.
+
+---

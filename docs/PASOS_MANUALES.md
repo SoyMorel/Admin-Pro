@@ -23,3 +23,17 @@ seguridad.**
 ver el resumen final para el estado completo.)
 
 ---
+
+## Pasos en el panel de Supabase (dashboard, no requieren código)
+
+Vas a [supabase.com](https://supabase.com) → tu proyecto → las
+secciones que menciono entre paréntesis.
+
+- [ ] **Desactivar el registro abierto** (Authentication → Providers →
+  Email → apagar "Allow new users to sign up"). Explicación simple: hoy
+  cualquiera podría crear una cuenta de usuario en tu sistema sin pasar
+  por el formulario de "Crear negocio nuevo" — esa cuenta no puede hacer
+  nada (no tiene ningún negocio asignado), pero es higiene sacarle esa
+  puerta a nadie que no la necesite.
+
+---
