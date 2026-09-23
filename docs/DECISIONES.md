@@ -170,3 +170,41 @@ no hay ninguno que cerrar ahí.
   `.env.example` actualizado).
 
 ---
+
+## Tarea 4 — Origen permitido y dominios propios
+
+- `sameOrigin` deja de comparar contra un único `APP_ORIGIN` — hoy con
+  un dominio propio conectado, el login literalmente nunca podía
+  funcionar (el navegador manda `Origin: https://dominio-del-cliente`,
+  nunca iba a coincidir con `APP_ORIGIN`). Ahora es una allowlist:
+  `APP_ORIGIN` + `ALLOWED_ORIGINS` (env, separada por comas) +
+  `https://<custom_domain>` y su variante `www.` de cada fila de
+  `businesses` con dominio propio, cacheada 60 segundos en memoria.
+- Lógica pura extraída a `scripts/lib/origin-allowlist.mjs`
+  (`buildAllowedOriginsSet`, `isOriginAllowed`, `normalizeDomain`) —
+  testeada con `node --test` en `tests/origin-allowlist.test.mjs` (12
+  casos: match exacto, `www.` en cualquiera de los dos sentidos, http
+  vs. https, puerto distinto, subdominio no listado, y 3 variantes de
+  dominio engañoso — `evil-mi-barberia.com`, `mi-barberia.com.evil.com`,
+  `evil-example.com`).
+- **Fail-safe ante error de Supabase**: si la consulta de dominios
+  propios falla (Supabase caído, tarda, lo que sea), NO se cae a
+  "aceptar todo" ni se rechaza a todo el mundo — se sigue usando el set
+  cacheado anterior (que ya tiene los dominios propios válidos
+  conocidos) y se reintenta en 5 segundos en vez de esperar los 60
+  completos. Los estáticos (`APP_ORIGIN`/`ALLOWED_ORIGINS`) no dependen
+  de la base, así que nunca se pierden aunque sea el primer pedido
+  después de un arranque en frío.
+- Probado de punta a punta contra un negocio `zzz-` real con
+  `custom_domain` en la base (creado, probado y borrado): el dominio
+  propio y su variante `www.` pasan el chequeo de origen (llegan hasta
+  el login real, que falla por credenciales — lo esperado), un dominio
+  parecido pero distinto da 403.
+- De paso: se renombró `scripts/test-supabase.mjs` →
+  `scripts/check-supabase-connection.mjs` y se corrigió `npm test` para
+  apuntar a `tests/*.test.mjs` explícito — el runner de Node descubre
+  por nombre cualquier archivo `test-*` de todo el repo, así que sin
+  este ajuste `npm test` ejecutaba ese script de conectividad real
+  contra producción como si fuera un test.
+
+---

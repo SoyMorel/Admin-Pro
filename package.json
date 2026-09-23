@@ -14,7 +14,7 @@
     "db:migrate": "node scripts/run-sql.mjs",
     "db:migrate:all": "node scripts/migrate-all.mjs",
     "db:verify": "node scripts/verify-schema.mjs",
-    "test": "node --test tests/",
+    "test": "node --test \"tests/*.test.mjs\"",
     "create-business": "node scripts/create-business.mjs",
     "add-domain": "node scripts/add-domain.mjs",
     "set-theme": "node scripts/set-theme.mjs",

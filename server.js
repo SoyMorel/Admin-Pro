@@ -7,6 +7,7 @@ import express from "express";
 import helmet from "helmet";
 import { createClient } from "@supabase/supabase-js";
 import { createBusiness, isEmailAlreadyRegisteredError } from "./scripts/lib/provisioning.mjs";
+import { buildAllowedOriginsSet, isOriginAllowed } from "./scripts/lib/origin-allowlist.mjs";
 
 // __dirname solo se usa para servir archivos estáticos en modo servidor
 // real (ver app.listen() más abajo) — en Netlify/Vercel esas rutas ni se
@@ -53,9 +54,48 @@ app.use((req, res, next) => {
   next();
 });
 
-function sameOrigin(req, res, next) {
-  const requestOrigin = req.get("origin");
-  if (requestOrigin !== origin) return res.status(403).json({ error: "Origen no permitido" });
+// Antes comparaba contra un único APP_ORIGIN — eso rechazaba el login
+// desde el dominio propio ya conectado de cualquier cliente (nunca
+// entraba en la comparación). Ahora es una allowlist: APP_ORIGIN +
+// ALLOWED_ORIGINS (env, separada por comas, para otros orígenes fijos
+// que hagan falta) + "https://<custom_domain>" y su variante "www." de
+// cada negocio en la base — con caché en memoria de 60 segundos, para
+// no consultar la base en cada pedido.
+const ORIGIN_CACHE_MS = 60_000;
+let originsCache = {
+  expiresAt: 0,
+  set: buildAllowedOriginsSet({ appOrigin: origin, allowedOriginsEnv: process.env.ALLOWED_ORIGINS, customDomains: [] }),
+};
+
+async function refreshAllowedOrigins() {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("businesses")
+      .select("custom_domain")
+      .not("custom_domain", "is", null);
+    if (error) throw error;
+    originsCache = {
+      expiresAt: Date.now() + ORIGIN_CACHE_MS,
+      set: buildAllowedOriginsSet({
+        appOrigin: origin,
+        allowedOriginsEnv: process.env.ALLOWED_ORIGINS,
+        customDomains: (data || []).map((r) => r.custom_domain),
+      }),
+    };
+  } catch (err) {
+    console.error("No se pudo refrescar la lista de dominios propios, se sigue usando la anterior:", err.message);
+    // No se pisa el set ya cacheado (puede tener dominios propios
+    // válidos de antes) — solo se reintenta pronto en vez de esperar
+    // los 60s completos.
+    originsCache.expiresAt = Date.now() + 5000;
+  }
+}
+
+async function sameOrigin(req, res, next) {
+  if (Date.now() >= originsCache.expiresAt) await refreshAllowedOrigins();
+  if (!isOriginAllowed(req.get("origin"), originsCache.set)) {
+    return res.status(403).json({ error: "Origen no permitido" });
+  }
   next();
 }
 

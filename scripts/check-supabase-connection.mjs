@@ -1,4 +1,12 @@
-// scripts/test-supabase.mjs
+// scripts/check-supabase-connection.mjs
+//
+// Renombrado durante el hardening de sep. 2026 (era test-supabase.mjs):
+// el runner de tests de Node (node --test) descubre por nombre
+// cualquier archivo que empiece con "test-" en todo el proyecto, y este
+// script no es un test — es un chequeo manual con efectos reales
+// (se conecta a Supabase de producción). Con el nombre viejo, corría
+// por accidente cada vez que alguien ejecutaba "node --test" sin el
+// glob explícito de tests/*.test.mjs.
 import "dotenv/config";
 import { createClient } from "@supabase/supabase-js";
 
