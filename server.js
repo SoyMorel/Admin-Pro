@@ -651,6 +651,21 @@ app.post("/api/public/bookings", sameOrigin, async (req, res) => {
   }
 });
 
+// GET /api/health — para monitoreo externo (UptimeRobot, Netlify
+// alerts, lo que sea). Sin datos sensibles: solo confirma que el
+// servidor puede hablar con Supabase. Sin autenticación a propósito
+// (un monitor externo no tiene ni debería tener credenciales).
+app.get("/api/health", async (req, res) => {
+  try {
+    const { error } = await supabaseAdmin.from("businesses").select("id").limit(1);
+    if (error) throw error;
+    res.json({ status: "ok" });
+  } catch (error) {
+    console.error("Health check falló:", error.message);
+    res.status(503).json({ status: "error" });
+  }
+});
+
 // ============================================================
 // RUTAS PÚBLICAS
 // ============================================================

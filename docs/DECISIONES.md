@@ -339,3 +339,30 @@ pendiente real, con el diseño ya pensado para la próxima vez.
   validación server-side extra con el tiempo disponible.
 
 ---
+
+## Tarea 14 (parcial) — Operación
+
+- `GET /api/health` (server.js): sin autenticación (un monitor externo
+  no tiene credenciales), sin datos sensibles — confirma que el
+  servidor puede consultar Supabase, nada más.
+- `scripts/add-domain.mjs`: guarda `businesses.custom_domain`
+  (normalizado — sin protocolo, sin `www.`, sin barra final) y muestra
+  los 2 pasos manuales en lenguaje simple (DNS en el proveedor del
+  dominio + agregar el dominio en Netlify para el certificado SSL).
+  Probado contra un negocio `zzz-` (creado y borrado después).
+- Logs sin datos personales: revisado explícitamente en los puntos
+  nuevos de esta ronda (login, rate limiter, honeypot, reserva pública)
+  — ninguno loguea contraseña, token, ni la clave completa del
+  limitador (que trae IP+correo). **No se hizo una auditoría completa
+  de los `console.error` preexistentes** en las demás rutas (alta de
+  usuario, cambio de rol, etc.) — varios loguean el objeto `error`
+  completo de Supabase, que en algún caso puede traer un correo
+  electrónico dentro del mensaje. Severidad baja (son logs del
+  servidor, no algo público), documentado como pendiente menor en
+  `docs/RIESGOS_RESIDUALES.md` en vez de reescribir cada catch sin
+  poder revisarlos todos con el tiempo disponible.
+- No se construyó ningún interruptor interno de "suspender negocio" —
+  tal como pide el pedido original, se respeta que la suspensión se
+  maneja repuntando el DNS del cliente a `mantenimiento/` a mano.
+
+---
