@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # gitleaks necesita el historial completo, no solo el último commit
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Chequeo de sintaxis (server.js / app.js)
+        run: npm run audit
+
+      - name: Tests unitarios
+        run: npm test
+
+      - name: Escaneo de secretos (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # security-check.mjs necesita credenciales reales de Supabase
+  # (SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE,
+  # SUPABASE_DB_URL) y crea/borra negocios de prueba contra la base
+  # real — a propósito NO corre acá solo, sin que alguien decida
+  # a mano darle esos secrets al repo (Settings -> Secrets and
+  # variables -> Actions). Mientras no estén configurados, este job
+  # se salta solo (no falla el CI) en vez de romper cada push. Ver
+  # docs/PASOS_MANUALES.md.
+  security-check:
+    runs-on: ubuntu-latest
+    if: ${{ vars.SECURITY_CHECK_ENABLED == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run security-check
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

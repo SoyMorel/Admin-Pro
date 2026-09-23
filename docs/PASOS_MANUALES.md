@@ -46,6 +46,25 @@ secciones que menciono entre paréntesis.
 
 ---
 
+## GitHub Actions (CI)
+
+- [ ] Ya corre solo en cada push: sintaxis, tests y escaneo de
+  secretos (gitleaks) — sin nada que configurar.
+- [ ] **Opcional**: para que `npm run security-check` también corra
+  en cada push (crea y borra negocios `zzz-` de prueba contra la base
+  real de Supabase), hay que hacer 2 cosas en GitHub → Settings del
+  repo:
+  1. Settings → Secrets and variables → Actions → Secrets: agregar
+     `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE`,
+     `SUPABASE_DB_URL` (los mismos valores que tenés en tu `.env`).
+  2. Settings → Secrets and variables → Actions → Variables: agregar
+     `SECURITY_CHECK_ENABLED` = `true`.
+  Sin este paso, ese chequeo simplemente no corre en CI — no rompe
+  nada, se queda como algo que corrés vos a mano cuando quieras
+  (`npm run security-check`).
+
+---
+
 ## Turnstile (captcha invisible de Cloudflare) para el formulario de reserva
 
 Opcional pero recomendado — sin esto, el formulario de reserva sigue
