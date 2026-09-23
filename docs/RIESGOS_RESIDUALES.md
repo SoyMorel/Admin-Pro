@@ -47,6 +47,80 @@ gracias al aislamiento por `business_id` que sí está bien cubierto).
 
 ---
 
+## Tarea 9 — Fechas en UTC / zona horaria por negocio: no se hizo
+
+**Estado**: sin empezar.
+
+Todo el sistema arma sus claves de fecha con `.toISOString().slice(0,
+10)` (`fmtDateKey` en app.js y sus ~10 usos: dashboard, ventas, agenda,
+walk-ins), que calcula la fecha en UTC, no en la zona horaria real del
+negocio. Para un negocio en Argentina (UTC-3), esto se nota cerca de la
+medianoche: un turno cargado a las 21:30 hora local todavía cae del
+lado equivocado de la fecha en algunos cálculos según cómo interprete
+el navegador de quien lo carga.
+
+**Cómo resolverlo, la próxima vez**:
+1. Columna `timezone` en `businesses` (default
+   `'America/Argentina/Buenos_Aires'`) — migración aditiva simple.
+2. Un helper que formatee usando `Intl.DateTimeFormat` con esa zona
+   horaria en vez de `toISOString()` crudo, y reemplazar los ~10 usos
+   de `fmtDateKey`/cálculos de "hoy" por él.
+3. Tests para el caso límite: 21:30-23:59 hora local (que cruza a "otro
+   día" en UTC) y el último día del mes (para los reportes mensuales de
+   ventas/comisiones).
+
+**Por qué no se hizo**: toca ~10 lugares distintos del código con
+cálculos de fecha ya delicados (turnos, comisiones, dashboard) — se
+priorizaron las tareas de aislamiento entre negocios (1-7) por sobre
+esta, que es un bug de precisión, no un agujero de seguridad.
+
+**Impacto real**: bajo-medio, solo cerca de la medianoche, y solo para
+negocios que ya están en un huso horario distinto de UTC (todos, si son
+de Argentina).
+
+## Tarea 10 — Tema por marca ampliado: no se hizo
+
+**Estado**: sin empezar. Sigue funcionando el sistema actual (un solo
+acento `theme_color` + `theme_font`, sin paleta completa, sin
+`scripts/set-theme.mjs`, sin chequeo de contraste WCAG). Ver
+`Contexto del proyecto.md`, sección 4, para cómo funciona hoy y por qué
+el operador decidió no construirle pantalla en el panel.
+
+**Por qué no se hizo**: es una feature grande (columna jsonb nueva,
+derivación de tonos, chequeo de contraste, script CLI nuevo) sin
+relación con seguridad — quedó fuera del alcance priorizado de esta
+ronda de hardening.
+
+## Tarea 11 (resto) — SEO dinámico por negocio: no se hizo
+
+**Estado**: solo se hizo `robots.txt` (ver Tarea 13 en
+`DECISIONES.md`). El resto — `document.title`/description/Open Graph
+por negocio, y la Netlify Edge Function para que WhatsApp/Instagram
+(que no ejecutan JS) vean el título/imagen correctos al compartir un
+link — no se hizo.
+
+**Por qué no se hizo**: la Edge Function es una pieza de infraestructura
+nueva (no solo código de la app) que requeriría probarse contra un
+deploy real de Netlify, algo que no se pudo hacer en este entorno (ver
+Tarea 8, mismo motivo para las cabeceras HTTP).
+
+## Tarea 12 — Recordatorios de mañana: no se hizo
+
+**Estado**: sin empezar. No se agregó el bloque "Recordatorios de
+mañana" en la agenda ni la columna `reminded_at` en `bookings`.
+
+**Cómo resolverlo, la próxima vez**: es chico y acotado — una migración
+aditiva (`alter table bookings add column if not exists reminded_at
+timestamptz`), una consulta que filtre turnos de mañana sin
+`reminded_at`, y reusar `sendReminder()`/el patrón de
+`sendConfirmation()` que ya existen en app.js para el link de wa.me.
+
+**Por qué no se hizo**: quedó al final de la lista de prioridad (no es
+un tema de seguridad ni de aislamiento entre negocios) y no alcanzó el
+tiempo de esta ronda.
+
+---
+
 ## `team.commission_rate` sigue siendo legible por `anon`
 
 **Estado**: sin resolver. Se intentó y se revirtió — ver

@@ -100,3 +100,74 @@ funcionando igual, solo que sin esta capa extra contra bots.
   cuando tengas la Site Key en la mano.
 
 ---
+
+## Checklist final antes de lanzar de verdad
+
+En el orden en que tiene más sentido hacerlos:
+
+### 1. Variables de entorno nuevas en Netlify (Site settings → Environment variables)
+
+- [ ] `PROVISION_TOKEN` — generá uno vos mismo, largo y al azar (por
+  ejemplo corriendo `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+  en tu terminal) y guardalo en un lugar seguro — sin esto, la ruta de
+  alta de negocio autoadministrada sigue cerrada (lo cual está bien:
+  vos das de alta negocios con `npm run create-business`, no hace
+  falta esta variable para eso).
+- [ ] `NODE_ENV` = `production`
+- [ ] `APP_ORIGIN` = la URL real de tu sitio (ej.
+  `https://studioreservas.com`, con `https://`)
+- [ ] `ALLOWED_ORIGINS` — normalmente podés dejarlo vacío (los dominios
+  propios de cada negocio se toman solos de la base de datos).
+- [ ] `TURNSTILE_SECRET` / `TURNSTILE_SITE_KEY` — solo si hiciste el
+  paso de Turnstile de más arriba.
+
+### 2. Plan pago de Supabase
+
+- [ ] Si vas a tener las ~50 barberías activas a la vez, el plan
+  gratis de Supabase no alcanza (límites de conexiones, tamaño de
+  base, ancho de banda). Pasate al plan Pro desde el dashboard de
+  Supabase → Settings → Billing, antes de que el uso real lo obligue de
+  urgencia.
+
+### 3. SMTP propio (para que los mails de invitación de usuarios y de
+   recuperación de contraseña no cansen el límite gratis de Supabase)
+
+- [ ] Crear cuenta en [Resend](https://resend.com) o
+  [SendGrid](https://sendgrid.com) (los dos tienen plan gratis chico).
+- [ ] Verificar tu propio dominio ahí (agrega unos registros DNS,
+  similar a lo de "Conectar dominio propio" de más abajo).
+- [ ] Supabase Dashboard → Project Settings → Auth → SMTP Settings →
+  cargar los datos que te da Resend/SendGrid.
+
+### 4. Rotar credenciales (buena práctica antes de un lanzamiento real,
+   ya que estas se manejaron/probaron mucho durante el desarrollo)
+
+- [ ] Supabase Dashboard → Settings → API → "Reset" en Service Role
+  Key → actualizar `SUPABASE_SERVICE_ROLE` en Netlify.
+- [ ] Supabase Dashboard → Settings → Database → "Reset database
+  password" → actualizar `SUPABASE_DB_URL` en tu `.env` local (para
+  seguir pudiendo correr migraciones) — **ojo**: esto no se guarda en
+  Netlify normalmente (Netlify no necesita `SUPABASE_DB_URL`, solo tu
+  máquina para migraciones).
+
+### 5. Alertas y monitoreo
+
+- [ ] Netlify → Site settings → Notifications → activar alertas de
+  deploy fallido (por mail).
+- [ ] Supabase Dashboard → Settings → alertas de uso (para que te
+  avise antes de pegarle a un límite del plan).
+- [ ] Monitoreo externo de `/api/health` (por ejemplo
+  [UptimeRobot](https://uptimerobot.com), gratis) — apuntalo a
+  `https://tu-sitio.com/api/health` y que te avise por mail/WhatsApp si
+  deja de responder `{"status":"ok"}`.
+
+### 6. Probar una restauración del backup
+
+- [ ] Correr `npm run db:backup` una vez ya en producción, y confirmar
+  a mano que el JSON de `backups/<fecha>/` tiene datos reales de
+  negocio-1 (no solo que el script no tiró error). No hace falta
+  restaurarlo de verdad contra la base real para probarlo — alcanza
+  con abrir 1-2 de los archivos y confirmar que los datos tienen
+  sentido.
+
+---
