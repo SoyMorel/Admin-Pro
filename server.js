@@ -459,6 +459,199 @@ app.delete("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireA
 });
 
 // ============================================================
+// RESERVA PÚBLICA SEGURA
+// ============================================================
+//
+// Antes, el formulario de reserva insertaba directo en "bookings" desde
+// el navegador con la clave anon (policy "bookings: public insert") —
+// cualquiera podía mandar el precio y la duración que quisiera (el
+// navegador es territorio del visitante, no del negocio), sin límite de
+// cuántas reservas por teléfono, sin captcha, sin honeypot. Esta ruta
+// reemplaza ese insert directo: valida todo del lado del servidor y
+// solo usa como "verdad" lo que ya está guardado en la base (precio y
+// duración salen de "services", nunca del pedido).
+//
+// La migración que le saca a "anon" el permiso de insertar directo es
+// RESTRICTIVA y separada (0036) — hasta que ese revoke se aplique
+// (después del deploy de este endpoint + el cambio de app.js que lo
+// usa), las dos formas de reservar conviven sin problema.
+
+const BOOKING_MAX_DAYS_AHEAD = 90; // ventana razonable, ajustable acá
+const MAX_PENDING_BOOKINGS_PER_PHONE_PER_DAY = 3;
+
+function isValidBookingTime(t) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || ""));
+}
+function isValidClientName(name) {
+  return typeof name === "string" && name.trim().length >= 2 && name.trim().length <= 80;
+}
+function isValidClientPhone(phone) {
+  return typeof phone === "string" && /^[0-9+\-\s()]{6,20}$/.test(phone.trim());
+}
+
+// Sin TURNSTILE_SECRET configurado, se sigue sin captcha (aviso en el
+// log, no error) — así el formulario de reserva no se rompe en ningún
+// negocio mientras no se configure. Con la variable puesta, un token
+// ausente o inválido rechaza la reserva.
+async function verifyTurnstile(token, ip) {
+  if (!process.env.TURNSTILE_SECRET) return { ok: true, checked: false };
+  if (!token) return { ok: false, checked: true };
+  try {
+    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ secret: process.env.TURNSTILE_SECRET, response: token, remoteip: ip }),
+    });
+    const data = await response.json();
+    return { ok: Boolean(data.success), checked: true };
+  } catch (err) {
+    console.error("Error verificando Turnstile:", err.message);
+    return { ok: false, checked: true }; // fail-closed: sin poder verificar, no se confía
+  }
+}
+
+app.post("/api/public/bookings", sameOrigin, async (req, res) => {
+  const {
+    businessId, serviceId, professional, date, time,
+    clientName, clientPhone, turnstileToken,
+    website, // honeypot — un campo que ningún humano llena
+  } = req.body || {};
+
+  if (website) {
+    // Se responde como si hubiera funcionado, sin crear nada — no le
+    // da a un bot la señal de "te detecté" para que no ajuste su script.
+    console.warn(`Honeypot de reserva pública activado desde ${req.ip}`);
+    return res.status(201).json({ id: null });
+  }
+
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!businessId || !UUID_RE.test(businessId) || !serviceId || !date || !time || !clientName || !clientPhone) {
+    return res.status(400).json({ error: "Faltan datos de la reserva" });
+  }
+  if (!isValidClientName(clientName)) return res.status(400).json({ error: "Nombre inválido" });
+  if (!isValidClientPhone(clientPhone)) return res.status(400).json({ error: "Teléfono inválido" });
+  if (!isValidBookingTime(time)) return res.status(400).json({ error: "Horario inválido" });
+
+  // Fail-CLOSED acá, a diferencia de login/alta de negocio (Tarea 5):
+  // esta es la única ruta pública sin ningún otro freno de identidad —
+  // si no se puede consultar el limitador, es más seguro rechazar el
+  // pedido que dejar pasar reservas sin ninguna protección.
+  const rateOk = await checkRateLimit(`booking:${req.ip}`, 10, 60);
+  if (rateOk !== true) {
+    return res.status(429).json({ error: "Demasiadas reservas seguidas, esperá un momento" });
+  }
+
+  const turnstile = await verifyTurnstile(turnstileToken, req.ip);
+  if (!turnstile.checked) {
+    console.warn("TURNSTILE_SECRET no configurado — reserva pública sin captcha");
+  }
+  if (turnstile.checked && !turnstile.ok) {
+    return res.status(400).json({ error: "No se pudo verificar que sos una persona, recargá la página e intentá de nuevo" });
+  }
+
+  try {
+    const { data: business } = await supabaseAdmin.from("businesses").select("id").eq("id", businessId).maybeSingle();
+    if (!business) return res.status(404).json({ error: "Negocio no encontrado" });
+
+    const { data: service } = await supabaseAdmin
+      .from("services")
+      .select("id, title, category, price, duration")
+      .eq("id", serviceId)
+      .eq("business_id", business.id)
+      .maybeSingle();
+    if (!service) return res.status(400).json({ error: "Servicio no válido" });
+    const duration = service.duration >= 5 && service.duration <= 480 ? service.duration : 30;
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const bookingDate = new Date(`${date}T00:00:00`);
+    if (Number.isNaN(bookingDate.getTime()) || bookingDate < today) {
+      return res.status(400).json({ error: "Fecha inválida" });
+    }
+    const maxDate = new Date(today);
+    maxDate.setDate(maxDate.getDate() + BOOKING_MAX_DAYS_AHEAD);
+    if (bookingDate > maxDate) {
+      return res.status(400).json({ error: "Esa fecha está demasiado lejos, elegí una más cercana" });
+    }
+    if (bookingDate.getTime() === today.getTime()) {
+      const nowHHMM = new Date().toTimeString().slice(0, 5);
+      if (time <= nowHHMM) return res.status(400).json({ error: "Ese horario ya pasó" });
+    }
+
+    let finalProfessional = professional && professional !== "Cualquiera disponible" ? String(professional) : null;
+    if (finalProfessional) {
+      const { data: teamMember } = await supabaseAdmin
+        .from("team")
+        .select("id, service_ids")
+        .eq("business_id", business.id)
+        .eq("name", finalProfessional)
+        .maybeSingle();
+      if (!teamMember) return res.status(400).json({ error: "Profesional no válido" });
+      if (teamMember.service_ids?.length && !teamMember.service_ids.includes(service.id)) {
+        return res.status(400).json({ error: "Ese profesional no hace ese servicio" });
+      }
+    } else {
+      const { data: allTeam } = await supabaseAdmin.from("team").select("name, service_ids").eq("business_id", business.id);
+      const qualified = (allTeam || [])
+        .filter((t) => !t.service_ids?.length || t.service_ids.includes(service.id))
+        .map((t) => t.name);
+      if (!qualified.length) return res.status(400).json({ error: "No hay profesionales disponibles para ese servicio" });
+      finalProfessional = qualified[Math.floor(Math.random() * qualified.length)];
+      // Si el elegido al azar tiene un conflicto de horario, el
+      // constraint de la base (bookings_no_overlap) lo rechaza igual
+      // que si lo hubiera elegido el visitante — se maneja más abajo.
+    }
+
+    const { count: pendingCount } = await supabaseAdmin
+      .from("bookings")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", business.id)
+      .eq("client_phone", clientPhone.trim())
+      .eq("date", date)
+      .eq("status", "pendiente");
+    if ((pendingCount || 0) >= MAX_PENDING_BOOKINGS_PER_PHONE_PER_DAY) {
+      return res.status(429).json({ error: "Ya tenés reservas pendientes para ese día" });
+    }
+
+    const { data: booking, error: insertError } = await supabaseAdmin
+      .from("bookings")
+      .insert({
+        business_id: business.id,
+        service_id: service.id,
+        service_title: service.title,
+        category: service.category,
+        price: service.price,
+        duration,
+        date,
+        time,
+        professional: finalProfessional,
+        client_name: clientName.trim().slice(0, 80),
+        client_phone: clientPhone.trim().slice(0, 20),
+        status: "pendiente",
+        type: "client",
+      })
+      .select("id")
+      .single();
+
+    if (insertError) {
+      // 23P01 = exclusion_violation — bookings_no_overlap (migración
+      // 0011/0020) ya frena, a nivel de base, dos reservas superpuestas
+      // para el mismo profesional aunque lleguen casi al mismo tiempo.
+      // No hace falta un índice único nuevo: este ya cumple esa función.
+      if (insertError.code === "23P01") {
+        return res.status(409).json({ error: "Ese horario se acaba de ocupar, elegí otro" });
+      }
+      throw insertError;
+    }
+
+    res.status(201).json({ id: booking.id });
+  } catch (error) {
+    console.error("Error creando reserva pública:", error.message);
+    res.status(500).json({ error: "No se pudo completar la reserva, intentá de nuevo" });
+  }
+});
+
+// ============================================================
 // RUTAS PÚBLICAS
 // ============================================================
 

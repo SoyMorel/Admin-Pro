@@ -1,0 +1,21 @@
+-- 0035_bookings_public_insert_revoke.sql
+--
+-- APLICAR DESPUÉS DEL DEPLOY
+--
+-- RESTRICTIVA — revoca un permiso que el código VIEJO en producción
+-- todavía usa hoy (insertar reservas directo desde el navegador, con
+-- la clave anon). No aplicar hasta que el deploy con el app.js nuevo
+-- (confirmBooking() llama a POST /api/public/bookings en vez de
+-- insertar directo) ya esté online — si se aplica antes, NINGÚN
+-- negocio puede recibir reservas nuevas hasta que el deploy llegue.
+-- Ver docs/PASOS_MANUALES.md para el orden exacto.
+--
+-- Hallazgo del hardening pre-lanzamiento (sep. 2026, ver
+-- docs/DECISIONES.md, Tarea 6): "bookings: public insert" dejaba
+-- insertar cualquier fila que cumpliera "status = pendiente and type =
+-- client" — el precio, la duración, el profesional, todo lo demás lo
+-- decidía el navegador del visitante, sin que el servidor lo revisara
+-- nunca. El endpoint nuevo (server.js) hace esa validación completa
+-- usando la service role, así que ya no hace falta que anon pueda
+-- insertar acá directo.
+drop policy if exists "bookings: public insert" on public.bookings;

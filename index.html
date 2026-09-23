@@ -321,6 +321,17 @@
             <label>Teléfono (WhatsApp)</label>
             <input type="tel" id="client-phone" placeholder="Ej: 1122334455" />
           </div>
+          <!-- Honeypot anti-bots: campo real invisible para una persona
+               (fuera de la pantalla, no display:none — algunos bots
+               saltean ese caso a propósito), pero que un bot que llena
+               formularios sin mirar sí va a completar. Si llega con
+               algo adentro, el servidor responde como si la reserva
+               hubiera funcionado, sin crear nada (ver server.js,
+               POST /api/public/bookings). -->
+          <div style="position: absolute; left: -9999px" aria-hidden="true">
+            <label for="booking-website">No completar este campo</label>
+            <input type="text" id="booking-website" name="website" tabindex="-1" autocomplete="off" />
+          </div>
           <div class="summary-box" id="booking-summary"></div>
           <div class="modal-nav">
             <button class="btn btn-ghost btn-block" onclick="goStep(2)">

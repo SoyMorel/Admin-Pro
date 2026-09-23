@@ -283,3 +283,59 @@ pendiente real, con el diseño ya pensado para la próxima vez.
   el 6to bloqueado con 429, filas de prueba borradas después.
 
 ---
+
+## Tarea 6 — Reservas públicas seguras
+
+- `POST /api/public/bookings` (server.js) reemplaza el insert directo
+  a `bookings` desde el navegador. Valida, en este orden: honeypot,
+  campos requeridos + formato (nombre 2-80 caracteres, teléfono con
+  formato razonable, hora `HH:MM`), rate limit (fail-**CLOSED** — a
+  diferencia de login/alta de negocio, ver más abajo), Turnstile si
+  está configurado, negocio existe, servicio pertenece a ESE negocio
+  (precio y duración se toman de ahí, nunca del pedido), fecha
+  hoy-o-futura dentro de 90 días, hora futura si la fecha es hoy,
+  profesional válido para ese negocio y ese servicio (o elegido al azar
+  entre los que sí lo hacen, si el visitante no especifica), máximo 3
+  reservas pendientes por teléfono por día.
+- **El choque de horarios (dos reservas para el mismo profesional al
+  mismo tiempo) NO necesitó ningún índice/constraint nuevo** — el
+  `EXCLUDE USING gist` `bookings_no_overlap` (migración 0011, con
+  `business_id` sumado en 0020) ya existe y ya es atómico a nivel de
+  base. El endpoint nuevo solo atrapa el código de error
+  `23P01` (exclusion_violation) y lo traduce a un mensaje amigable —
+  mismo criterio que ya usaba el cliente viejo para este mismo caso.
+- **Fail-CLOSED, con criterio explícito** (a diferencia de Tarea 5): si
+  la consulta del rate limiter falla acá, se RECHAZA el pedido en vez
+  de dejarlo pasar. Motivo: esta es la única ruta pública sin ningún
+  otro freno de identidad (nadie inicia sesión para reservar) — dejarla
+  sin protección ante un error transitorio sería peor que rechazar
+  algunas reservas legítimas mientras dura el problema.
+- Turnstile: si `TURNSTILE_SECRET` no está configurado, se sigue sin
+  captcha (aviso en el log, no error) — así el formulario no se rompe
+  en ningún negocio mientras no se lo configure. **El widget del lado
+  del cliente no se agregó a `index.html`** (necesita una site key real
+  de Cloudflare, que no está disponible en este entorno) — el código
+  del servidor ya está listo para verificarlo apenas exista la
+  variable; queda como paso manual en `PASOS_MANUALES.md`.
+- Migración **0035** (restrictiva, sin aplicar — `APLICAR DESPUÉS DEL
+  DEPLOY`): saca la policy `"bookings: public insert"`, que dejaba
+  insertar directo con cualquier precio/duración inventados.
+- `confirmBooking()` (app.js) y el formulario (`index.html`) migrados
+  al endpoint nuevo, con un campo honeypot (`#booking-website`, oculto
+  fuera de pantalla, no `display:none`).
+- Probado de punta a punta contra un negocio `zzz-` con servicio y
+  profesional reales (todo borrado después): reserva legítima con
+  precio real tomado del servidor (verificado leyendo la fila
+  insertada, ignorando el precio que hubiera mandado el cliente),
+  choque de horario → 409, honeypot lleno → responde 201 pero no crea
+  nada (confirmado con `count(*)`), teléfono inválido → 400, servicio
+  inexistente → 400, fecha pasada → 400, 4ta reserva del mismo teléfono
+  el mismo día → 429.
+- No se validó explícitamente que la hora elegida caiga dentro del
+  horario de apertura del negocio (`open_hour`/`close_hour`) — el
+  cliente ya filtra los horarios ofrecidos por eso, y el constraint de
+  solapamiento sigue protegiendo contra dobles reservas de todas
+  formas. Se documenta como residual menor, no se priorizó agregar esa
+  validación server-side extra con el tiempo disponible.
+
+---

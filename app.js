@@ -1115,25 +1115,35 @@ async function confirmBooking() {
     }
     professional = free[Math.floor(Math.random() * free.length)];
   }
-  const b = await sbInsert("bookings", {
-    service_id: bookingDraft.serviceId,
-    service_title: bookingDraft.serviceTitle,
-    category: bookingDraft.category,
-    price: bookingDraft.price,
-    duration: bookingDraft.duration || 30,
-    date: bookingDraft.date,
-    time: bookingDraft.time,
-    professional,
-    client_name: name,
-    client_phone: phone,
-    status: "pendiente",
-  }, false);
-  if (!b) {
-    toast(
-      lastSbInsertErrorCode === "23P01"
-        ? "Ese horario se acaba de ocupar, elegí otro"
-        : "No se pudo completar la reserva, intentá de nuevo",
-    );
+  // Antes insertaba directo en "bookings" con la clave anon — ahora pasa
+  // por el servidor (POST /api/public/bookings, ver server.js), que es
+  // quien decide el precio/duración real (de "services", no de lo que
+  // mande el navegador) y revalida todo lo demás.
+  let response;
+  try {
+    response = await fetch("/api/public/bookings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        businessId: currentBusinessId,
+        serviceId: bookingDraft.serviceId,
+        professional,
+        date: bookingDraft.date,
+        time: bookingDraft.time,
+        clientName: name,
+        clientPhone: phone,
+        website: document.getElementById("booking-website")?.value || "",
+        turnstileToken: window.turnstileResponse || undefined,
+      }),
+    });
+  } catch {
+    toast("No se pudo completar la reserva, intentá de nuevo");
+    goStep(2);
+    return;
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    toast(body.error || "No se pudo completar la reserva, intentá de nuevo");
     goStep(2);
     return;
   }

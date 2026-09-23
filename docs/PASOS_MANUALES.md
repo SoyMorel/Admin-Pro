@@ -18,6 +18,14 @@ seguridad.**
    ```
    npm run db:migrate -- supabase/migrations/0032_photos_storage_isolation.sql
    ```
+2. **`0035_bookings_public_insert_revoke.sql`** — hasta que el código
+   nuevo (formulario de reserva llamando a `POST
+   /api/public/bookings`) esté online, esta migración deja a TODOS los
+   negocios sin poder recibir reservas nuevas. Por eso primero el
+   deploy, después esto.
+   ```
+   npm run db:migrate -- supabase/migrations/0035_bookings_public_insert_revoke.sql
+   ```
 
 (Este documento se va completando a medida que se resuelve cada tarea —
 ver el resumen final para el estado completo.)
@@ -35,5 +43,24 @@ secciones que menciono entre paréntesis.
   por el formulario de "Crear negocio nuevo" — esa cuenta no puede hacer
   nada (no tiene ningún negocio asignado), pero es higiene sacarle esa
   puerta a nadie que no la necesite.
+
+---
+
+## Turnstile (captcha invisible de Cloudflare) para el formulario de reserva
+
+Opcional pero recomendado — sin esto, el formulario de reserva sigue
+funcionando igual, solo que sin esta capa extra contra bots.
+
+- [ ] Crear una cuenta gratis en [Cloudflare](https://dash.cloudflare.com)
+  (no hace falta tener el dominio en Cloudflare para usar Turnstile).
+- [ ] Turnstile → Add site → elegir "Invisible" — te da dos claves: una
+  "Site Key" (pública) y una "Secret Key" (privada).
+- [ ] Configurar `TURNSTILE_SECRET` en Netlify con la Secret Key.
+- [ ] **Falta un paso de código** que no se hizo en esta ronda: agregar
+  el widget de Turnstile al HTML del formulario de reserva con la Site
+  Key (ver `docs/DECISIONES.md`, Tarea 6) — sin ese paso, aunque
+  configures `TURNSTILE_SECRET`, el formulario nunca va a mandar un
+  token válido y las reservas van a empezar a fallar. Pedíselo a la IA
+  cuando tengas la Site Key en la mano.
 
 ---
