@@ -21,7 +21,10 @@ const dist = path.join(root, "dist");
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 
-const files = ["index.html", "app.js", "styles.css", "404.html"];
+const files = [
+  "index.html", "app.js", "styles.css", "404.html",
+  "privacidad.html", "terminos.html", "robots.txt",
+];
 const dirs = ["Icons", "custom-pages"];
 
 for (const file of files) {
@@ -31,8 +34,19 @@ for (const file of files) {
 }
 for (const dir of dirs) {
   const src = path.join(root, dir);
-  if (existsSync(src)) cpSync(src, path.join(dist, dir), { recursive: true });
-  else console.warn(`(aviso) no se encontró la carpeta ${dir}, se omite`);
+  if (!existsSync(src)) {
+    console.warn(`(aviso) no se encontró la carpeta ${dir}, se omite`);
+    continue;
+  }
+  // Filtra los .md: custom-pages/ tiene README.md y notas internas para
+  // quien arma una página nueva (ver custom-pages/README.md) — no son
+  // contenido para el sitio público, y antes de este cambio se
+  // publicaban tal cual (cualquiera podía pedir
+  // /custom-pages/README.md en el sitio en vivo).
+  cpSync(src, path.join(dist, dir), {
+    recursive: true,
+    filter: (srcPath) => !srcPath.endsWith(".md"),
+  });
 }
 
 // Versiona las referencias a app.js/styles.css con "?v=<commit>" para que

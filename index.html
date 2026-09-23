@@ -243,7 +243,9 @@
         <div class="container footer-row">
           <span class="muted"
             >© <span id="footer-year"></span> <span id="footer-brand"></span> ·
-            Todos los derechos reservados</span
+            Todos los derechos reservados ·
+            <a href="/privacidad.html" target="_blank" rel="noopener">Privacidad</a> ·
+            <a href="/terminos.html" target="_blank" rel="noopener">Términos</a></span
           >
           <a href="#admin" class="admin-link" onclick="goAdmin()"
             >Panel administrador</a
@@ -333,6 +335,14 @@
             <input type="text" id="booking-website" name="website" tabindex="-1" autocomplete="off" />
           </div>
           <div class="summary-box" id="booking-summary"></div>
+          <label class="checkbox-field">
+            <input type="checkbox" id="booking-consent" />
+            <span
+              >Acepto la
+              <a href="/privacidad.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">política de privacidad</a>
+              para que usen mis datos y así gestionar mi turno</span
+            >
+          </label>
           <div class="modal-nav">
             <button class="btn btn-ghost btn-block" onclick="goStep(2)">
               Atrás

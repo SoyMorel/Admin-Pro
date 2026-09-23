@@ -400,6 +400,46 @@ pendiente real, con el diseño ya pensado para la próxima vez.
 
 ---
 
+## Tarea 13 — Legal (borradores)
+
+- `privacidad.html` y `terminos.html`: páginas borrador con el aviso
+  "borrador: revisar con un abogado" bien visible arriba de todo.
+  `privacidad.html` cubre lo que pide la Ley 25.326: qué datos se
+  guardan, para qué, el negocio como **responsable del tratamiento** y
+  la plataforma como **encargado**, derechos de acceso/rectificación/
+  actualización/supresión y cómo ejercerlos, mención de la AAIP como
+  órgano de control. Varios campos quedan marcados `[completar]`
+  a propósito (fecha, plazo de retención exacto) — depende de cada
+  negocio/decisión de producto, no algo que se pueda inventar acá.
+- Linkeadas en el footer público (`index.html`) y agregadas a
+  `scripts/build-static.mjs` para que se publiquen en `dist/`.
+- Checkbox obligatorio de consentimiento en el formulario de reserva
+  (`#booking-consent`) — `confirmBooking()` (app.js) corta con un toast
+  si no está tildado, mismo criterio que la validación de
+  nombre/teléfono que ya existía ahí. Es solo del lado del cliente
+  (igual que esas otras validaciones) — no se agregó un chequeo
+  server-side de esto en `POST /api/public/bookings`, ya que no era lo
+  que pedía la tarea.
+- `docs/TERMINOS_OPERADOR_NEGOCIO.md`: texto base interno (no se
+  publica en el sitio) para el acuerdo entre el operador y cada negocio
+  — cobro, baja, qué pasa con los datos al dejar de pagar. Con
+  varios `[completar]` porque son decisiones de negocio (montos,
+  plazos) que no me correspondía inventar.
+- De paso, arreglado un hallazgo menor en `build-static.mjs`: la
+  carpeta `custom-pages/` se copiaba entera a `dist/`, incluidos sus
+  `.md` internos (`README.md`, `Prompt nueva pagina.md`) — quedaban
+  descargables por cualquiera en el sitio en vivo
+  (`/custom-pages/README.md`). Ahora se filtran al copiar. Verificado
+  con un build local: `dist/custom-pages/` queda vacía (hoy no hay
+  ningún negocio con página propia).
+- También se agregó `robots.txt` (pedido en la Tarea 11, se hizo acá de
+  paso ya que se estaba tocando el mismo script de build): permite
+  todo salvo `/api/` y `/mantenimiento/`. El resto de la Tarea 11 (SEO
+  dinámico por negocio, Edge Function para Open Graph) no se hizo — ver
+  `docs/RIESGOS_RESIDUALES.md`.
+
+---
+
 ## Tarea 15 (parcial) — `security-check.mjs` y `verify-schema.mjs`
 
 - `scripts/security-check.mjs`: crea 2 negocios descartables

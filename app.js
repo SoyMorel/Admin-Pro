@@ -1098,6 +1098,10 @@ async function confirmBooking() {
     toast("Completá tu nombre y teléfono");
     return;
   }
+  if (!document.getElementById("booking-consent").checked) {
+    toast("Tenés que aceptar la política de privacidad para reservar");
+    return;
+  }
   let professional = bookingDraft.professional;
   if (!professional || professional === "Cualquiera disponible") {
     const slots = await getAvailableSlots(
