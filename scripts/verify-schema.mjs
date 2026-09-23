@@ -72,17 +72,43 @@ async function main() {
     console.log("\n=== RLS STATUS ===");
     rls.rows.forEach((r) => console.log(`  ${r.table_name}: ${r.rls_enabled ? "ENABLED" : "DISABLED"}`));
 
+    // schemaname IN ('public', 'storage'): storage.objects vive en su
+    // propio esquema — las policies del bucket "photos" (aislamiento
+    // por negocio, hardening sep. 2026) quedaban afuera de este reporte
+    // si solo se miraba "public".
     const policies = await client.query(`
-      SELECT tablename, policyname, cmd, roles, qual, with_check
-      FROM pg_policies WHERE schemaname = 'public' ORDER BY tablename, policyname;
+      SELECT schemaname, tablename, policyname, cmd, roles, qual, with_check
+      FROM pg_policies WHERE schemaname IN ('public', 'storage') ORDER BY schemaname, tablename, policyname;
     `);
-    console.log("\n=== POLICIES ===");
+    console.log("\n=== POLICIES (public + storage) ===");
     if (policies.rows.length === 0) console.log("  (none defined)");
     policies.rows.forEach((p) => {
-      console.log(`  ${p.tablename}.${p.policyname} (${p.cmd}) roles=${p.roles}`);
+      console.log(`  ${p.schemaname}.${p.tablename}.${p.policyname} (${p.cmd}) roles=${p.roles}`);
       console.log(`    using: ${truncate(p.qual) || "(none)"}`);
       console.log(`    with_check: ${truncate(p.with_check) || "(none)"}`);
     });
+
+    // Funciones propias de public (no built-ins ni de extensiones) con
+    // quién puede ejecutarlas — check_rate_limit en particular debe
+    // salir SIN anon/authenticated en la lista (ver docs/DECISIONES.md,
+    // Tarea 5, el bug real que esto hubiera detectado antes).
+    const functions = await client.query(`
+      SELECT p.proname AS name,
+        (SELECT string_agg(grantee, ', ') FROM information_schema.role_routine_grants g
+         WHERE g.specific_name = p.proname || '_' || p.oid AND g.privilege_type = 'EXECUTE') AS grantees
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'public' AND p.prokind = 'f'
+        -- Sin las funciones que vinieron con una extensión (btree_gist,
+        -- etc.) — son ruido, no algo que este proyecto haya definido.
+        AND NOT EXISTS (
+          SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e'
+        )
+      ORDER BY p.proname;
+    `);
+    console.log("\n=== FUNCIONES (public) — quién puede ejecutarlas ===");
+    if (functions.rows.length === 0) console.log("  (none defined)");
+    functions.rows.forEach((f) => console.log(`  ${f.name}: ${f.grantees || "(sin grants explícitos)"}`));
 
     const triggers = await client.query(`
       SELECT tgname, relname FROM pg_trigger

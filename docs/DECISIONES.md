@@ -366,3 +366,34 @@ pendiente real, con el diseño ya pensado para la próxima vez.
   maneja repuntando el DNS del cliente a `mantenimiento/` a mano.
 
 ---
+
+## Tarea 15 (parcial) — `security-check.mjs` y `verify-schema.mjs`
+
+- `scripts/security-check.mjs`: crea 2 negocios descartables
+  (`zzz-security-a`/`b`, con servicio/turno/equipo de prueba y sesión
+  real vía Auth), corre 6 chequeos, y los limpia por completo al final
+  (`finally`, corre incluso si algún chequeo tira una excepción).
+  Cada chequeo reporta `PASS`, `FAIL`, o `PENDIENTE` (para lo que
+  depende de una migración restrictiva todavía sin aplicar — así el
+  script no miente diciendo "FAIL" sobre algo que a propósito no está
+  activo todavía). Corrida real contra la base: **2 PASS** (bookings ya
+  aisladas entre negocios, hoy), **1 FAIL real** (`commission_rate`,
+  Tarea 7 pendiente — documentado, no un bug del script), **3
+  PENDIENTE** (Storage y el insert directo de bookings, esperando las
+  migraciones 0032/0035 después del deploy).
+- **El script termina con código de salida 1 mientras exista el FAIL
+  real de `commission_rate`** — a propósito: si se engancha a CI (Tarea
+  15, GitHub Actions), CI va a quedar en rojo hasta que se resuelva esa
+  tarea. Se considera correcto (una alarma visible es mejor que
+  silenciarla), no un error de esta ronda.
+- `scripts/verify-schema.mjs` actualizado: el reporte de policies solo
+  miraba `schemaname = 'public'`, así que las policies nuevas de
+  Storage (`storage.objects`, esquema `storage`) quedaban afuera —
+  ahora mira `public` y `storage`. Se agregó también una sección de
+  funciones propias con sus permisos de ejecución (filtrando las que
+  vienen de extensiones, como `btree_gist`, que son ruido) — confirma
+  en un vistazo que `check_rate_limit` solo lo puede ejecutar
+  `service_role`, exactamente el bug que se encontró a mano en la
+  Tarea 5.
+
+---
