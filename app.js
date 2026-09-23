@@ -2559,8 +2559,15 @@ async function deleteClosure(id) {
 // que hacía lentísima cualquier consulta que trajera varias fotos a la
 // vez. Las columnas siguen siendo texto: solo cambia qué texto guardan.
 const PHOTOS_BUCKET = "photos";
+// Carpeta = business_id: aísla los archivos de cada negocio dentro del
+// mismo bucket compartido — hardening de septiembre 2026, ver
+// docs/DECISIONES.md. Las policies nuevas de Storage exigen que el
+// primer segmento de la ruta coincida con el business_id del perfil que
+// escribe, así que subir sin esta carpeta empieza a fallar apenas se
+// aplique la migración restrictiva correspondiente (después del deploy
+// de este cambio, nunca antes).
 async function uploadPhoto(blob) {
-  const path = `${crypto.randomUUID()}.jpg`;
+  const path = `${currentBusinessId}/${crypto.randomUUID()}.jpg`;
   const { error } = await supabaseClient.storage
     .from(PHOTOS_BUCKET)
     .upload(path, blob, { contentType: "image/jpeg" });

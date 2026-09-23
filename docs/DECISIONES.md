@@ -54,3 +54,42 @@ deploy del código nuevo, y ahí sí, migración por migración, en el orden
 documentado.
 
 ---
+
+## Tarea 1 — Aislamiento de Storage por negocio
+
+- `uploadPhoto()` (app.js) ahora sube a `<business_id>/<uuid>.jpg` en vez
+  de `<uuid>.jpg` plano. Este cambio de código es seguro de desplegar ya
+  mismo: la policy vieja de Storage no mira la carpeta, así que subir
+  dentro de una subcarpeta sigue funcionando igual con el código de
+  producción actual.
+- Migración **0031** (aditiva, ya aplicada): `file_size_limit` de 2MB y
+  `allowed_mime_types` jpeg/png en el bucket `photos`, como backstop del
+  lado del servidor del mismo límite que ya exigía `validateImageFile()`
+  del lado del cliente.
+- Migración **0032** (restrictiva, sin aplicar — `APLICAR DESPUÉS DEL
+  DEPLOY`): reemplaza la policy `"photos: staff write"` (cualquier
+  usuario con perfil, sin mirar negocio ni carpeta) por 3 policies
+  (insert/update/delete) que exigen admin del negocio Y que la primera
+  carpeta de la ruta coincida con su `business_id`.
+- **Decisión con impacto de producto, no solo de seguridad**: el pedido
+  original dice explícitamente "con business_id no nulo y rol admin" —
+  se implementó literal. Efecto real: un usuario con rol `employee` deja
+  de poder subir/cambiar fotos (servicios, equipo, productos, portfolio,
+  galería, logo) una vez aplicada la migración 0032. Hoy (antes de este
+  cambio) cualquier usuario logueado podía hacerlo — no hay ningún
+  chequeo de rol en la UI para estas acciones (solo 4 lugares de
+  `app.js` chequean `userRole === "admin"`, todos en la pestaña
+  Usuarios). Si algún negocio tiene empleados que suben fotos de
+  servicios/equipo como parte de su trabajo normal, van a dejar de poder
+  hacerlo apenas se aplique 0032. **Si eso no es lo que se quiere**, la
+  corrección es sacar la línea `and role = 'admin'` de las 3 policies de
+  0032 (deja `business_id` como único filtro) antes de aplicarla — no se
+  tocó nada más de ese archivo para que ese cambio, si hace falta, sea
+  un diff de una sola línea.
+- Los archivos viejos (subidos sin carpeta) siguen legibles pero quedan
+  inmutables para todos los tenants — ninguna policy nueva los cubre
+  para escribir/borrar, ya que ningún business_id real coincide con "sin
+  carpeta". No hace falta migrarlos: siguen funcionando porque las URLs
+  guardadas en la base no cambian.
+
+---
