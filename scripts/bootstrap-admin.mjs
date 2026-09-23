@@ -18,8 +18,8 @@ if (!supabaseUrl || !supabaseServiceRole) {
   process.exit(1);
 }
 
-if (!bootstrapEmail || !bootstrapPassword || bootstrapPassword.length < 8) {
-  console.error("❌ ADMIN_BOOTSTRAP_EMAIL y ADMIN_BOOTSTRAP_PASSWORD (mín 8 caracteres) son requeridos en .env");
+if (!bootstrapEmail || !bootstrapPassword || bootstrapPassword.length < 12) {
+  console.error("❌ ADMIN_BOOTSTRAP_EMAIL y ADMIN_BOOTSTRAP_PASSWORD (mín 12 caracteres) son requeridos en .env");
   process.exit(1);
 }
 

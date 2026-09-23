@@ -186,18 +186,30 @@ público y panel admin)
 
 ## 9. Pendientes reales para el lanzamiento
 
-1. **Desplegar la app** — hoy no está subida a ningún lado (Vercel,
-   Netlify, Render, etc.), todo corre local + contra la base real de
-   Supabase.
-2. **Conectar dominios propios** por cliente — manual, uno por uno.
+1. **Desplegar la app** — ✅ ya está en Netlify (deploy automático al
+   pushear a `main`), sirviendo `dist/` (armado por
+   `scripts/build-static.mjs`) + `server.js` como función serverless.
+2. **Conectar dominios propios** por cliente — manual, uno por uno (ver
+   `npm run add-domain` y `docs/PASOS_MANUALES.md`).
 3. **Elegir el plan pago de Supabase** cuando el uso real lo justifique
    (el gratis alcanza para pilotos chicos, no para las 50 barberías
-   activas a la vez).
+   activas a la vez) — ver `docs/PASOS_MANUALES.md`.
 4. **CSP** — deferred a propósito, ver sección 5.
 5. Página "Estamos trabajando para mejorar" — ya armada en la carpeta
    `mantenimiento/`, para cuando un cliente deje de pagar (el operador
    repuntará manualmente el dominio de ese cliente a esta página, en vez
    de un interruptor dentro del sistema).
+6. **Hardening pre-lanzamiento (sep. 2026)** — ronda completa de
+   seguridad orientada a "que ningún negocio pueda ver ni tocar datos
+   de otro" (más allá del aislamiento de base que ya existía): Storage
+   aislado por negocio, rate limiting real en Postgres (el anterior en
+   memoria no servía en Netlify serverless), reservas públicas
+   validadas del lado del servidor (precio/duración ya no los decide el
+   navegador), alta de negocios protegida con token, origen permitido
+   con soporte de dominios propios. Detalle completo, con el porqué de
+   cada decisión, en `docs/DECISIONES.md`; lo que quedó pendiente a
+   propósito en `docs/RIESGOS_RESIDUALES.md`; los pasos manuales
+   (algunos ya hechos, otros esperando) en `docs/PASOS_MANUALES.md`.
 
 ## 10. Sobre mí (el dueño del proyecto)
 
