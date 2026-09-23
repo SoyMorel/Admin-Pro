@@ -208,3 +208,31 @@ no hay ninguno que cerrar ahí.
   contra producción como si fuera un test.
 
 ---
+
+## Tarea 7 (parcial) — `team.commission_rate` expuesto a anon: intento revertido
+
+Se intentó cerrar esto con un `GRANT`/`REVOKE` de columnas (dejar a
+`anon` leer `team` pero sin la columna `commission_rate`) y **se aplicó
+por un momento contra la base real**. Se detectó enseguida que rompía
+la sección pública "Equipo" del sitio para cualquier visitante: Postgres
+no proyecta solo las columnas permitidas cuando el pedido es
+`select("*")` (lo que usa `sbList()`/`getTeam()` en TODOS sus ~11
+lugares de uso, públicos y de admin por igual) — si falta el permiso de
+UNA sola columna, deniega el `SELECT` completo. **Se revirtió de
+inmediato** (`grant select on team to anon` sin restricción de
+columnas) y se verificó con una consulta real desde el cliente anon que
+`team` volvía a responder normal. Ventana de impacto: menos de 2
+minutos, en horario sin verificación de tráfico real — se documenta
+igual por disciplina, no porque haya evidencia de que afectó a un
+visitante real.
+
+**Por qué no se reintentó de otra forma en esta ronda**: la solución
+correcta requiere separar `getTeam()` en una versión pública (sin
+`commission_rate`) y una para admin (completa, usada solo en
+`renderCommissions`/formulario de equipo) — un cambio que toca los 11
+call-sites de `getTeam()` con cuidado de no romper ninguno, más su
+propio ciclo de prueba. Se prefirió no forzarlo con el tiempo restante
+de esta ronda: queda documentado en `RIESGOS_RESIDUALES.md` como
+pendiente real, con el diseño ya pensado para la próxima vez.
+
+---
