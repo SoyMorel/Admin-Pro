@@ -11,9 +11,12 @@
 //
 // Uso: node scripts/build-static.mjs
 
+import "dotenv/config";
 import { cpSync, rmSync, mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createClient } from "@supabase/supabase-js";
+import { listCustomPageSlugs, buildCustomPageRedirects, versionAssetRefs } from "./lib/custom-pages.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dist = path.join(root, "dist");
@@ -65,5 +68,32 @@ for (const htmlFile of ["index.html", "404.html"]) {
     .replace('src="/app.js"', `src="/app.js?v=${version}"`);
   writeFileSync(distPath, html);
 }
+
+// Páginas propias por negocio: versiona sus referencias a app.js/CSS y
+// genera dist/_redirects para que Netlify las sirva (ver
+// scripts/lib/custom-pages.mjs). Los dominios propios se leen de la base;
+// si no se puede (sin variables de entorno, Supabase caído), se publica
+// igual con las rutas por slug y se avisa — un dominio propio con página
+// propia mostraría la plantilla compartida hasta el próximo deploy.
+const customSlugs = listCustomPageSlugs(path.join(root, "custom-pages"));
+for (const slug of customSlugs) {
+  const distPath = path.join(dist, "custom-pages", slug, "index.html");
+  writeFileSync(distPath, versionAssetRefs(readFileSync(distPath, "utf8"), version, slug));
+}
+const domainsBySlug = {};
+if (customSlugs.length) {
+  try {
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) throw new Error("faltan SUPABASE_URL/SUPABASE_ANON_KEY");
+    const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
+    const { data, error } = await sb.from("businesses").select("slug, custom_domain").in("slug", customSlugs);
+    if (error) throw error;
+    for (const b of data) if (b.custom_domain) domainsBySlug[b.slug] = b.custom_domain;
+  } catch (err) {
+    console.warn(`(aviso) no se pudieron leer los dominios propios (${err.message}) — solo rutas por slug`);
+  }
+}
+const redirects = buildCustomPageRedirects(customSlugs, domainsBySlug);
+if (redirects) writeFileSync(path.join(dist, "_redirects"), redirects);
+if (customSlugs.length) console.log(`páginas propias: ${customSlugs.join(", ")}`);
 
 console.log(`✅ dist/ armada con: ${[...files, ...dirs].join(", ")} (versión de caché: ${version})`);

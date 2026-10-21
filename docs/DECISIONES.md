@@ -508,3 +508,36 @@ pendiente real, con el diseño ya pensado para la próxima vez.
   default).
 - No se cambió el formato de ningún dato guardado: siguen siendo
   `YYYY-MM-DD`.
+
+## Páginas propias (`custom-pages/`) en Netlify — no funcionaban
+
+- **Hallazgo**: en Netlify, cualquier ruta sin archivo cae en la regla
+  `/* -> /index.html` de `netlify.toml`, servida por la CDN sin pasar
+  por `server.js`. La elección de página propia (`resolveSlugForRequest`
+  + `custom-pages/<slug>/index.html`) solo corría en local: en
+  producción un negocio con página propia veía la plantilla compartida.
+  Segundo problema: la página propia pide `/app.js` sin `?v=`, y
+  `/app.js` se cachea un año como `immutable` — después de un deploy,
+  sus visitantes seguirían con el motor viejo.
+- **Arreglo, todo en el build** (`scripts/lib/custom-pages.mjs`, usado
+  por `build-static.mjs`): por cada `custom-pages/<slug>/index.html` se
+  versionan sus referencias a `/app.js` y CSS, y se genera
+  `dist/_redirects` con `/<slug>` y `/<slug>/*` → su página (200). Si el
+  negocio tiene dominio propio (leído de la base con la clave anon), se
+  agrega la misma regla para `https://dominio/*` y su `www.`. Netlify
+  procesa `_redirects` antes que `netlify.toml`, y las reglas 200 sin
+  `!` no pisan archivos que existen (`/app.js`, `/Icons/…`).
+- **Descartado**: mandar todas las páginas por la función de Netlify
+  (server.js). Funcionaría, pero cada visita pasaría por el servidor —
+  más lento (arranque en frío) y sin la CDN, justo lo contrario de B3.
+- **Costo de este enfoque**: el dominio propio de un negocio con página
+  propia se toma en el build. `npm run add-domain` avisa que hay que
+  hacer "Trigger deploy" en ese caso. Si el build no puede leer la base,
+  publica igual con las rutas por slug y deja un aviso en el log.
+- **Pendiente para B4b caso 3**: cuando se revoque el `select` directo de
+  `businesses` para anon, este build tiene que pasar a usar el RPC nuevo
+  (o la service role en el build).
+- No se pudo probar contra Netlify real en este entorno (no hay ninguna
+  página propia publicada); sí se probó el build con una página
+  descartable `zzz-demo` y tests unitarios de las reglas. Cómo probarlo
+  en el deploy real: ver `PASOS_MANUALES.md`.

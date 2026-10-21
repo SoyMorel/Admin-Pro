@@ -43,6 +43,18 @@ ver el resumen final para el estado completo.)
 
 ---
 
+## Primera página propia (custom-pages/) — cómo confirmar que anda en Netlify
+
+Cuando subas la primera carpeta `custom-pages/<slug>/` y Netlify publique:
+1. Abrí `https://tu-sitio.netlify.app/<slug>` — tiene que verse el diseño
+   propio, no la plantilla compartida.
+2. En Netlify → Deploys → el último → "Deploy log": tiene que decir
+   `páginas propias: <slug>`.
+3. Si el negocio tiene dominio propio: abrirlo y confirmar lo mismo. Si
+   conectaste el dominio DESPUÉS del último deploy, primero "Trigger deploy".
+
+---
+
 ## Pasos en el panel de Supabase (dashboard, no requieren código)
 
 Vas a [supabase.com](https://supabase.com) → tu proyecto → las

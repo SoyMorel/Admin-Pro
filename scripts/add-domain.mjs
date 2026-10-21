@@ -7,6 +7,7 @@
 //
 // Uso: npm run add-domain -- --slug mi-barberia --domain mibarberia.com
 import "dotenv/config";
+import { existsSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE) {
@@ -68,3 +69,11 @@ console.log(`   "${cleanDomain}" → Netlify se encarga solo de pedir el certifi
 console.log(`   SSL (candadito) una vez que el DNS del paso 1 ya esté apuntando bien.\n`);
 console.log(`Cuando los dos pasos estén hechos, "${cleanDomain}" va a mostrar directo`);
 console.log(`el sitio de "${business.name}", sin que el visitante vea la URL de Netlify.`);
+// Las reglas que sirven una página propia en su dominio se arman en el
+// build (ver scripts/lib/custom-pages.mjs): sin un deploy nuevo, el
+// dominio mostraría la plantilla compartida.
+if (existsSync(`custom-pages/${business.slug}/index.html`)) {
+  console.log(`\n3) ESTE NEGOCIO TIENE PÁGINA PROPIA (custom-pages/${business.slug}/):`);
+  console.log(`   Netlify → Deploys → "Trigger deploy" → "Deploy site", para que el`);
+  console.log(`   dominio nuevo muestre su página propia y no la plantilla compartida.`);
+}
