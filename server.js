@@ -8,6 +8,7 @@ import helmet from "helmet";
 import { createClient } from "@supabase/supabase-js";
 import { createBusiness, isEmailAlreadyRegisteredError } from "./scripts/lib/provisioning.mjs";
 import { buildAllowedOriginsSet, isOriginAllowed } from "./scripts/lib/origin-allowlist.mjs";
+import { dateKeyInTz, timeInTz, addDaysToKey } from "./scripts/lib/dates.mjs";
 
 // __dirname solo se usa para servir archivos estáticos en modo servidor
 // real (ver app.listen() más abajo) — en Netlify/Vercel esas rutas ni se
@@ -550,7 +551,7 @@ app.post("/api/public/bookings", sameOrigin, async (req, res) => {
   }
 
   try {
-    const { data: business } = await supabaseAdmin.from("businesses").select("id").eq("id", businessId).maybeSingle();
+    const { data: business } = await supabaseAdmin.from("businesses").select("id, timezone").eq("id", businessId).maybeSingle();
     if (!business) return res.status(404).json({ error: "Negocio no encontrado" });
 
     const { data: service } = await supabaseAdmin
@@ -562,20 +563,20 @@ app.post("/api/public/bookings", sameOrigin, async (req, res) => {
     if (!service) return res.status(400).json({ error: "Servicio no válido" });
     const duration = service.duration >= 5 && service.duration <= 480 ? service.duration : 30;
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const bookingDate = new Date(`${date}T00:00:00`);
-    if (Number.isNaN(bookingDate.getTime()) || bookingDate < today) {
+    // "Hoy" y "ahora" en la zona del negocio: el servidor de Netlify corre
+    // en UTC, así que antes, de 21 a 24 hs de Argentina, una reserva para
+    // esa misma noche se rechazaba como "Fecha inválida".
+    const now = new Date();
+    const today = dateKeyInTz(now, business.timezone);
+    const bookingDate = new Date(`${date}T12:00:00Z`);
+    if (Number.isNaN(bookingDate.getTime()) || bookingDate.toISOString().slice(0, 10) !== date || date < today) {
       return res.status(400).json({ error: "Fecha inválida" });
     }
-    const maxDate = new Date(today);
-    maxDate.setDate(maxDate.getDate() + BOOKING_MAX_DAYS_AHEAD);
-    if (bookingDate > maxDate) {
+    if (date > addDaysToKey(today, BOOKING_MAX_DAYS_AHEAD)) {
       return res.status(400).json({ error: "Esa fecha está demasiado lejos, elegí una más cercana" });
     }
-    if (bookingDate.getTime() === today.getTime()) {
-      const nowHHMM = new Date().toTimeString().slice(0, 5);
-      if (time <= nowHHMM) return res.status(400).json({ error: "Ese horario ya pasó" });
+    if (date === today && time <= timeInTz(now, business.timezone)) {
+      return res.status(400).json({ error: "Ese horario ya pasó" });
     }
 
     let finalProfessional = professional && professional !== "Cualquiera disponible" ? String(professional) : null;

@@ -43,6 +43,68 @@ function clearPageCache() {
   pageCache.clear();
 }
 
+// <fechas-zona-horaria>
+// "Hoy" y "ahora" en la zona horaria del negocio, no en UTC: con
+// toISOString(), entre las 21:00 y las 23:59 de Argentina ya era "mañana".
+// Las fechas siguen guardándose como 'YYYY-MM-DD' (un día de calendario,
+// sin hora); para hacer cuentas con ellas (sumar días, armar la semana)
+// se usa el mediodía UTC de ese día, que es el mismo día de calendario en
+// cualquier zona entre UTC-11 y UTC+11 — así esas cuentas no dependen del
+// reloj de la computadora de quien mira.
+const DEFAULT_TIMEZONE = "America/Argentina/Buenos_Aires";
+const tzFormatters = new Map();
+function tzFormatter(tz) {
+  let f = tzFormatters.get(tz);
+  if (!f) {
+    try {
+      f = new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      });
+    } catch {
+      // Zona inválida guardada en la base: se usa la default en vez de romper.
+      f = tzFormatter(DEFAULT_TIMEZONE);
+    }
+    tzFormatters.set(tz, f);
+  }
+  return f;
+}
+function partsInTz(date, tz) {
+  const p = {};
+  for (const { type, value } of tzFormatter(tz || DEFAULT_TIMEZONE).formatToParts(date)) p[type] = value;
+  return p;
+}
+function dateKeyInTz(date, tz) {
+  const p = partsInTz(date, tz);
+  return `${p.year}-${p.month}-${p.day}`;
+}
+function timeInTz(date, tz) {
+  const p = partsInTz(date, tz);
+  return `${p.hour}:${p.minute}`;
+}
+function keyToDate(key) {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12));
+}
+function addDaysToKey(key, n) {
+  const d = keyToDate(key);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function monthBoundsOfKey(key) {
+  const [y, m] = key.split("-").map(Number);
+  return { from: `${key.slice(0, 7)}-01`, to: new Date(Date.UTC(y, m, 0, 12)).toISOString().slice(0, 10) };
+}
+// </fechas-zona-horaria>
+// Zona del negocio que muestra/administra esta pestaña — la carga getConfig().
+let businessTimezone = DEFAULT_TIMEZONE;
+function todayKey() {
+  return dateKeyInTz(new Date(), businessTimezone);
+}
+function nowTimeKey() {
+  return timeInTz(new Date(), businessTimezone);
+}
+
 // Multi-tenant: qué negocio está mostrando/administrando esta pestaña.
 // En el sitio público se resuelve por el primer segmento de la URL (el
 // "slug" del negocio, ej. tuapp.com/barberia1); en el panel admin, por el
@@ -234,6 +296,12 @@ const getConfig = () => {
         console.error("Error leyendo businesses:", error.message);
         pageCache.delete(cacheKey);
         return {};
+      }
+      // La agenda arrancó en "hoy" con la zona default — si el negocio usa
+      // otra, se recalcula una sola vez con la suya.
+      if (data.timezone && data.timezone !== businessTimezone) {
+        businessTimezone = data.timezone;
+        agendaDate = keyToDate(todayKey());
       }
       return {
         name: data.name, whatsapp: data.whatsapp, heroTitle: data.hero_title, heroDesc: data.hero_desc,
@@ -629,7 +697,7 @@ async function renderPublic() {
   applyBusinessTheme(cfg);
   renderNavBrand(cfg);
   document.getElementById("footer-brand").textContent = cfg.name || "Studio";
-  document.getElementById("footer-year").textContent = new Date().getFullYear();
+  document.getElementById("footer-year").textContent = todayKey().slice(0, 4);
   document.getElementById("hero-title").innerHTML = cfg.heroTitle || "";
   document.getElementById("hero-desc").textContent = cfg.heroDesc || "";
   // Las fotos de la galería del panel (Landing > Datos del negocio) se
@@ -1015,7 +1083,7 @@ function goStep(n) {
 async function renderStep2() {
   bookingDraft.time = null;
   const date = document.getElementById("pick-date"),
-    today = fmtDateKey(new Date());
+    today = todayKey();
   if (!date.value) {
     date.value = today;
     date.min = today;
@@ -1049,6 +1117,15 @@ async function renderTimeGrid() {
     bookingDraft.duration || 30,
     bookingDraft.qualifiedProfessionals || (await getProfessionalNames()),
   );
+  // Hoy: los horarios que ya pasaron (en la zona del negocio) se muestran
+  // tachados — mismo criterio que POST /api/public/bookings, que los
+  // rechaza con "Ese horario ya pasó".
+  if (dateVal === todayKey()) {
+    const nowTime = nowTimeKey();
+    slots.forEach((s) => {
+      if (s.time <= nowTime) s.available = false;
+    });
+  }
   grid.innerHTML = slots
     .map(
       (s) =>
@@ -1457,7 +1534,7 @@ async function showAdminShell() {
   }
 }
 async function renderMyTurnosToday() {
-  const today = fmtDateKey(new Date());
+  const today = todayKey();
   const mine = (await getBookings()).filter(
     (b) =>
       b.date === today &&
@@ -1637,10 +1714,8 @@ function loadChartJs() {
   });
   return chartJsPromise;
 }
-function monthBounds(d = new Date()) {
-  const from = new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
-  const to = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10);
-  return { from, to };
+function monthBounds() {
+  return monthBoundsOfKey(todayKey());
 }
 // Por defecto el reporte es el mes actual completo, pero el admin puede
 // elegir cualquier rango de fechas (ej: del 15 al 30 de cada mes) — los
@@ -1673,7 +1748,7 @@ async function renderDashboard() {
     rangeBookings = valid.filter((b) => b.date >= from && b.date <= to),
     rangeAll = bs.filter((b) => b.date >= from && b.date <= to),
     revenue = rangeBookings.reduce((a, b) => a + Number(b.price), 0),
-    today = fmtDateKey(new Date());
+    today = todayKey();
   document.getElementById("kpi-revenue").textContent =
     fmtPrice(revenue);
   document.getElementById("kpi-today").textContent = bs.filter(
@@ -1764,8 +1839,8 @@ async function renderDashboardCharts(valid, rangeBookings, from, to) {
   }
   const labels = [],
     data = [];
-  const fromDate = new Date(from + "T00:00:00"),
-    toDate = new Date(to + "T00:00:00");
+  const fromDate = keyToDate(from),
+    toDate = keyToDate(to);
   // Antes: por cada día del rango se recorría TODO "valid" de nuevo con
   // .filter() — O(días × reservas). Se agrupa una sola vez en un mapa
   // {fecha: total} y el loop solo hace una lectura por día.
@@ -1773,9 +1848,9 @@ async function renderDashboardCharts(valid, rangeBookings, from, to) {
     acc[b.date] = (acc[b.date] || 0) + Number(b.price);
     return acc;
   }, {});
-  for (let d = new Date(fromDate); d <= toDate; d.setDate(d.getDate() + 1)) {
+  for (let d = new Date(fromDate); d <= toDate; d.setUTCDate(d.getUTCDate() + 1)) {
     const key = d.toISOString().slice(0, 10);
-    labels.push(d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" }));
+    labels.push(d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", timeZone: "UTC" }));
     data.push(revenueByDate[key] || 0);
   }
   if (chartRevenue) chartRevenue.destroy();
@@ -1874,7 +1949,8 @@ function selectStatus(id, key) {
 let turnoFilter = "todos";
 let turnoView = "lista";
 let barberoFilter = "todos";
-let agendaDate = new Date();
+// Siempre un día de calendario a mediodía UTC (ver keyToDate), nunca "ahora".
+let agendaDate = keyToDate(todayKey());
 
 function setTurnoFilter(f) {
   turnoFilter = f;
@@ -1911,23 +1987,25 @@ function setTurnoView(v) {
   renderTurnos();
 }
 function shiftAgendaDate(delta) {
-  agendaDate.setDate(agendaDate.getDate() + delta * (turnoView === "semana" ? 7 : 1));
+  agendaDate.setUTCDate(agendaDate.getUTCDate() + delta * (turnoView === "semana" ? 7 : 1));
   renderTurnos();
 }
 function goToToday() {
-  agendaDate = new Date();
+  agendaDate = keyToDate(todayKey());
   renderTurnos();
 }
+// Solo para días de calendario armados con keyToDate (mediodía UTC) —
+// para "hoy" usar todayKey(), que respeta la zona horaria del negocio.
 function fmtDateKey(d) {
   return d.toISOString().slice(0, 10);
 }
 function getWeekDates(date) {
   const d = new Date(date);
-  const day = d.getDay();
-  d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
+  const day = d.getUTCDay();
+  d.setUTCDate(d.getUTCDate() + (day === 0 ? -6 : 1 - day));
   return Array.from({ length: 7 }, (_, i) => {
     const x = new Date(d);
-    x.setDate(d.getDate() + i);
+    x.setUTCDate(d.getUTCDate() + i);
     return x;
   });
 }
@@ -1987,7 +2065,7 @@ async function getAvailableSlots(date, professionalFilter, durationMinutes, qual
   // peluquero, usa el horario general del local todos los días — mismo
   // criterio de compatibilidad que team.service_ids vacío = "todos". Con
   // filas cargadas pero ninguna para este día puntual, no trabaja hoy.
-  const weekday = new Date(date + "T00:00:00").getDay();
+  const weekday = keyToDate(date).getUTCDay();
   const [team, schedules, absences] = await Promise.all([getTeam(), getTeamSchedules(), getTeamAbsences()]);
   const workRangeFor = (profName) => {
     const member = team.find((t) => t.name === profName);
@@ -2036,10 +2114,11 @@ function updateAgendaDateLabel() {
       weekday: "long",
       day: "numeric",
       month: "short",
+      timeZone: "UTC",
     });
   } else if (turnoView === "semana") {
     const dates = getWeekDates(agendaDate);
-    label.textContent = `${dates[0].toLocaleDateString("es-AR", { day: "numeric", month: "short" })} – ${dates[6].toLocaleDateString("es-AR", { day: "numeric", month: "short" })}`;
+    label.textContent = `${dates[0].toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: "UTC" })} – ${dates[6].toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: "UTC" })}`;
   }
 }
 
@@ -2114,7 +2193,7 @@ async function renderWeekView() {
     dates
       .map(
         (d) =>
-          `<div class="week-cell head">${d.toLocaleDateString("es-AR", { weekday: "short" })}<div class="d">${d.getDate()}/${d.getMonth() + 1}</div></div>`,
+          `<div class="week-cell head">${d.toLocaleDateString("es-AR", { weekday: "short", timeZone: "UTC" })}<div class="d">${d.getUTCDate()}/${d.getUTCMonth() + 1}</div></div>`,
       )
       .join("");
   slots.forEach((slot) => {
@@ -2134,7 +2213,7 @@ async function renderWeekView() {
   document.getElementById("week-grid").innerHTML = html;
 }
 function jumpToDayFromWeek(dateKey) {
-  agendaDate = new Date(dateKey + "T00:00:00");
+  agendaDate = keyToDate(dateKey);
   setTurnoView("dia");
 }
 
@@ -2186,7 +2265,7 @@ async function openWalkinForm() {
     .map((s) => `<option value="${s.id}">${escapeHtml(s.title)} — ${fmtPrice(s.price)}</option>`)
     .join("");
   await populateWalkinProfessionals(document.getElementById("walkin-service").value);
-  document.getElementById("walkin-date").value = fmtDateKey(new Date());
+  document.getElementById("walkin-date").value = todayKey();
   document.getElementById("walkin-name").value = "";
   document.getElementById("walkin-phone").value = "";
   document.getElementById("walkin-attended").checked = false;
@@ -2215,8 +2294,8 @@ async function renderWalkinTimeOptions() {
   sel.innerHTML = slots
     .map((s) => `<option value="${s.time}" ${s.available ? "" : "disabled"}>${s.time}${s.available ? "" : " (ocupado)"}</option>`)
     .join("");
-  if (dateVal === fmtDateKey(new Date())) {
-    const nowTime = new Date().toTimeString().slice(0, 5);
+  if (dateVal === todayKey()) {
+    const nowTime = nowTimeKey();
     const closest = slots.find((s) => s.time >= nowTime && s.available);
     if (closest) sel.value = closest.time;
   }
@@ -2235,7 +2314,7 @@ async function openBreakForm() {
   document.getElementById("break-professional").innerHTML = profs
     .map((p) => `<option>${escapeHtml(p)}</option>`)
     .join("");
-  document.getElementById("break-date").value = fmtDateKey(new Date());
+  document.getElementById("break-date").value = todayKey();
   document.getElementById("break-duration").value = 30;
   document.getElementById("break-reason").value = "";
   await renderBreakTimeOptions();
@@ -3206,7 +3285,7 @@ async function deleteAbsence(id) {
 async function renderCommissions() {
   // Solo cotiza el mes en curso — es una calculadora de "cuánto le doy a
   // cada uno ESTE mes", no un historial para andar mirando meses viejos.
-  const month = new Date().toISOString().slice(0, 7);
+  const month = todayKey().slice(0, 7);
   const [team, allBookings, allSales] = await Promise.all([getTeam(), getBookings(), getProductSales()]);
   const bookings = allBookings.filter((b) => b.status === "atendido" && b.date.startsWith(month));
   const sales = allSales.filter((s) => s.date.startsWith(month));
@@ -3267,7 +3346,7 @@ async function registerProductSale() {
     qty,
     total: product.price * qty,
     professional,
-    sale_date: fmtDateKey(new Date()),
+    sale_date: todayKey(),
   });
   if (!sale) return;
   await sbUpdate("products", productId, { stock: product.stock - qty });
@@ -3299,7 +3378,7 @@ async function renderStockTab() {
   const [products, sales] = await Promise.all([getProducts(), getProductSales()]);
   const low = products.filter(isStockAlert);
   const stockValue = products.reduce((sum, p) => sum + Number(p.stock) * Number(p.price), 0);
-  const month = new Date().toISOString().slice(0, 7);
+  const month = todayKey().slice(0, 7);
   const monthSales = sales
     .filter((sale) => sale.date.startsWith(month))
     .reduce((sum, sale) => sum + Number(sale.total), 0);
@@ -3365,7 +3444,7 @@ async function registerStockMovement() {
   await sbUpdate("products", productId, { stock: currentStock + delta });
   await sbInsert("stock_movements", {
     product_id: productId, product_name: product.name, type, quantity: delta, note,
-    movement_date: fmtDateKey(new Date()),
+    movement_date: todayKey(),
   });
   document.getElementById("stock-movement-note").value = "";
   renderStockTab();

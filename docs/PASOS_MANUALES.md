@@ -32,6 +32,17 @@ ver el resumen final para el estado completo.)
 
 ---
 
+## B2 (zona horaria) — orden de publicación
+
+1. Aplicar la migración aditiva ANTES de publicar el código (el servidor
+   nuevo la necesita; sin ella, las reservas fallan):
+   ```
+   npm run db:migrate -- supabase/migrations/0036_businesses_timezone.sql
+   ```
+2. Recién ahí, merge a `main` y push.
+
+---
+
 ## Pasos en el panel de Supabase (dashboard, no requieren código)
 
 Vas a [supabase.com](https://supabase.com) → tu proyecto → las

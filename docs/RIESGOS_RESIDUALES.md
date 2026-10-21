@@ -47,7 +47,9 @@ gracias al aislamiento por `business_id` que sí está bien cubierto).
 
 ---
 
-## Tarea 9 — Fechas en UTC / zona horaria por negocio: no se hizo
+## Tarea 9 — Fechas en UTC / zona horaria por negocio: ✅ RESUELTA (B2, oct. 2026)
+
+Resuelta: ver `docs/DECISIONES.md`, sección "B2 — Zona horaria por negocio". Se deja el texto original abajo como registro.
 
 **Estado**: sin empezar.
 

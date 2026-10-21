@@ -470,3 +470,41 @@ pendiente real, con el diseño ya pensado para la próxima vez.
   Tarea 5.
 
 ---
+
+## B2 — Zona horaria por negocio (Tarea 9 de RIESGOS_RESIDUALES)
+
+- Migración **0036** (aditiva): `businesses.timezone` (text, default
+  `'America/Argentina/Buenos_Aires'`). Sin check contra
+  `pg_timezone_names` (un check no puede consultar otra tabla); si se
+  carga una zona inválida, los helpers caen al default en vez de romper.
+- **Helper único, en dos copias idénticas**: `dateKeyInTz`, `timeInTz`,
+  `keyToDate`, `addDaysToKey`, `monthBoundsOfKey`, con
+  `Intl.DateTimeFormat` (sin librerías). Vive entre los marcadores
+  `// <fechas-zona-horaria>` en `app.js` y en `scripts/lib/dates.mjs`.
+  Dos copias porque `app.js` es un script clásico que también cargan las
+  `custom-pages/` tal cual: hacerlo importable obligaba a cambiar cómo
+  cargan esas páginas. `tests/dates.test.mjs` compara el texto de las
+  dos copias (falla si alguien edita solo una) y corre los mismos casos
+  contra ambas. Se unifican en una sola cuando exista `core.js` (B3).
+- **Dos tipos de fecha, con reglas distintas**: "hoy/ahora" se calcula
+  siempre en la zona del negocio (`todayKey()`, `nowTimeKey()`). Los
+  días de calendario (agenda, semana, gráfico, mes del reporte) se
+  manejan como mediodía UTC de ese día (`keyToDate`), así sumar días o
+  armar la semana no depende del reloj de la compu de quien mira.
+  `fmtDateKey()` queda solo para esos días de calendario.
+- **Bug real encontrado de paso**: el servidor de Netlify corre en UTC,
+  así que de 21 a 24 hs de Argentina `POST /api/public/bookings`
+  rechazaba con "Fecha inválida" cualquier reserva para esa misma noche.
+  Ahora valida con la fecha y la hora del negocio, y además rechaza
+  fechas que no existen (ej. 30 de febrero).
+- **Mejora pedida por el operador**: en el formulario de reserva, si la
+  fecha es hoy, los horarios que ya pasaron se muestran tachados (antes
+  se ofrecían y el servidor los rechazaba recién al confirmar). Solo en
+  el formulario público: el walk-in del panel sigue permitiendo cargar
+  un horario pasado (el barbero a veces registra a alguien ya atendido).
+- **Orden de despliegue**: aplicar 0036 ANTES de publicar este código —
+  el servidor pide la columna `timezone` y sin ella responde "Negocio no
+  encontrado" a toda reserva. El cliente sí tolera que falte (usa el
+  default).
+- No se cambió el formato de ningún dato guardado: siguen siendo
+  `YYYY-MM-DD`.
