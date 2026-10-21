@@ -339,7 +339,7 @@ const mapBooking = (r) => ({
   id: r.id, serviceId: r.service_id, serviceTitle: r.service_title, category: r.category,
   price: r.price, date: r.date, time: r.time, duration: r.duration, professional: r.professional,
   clientName: r.client_name, clientPhone: r.client_phone, status: r.status, type: r.type,
-  createdAt: new Date(r.created_at).getTime(),
+  createdAt: new Date(r.created_at).getTime(), remindedAt: r.reminded_at || null,
 });
 // Prioridad futura, no de esta ronda (auditoría de performance): trae
 // TODA la historia de turnos del negocio, sin paginar ni filtrar por
@@ -2184,6 +2184,7 @@ function updateAgendaDateLabel() {
 function renderTurnos() {
   populateBarberoFilter();
   updateAgendaDateLabel();
+  renderTomorrowReminders();
   if (turnoView === "lista") renderTurnosLista();
   else if (turnoView === "dia") renderDayView();
   else renderWeekView();
@@ -2290,8 +2291,36 @@ async function sendReminder(id) {
     toast("Este turno no tiene teléfono cargado");
     return;
   }
-  const msg = `Hola ${b.clientName}! 👋 Te recordamos tu turno de *${b.serviceTitle}* el ${fmtDate(b.date)} a las ${b.time}hs. ¡Te esperamos!`;
+  const when = b.date === addDaysToKey(todayKey(), 1) ? `mañana (${fmtDate(b.date)})` : `el ${fmtDate(b.date)}`;
+  const msg = `Hola ${b.clientName}! 👋 Te recordamos tu turno de *${b.serviceTitle}* ${when} a las ${b.time}hs. ¡Te esperamos!`;
   window.open(`https://wa.me/${sanitizePhoneForWhatsApp(b.clientPhone)}?text=${encodeURIComponent(msg)}`, "_blank");
+  // Queda registrado que ya se le recordó (B5a): sale de "Recordatorios de
+  // mañana". Después de abrir WhatsApp, no antes, para que el navegador no
+  // bloquee la ventana nueva por no venir directo del click.
+  if (await sbUpdate("bookings", id, { reminded_at: new Date().toISOString() })) renderTomorrowReminders();
+}
+// Recordatorios de mañana (B5a): turnos de mañana (en la zona del negocio)
+// que no estén cancelados ni sean descansos y a los que todavía no se les
+// mandó el recordatorio. Respeta el filtro de barbero de la agenda.
+async function renderTomorrowReminders() {
+  const card = document.getElementById("reminders-tomorrow");
+  if (!card) return;
+  const tomorrow = addDaysToKey(todayKey(), 1);
+  const all = (await getBookings()).filter(
+    (b) => b.date === tomorrow && b.type !== "break" && b.status !== "cancelado" &&
+      (barberoFilter === "todos" || b.professional === barberoFilter),
+  );
+  const pending = all.filter((b) => !b.remindedAt).sort((a, b) => a.time.localeCompare(b.time));
+  card.classList.toggle("hidden", !all.length);
+  document.getElementById("reminders-sub").textContent = pending.length
+    ? `${pending.length} de ${all.length} turno${all.length === 1 ? "" : "s"} de mañana sin recordatorio.`
+    : `Ya les mandaste el recordatorio a los ${all.length} turno${all.length === 1 ? "" : "s"} de mañana. 👌`;
+  document.getElementById("reminders-list").innerHTML = pending
+    .map(
+      (b) =>
+        `<li class="reminder-item"><span class="reminder-time">${escapeHtml(b.time)}</span><span class="reminder-info"><b>${escapeHtml(b.clientName)}</b> · ${escapeHtml(b.serviceTitle)} · ${escapeHtml(b.professional)}</span><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">Enviar recordatorio</button></li>`,
+    )
+    .join("");
 }
 // Distinto de sendReminder (arriba): ese es para avisar de un turno que
 // ya está confirmado, antes de que llegue la fecha; este es para el

@@ -3332,3 +3332,51 @@ input[type="file"]::file-selector-button {
   border-left-color: var(--danger);
   background: rgba(229, 72, 77, 0.12);
 }
+
+/* Recordatorios de mañana (B5a) — tarjeta arriba de la agenda, mismo
+   lenguaje que las kpi-card (borde superior de color = WhatsApp). */
+.reminders-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--whatsapp);
+  border-radius: var(--radius-admin);
+  padding: 16px 18px;
+  margin: 0 0 20px;
+}
+.reminders-title {
+  font-size: 1rem;
+  margin: 0 0 2px;
+}
+.reminders-sub {
+  color: var(--text-dim);
+  font-size: 0.88rem;
+  margin: 0;
+}
+.reminders-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.reminder-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.reminder-time {
+  font-weight: 600;
+  min-width: 48px;
+}
+.reminder-info {
+  flex: 1;
+  font-size: 0.92rem;
+}
+@media (max-width: 640px) {
+  .reminder-item {
+    flex-wrap: wrap;
+  }
+  .reminder-item .btn {
+    width: 100%;
+  }
+}

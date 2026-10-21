@@ -606,3 +606,26 @@ pendiente real, con el diseño ya pensado para la próxima vez.
   `index: false`); se agregó la ruta. En Netlify no pasaba.
 - **Orden de despliegue**: 0036 y 0037 ya están aplicadas (21/10/2026) y
   son compatibles con el código viejo publicado.
+
+## B5a — Recordatorios de mañana (Tarea 12 de RIESGOS_RESIDUALES)
+
+- Migración **0038** (aditiva, aplicada 21/10/2026): `bookings.reminded_at`
+  (timestamptz, nulo = sin recordar). Sin policy nueva: "bookings: staff
+  read and manage" ya deja al staff de cada negocio actualizar sus turnos.
+- Bloque "Recordatorios de mañana" arriba de la agenda (pestaña Turnos):
+  turnos de mañana en la zona del negocio (B2), sin cancelar, sin
+  descansos y sin `reminded_at`; respeta el filtro de barbero. Se oculta
+  si mañana no hay turnos; si ya se recordaron todos, lo dice.
+- Botón por turno → `sendReminder()` de siempre (mismo mensaje, ahora
+  dice "mañana (dd/mm/aaaa)" cuando corresponde) y marca `reminded_at`.
+  Se marca también si se usa el botón WhatsApp de la lista general: es el
+  mismo recordatorio. Se marca DESPUÉS de abrir WhatsApp para que el
+  navegador no bloquee la ventana.
+- Probado en navegador con un negocio `zzz-` (4 turnos: pendiente de
+  mañana, ya recordado, cancelado, de pasado mañana → solo aparece el
+  primero; al tocar el botón se abre WhatsApp y sale de la lista).
+- **Detalle preexistente encontrado, no corregido**: el emoji 👋 del
+  mensaje llega roto (�) cuando wa.me redirige a api.whatsapp.com en el
+  navegador de escritorio. El texto en app.js está bien (igual que antes
+  de este cambio). En el celular, wa.me abre la app directo. Pendiente
+  de probar en un celular real; si se ve roto, sacar el emoji.

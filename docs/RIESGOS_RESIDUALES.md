@@ -106,7 +106,9 @@ nueva (no solo código de la app) que requeriría probarse contra un
 deploy real de Netlify, algo que no se pudo hacer en este entorno (ver
 Tarea 8, mismo motivo para las cabeceras HTTP).
 
-## Tarea 12 — Recordatorios de mañana: no se hizo
+## Tarea 12 — Recordatorios de mañana: ✅ RESUELTA (B5a, oct. 2026)
+
+Resuelta: ver `docs/DECISIONES.md`, sección "B5a". Se deja el texto original abajo como registro.
 
 **Estado**: sin empezar. No se agregó el bloque "Recordatorios de
 mañana" en la agenda ni la columna `reminded_at` en `bookings`.
