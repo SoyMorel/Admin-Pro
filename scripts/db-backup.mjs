@@ -31,6 +31,11 @@ const TABLES = [
   "client_notes",
 ];
 
+// Columnas DATE tal cual vienen de la base ('2026-09-07'): sin esto, pg las
+// convierte a un Date en la zona de la compu y el JSON queda como
+// '2026-09-07T03:00:00.000Z' — recuperable, pero no es el dato original.
+pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
+
 const client = new pg.Client({
   connectionString: process.env.SUPABASE_DB_URL,
   ssl: { rejectUnauthorized: false },
