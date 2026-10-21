@@ -125,8 +125,29 @@ async function main() {
   console.log("\nTodo OK: la migración se puede aplicar después del deploy.");
 }
 
-// Caso 3 (businesses) — se completa cuando existe la migración.
-async function previewBusinesses() {}
+// Caso 3 (businesses, migración 0044).
+async function previewBusinesses(names, a, b) {
+  if (!/0044/.test(names)) return;
+  console.log("\n— businesses (caso 3) —");
+  const list = await as("anon", null, "select slug from public.businesses");
+  report(!!list.error || list.rows.length === 0, "anon ya NO puede listar todas las barberías", list.error?.message || `${list.rows.length} fila(s)`);
+  const bySlug = await as("anon", null, "select * from public.get_business_by_slug('zzz-preview-a')");
+  report(!bySlug.error && bySlug.rows.length === 1 && !("plan" in bySlug.rows[0]), "anon resuelve UNA barbería por slug (sin plan ni vencimiento)", bySlug.error?.message);
+  const own = await as("authenticated", a.userId, "select id from public.businesses");
+  report(!own.error && own.rows.length === 1 && own.rows[0].id === a.id, "el admin de A ve solo SU barbería en la tabla", own.error?.message || `${own.rows.length} fila(s)`);
+  const ownEdit = await as("authenticated", a.userId, "update public.businesses set hero_title = 'Editado por A' where id = $1 returning id", [a.id]);
+  report(!ownEdit.error && ownEdit.rowCount === 1, "\"businesses: staff write\" sigue: el admin de A EDITA su propia barbería", ownEdit.error?.message || `${ownEdit.rowCount} fila(s)`);
+  const crossEdit = await as("authenticated", a.userId, "update public.businesses set hero_title = 'Hackeado por A' where id = $1 returning id", [b.id]);
+  report(!crossEdit.error && crossEdit.rowCount === 0, "el admin de A NO puede editar la barbería de B", crossEdit.error?.message || `${crossEdit.rowCount} fila(s)`);
+  const crossRead = await as("authenticated", a.userId, "select plan, paid_until from public.businesses where id = $1", [b.id]);
+  report(!crossRead.error && crossRead.rows.length === 0, "el admin de A ya NO ve el plan ni el vencimiento de B", crossRead.error?.message || `${crossRead.rows.length} fila(s)`);
+  const crossPublic = await as("authenticated", a.userId, "select name from public.get_business_public($1)", [b.id]);
+  report(!crossPublic.error && crossPublic.rows.length === 1, "con sesión de A, el sitio público de B sigue cargando (RPC)", crossPublic.error?.message);
+  const billing = await as("authenticated", a.userId, "select is_current from public.my_business_billing()");
+  report(!billing.error && billing.rows.length === 1, "el aviso del plan (my_business_billing) sigue funcionando", billing.error?.message);
+  const current = await as("anon", null, "select public.business_is_current($1) as ok", [a.id]);
+  report(!current.error && current.rows[0]?.ok === true, "el corte por plan (business_is_current) sigue funcionando para el público", current.error?.message);
+}
 
 main().catch((err) => {
   console.error("ERROR:", err.message);

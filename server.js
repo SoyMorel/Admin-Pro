@@ -721,10 +721,11 @@ app.use("/mantenimiento", express.static(path.join(__dirname, "mantenimiento")))
 // la app en sí), devuelve null y se sirve el index.html compartido.
 async function resolveSlugForRequest(req) {
   if (req.hostname && req.hostname !== ownHostname) {
+    // Misma búsqueda por dominio que usa el sitio (RPC de la migración
+    // 0043, B4b caso 3): un solo lugar define cómo se resuelve un dominio
+    // propio, incluido el "www." opcional.
     const { data } = await supabaseAdmin
-      .from("businesses")
-      .select("slug")
-      .eq("custom_domain", req.hostname)
+      .rpc("get_business_by_domain", { p_domain: req.hostname })
       .maybeSingle();
     if (data?.slug) return data.slug;
   }

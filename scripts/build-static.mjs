@@ -85,9 +85,13 @@ if (customSlugs.length) {
   try {
     if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) throw new Error("faltan SUPABASE_URL/SUPABASE_ANON_KEY");
     const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
-    const { data, error } = await sb.from("businesses").select("slug, custom_domain").in("slug", customSlugs);
-    if (error) throw error;
-    for (const b of data) if (b.custom_domain) domainsBySlug[b.slug] = b.custom_domain;
+    // Por RPC, igual que el sitio (la tabla no es legible con la clave
+    // pública desde la migración 0044): una consulta por página propia.
+    for (const slug of customSlugs) {
+      const { data, error } = await sb.rpc("get_business_by_slug", { p_slug: slug }).maybeSingle();
+      if (error) throw error;
+      if (data?.custom_domain) domainsBySlug[slug] = data.custom_domain;
+    }
   } catch (err) {
     console.warn(`(aviso) no se pudieron leer los dominios propios (${err.message}) — solo rutas por slug`);
   }

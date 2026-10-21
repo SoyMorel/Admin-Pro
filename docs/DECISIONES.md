@@ -629,3 +629,57 @@ pendiente real, con el diseño ya pensado para la próxima vez.
   navegador de escritorio. El texto en app.js está bien (igual que antes
   de este cambio). En el celular, wa.me abre la app directo. Pendiente
   de probar en un celular real; si se ve roto, sacar el emoji.
+
+## B4b — Datos que podía leer cualquiera con la clave pública
+
+Los tres casos de RIESGOS_RESIDUALES.md. Código listo (rama `pre-venta`);
+las migraciones aditivas ya están aplicadas, las restrictivas esperan al
+deploy — ver el orden exacto en `PASOS_MANUALES.md`.
+
+- **Hallazgo extra (más grave que lo que pedía el plan)**: las policies
+  "public read" de `team`, `products` y `businesses` eran `using (true)`
+  para anon **y authenticated**. O sea: el admin de una barbería, con su
+  sesión, podía leer las comisiones, el stock exacto, y el plan/vencimiento
+  de todas las demás vía la API (el panel no lo muestra porque filtra por
+  su negocio, pero el dato estaba accesible). Se cerró en el mismo
+  movimiento: además de sacarle la lectura a anon, cada usuario con sesión
+  lee solo las filas de su negocio.
+- **Caso 1 (team) y caso 2 (products) — vistas públicas, no permisos por
+  columna.** El plan proponía `grant select (columnas)` a anon; eso no
+  alcanzaba para el hallazgo de authenticated (la pantalla de comisiones
+  necesita la columna para el negocio propio) y obligaba a que cada
+  consulta pública liste columnas. En cambio:
+  - 0039 (aditiva): `products.in_stock`, columna calculada (stock > 0).
+  - 0040 (aditiva): vistas `team_public` (sin `commission_rate`) y
+    `products_public` (sin `stock`/`low_stock_threshold`, con
+    `in_stock`), `security_invoker = false` a propósito (funcionan aunque
+    anon no pueda leer la tabla; el linter de Supabase las marca, es
+    intencional). El sitio público lee de ahí: `getTeam()` →
+    `team_public`, `getPublicProducts()` → `products_public`; solo la
+    pantalla de comisiones usa `getTeamWithCommissions()` (tabla).
+  - 0041 / 0042 (restrictivas): se reemplaza "public read" por "staff read
+    own business" (admin o empleado de ese negocio) y se revoca el SELECT
+    de anon sobre la tabla.
+  - La tienda pública ahora muestra "Sin stock" cuando no hay unidades
+    (antes ofrecía "Consultar" igual; nunca usó la cantidad).
+- **Caso 3 (businesses) — RPCs.**
+  - 0043 (aditiva): `get_business_by_slug`, `get_business_by_domain`
+    (acepta "www."), `get_business_public(id)`: una barbería a la vez, solo
+    columnas públicas (sin plan/paid_until/status), desde una vista interna
+    sin permisos para nadie (`businesses_public_columns`).
+  - Migrados: `resolveBusinessFromUrl()` y `getConfig()` (app.js),
+    `resolveSlugForRequest` (server.js) y la búsqueda de dominios del build
+    (`build-static.mjs`). `saveConfigDb()` sigue escribiendo directo en la
+    tabla (policy "staff write").
+  - 0044 (restrictiva): "public read" → "staff read own business" + revoke
+    a anon.
+  - **Demostrado antes de revocar** (lo que pedía el plan): con 0044
+    aplicada dentro de una transacción, el admin de A edita su barbería
+    (1 fila) y no la de B (0 filas), y ya no ve el plan de B. También en
+    el navegador con el código nuevo: "Guardar" en Página principal guarda.
+- **`scripts/preview-restrictive.mjs`** (nuevo): aplica una migración
+  restrictiva dentro de una transacción, prueba como anon y como admins de
+  dos negocios `zzz-`, y hace ROLLBACK. Las tres juntas: 20/20 OK.
+- `security-check`: los casos 1-3 salen PENDIENTE hasta aplicar cada
+  restrictiva (el FAIL de `commission_rate` deja de ser FAIL: el código ya
+  está listo). Hoy: 12 PASS, 0 FAIL, 3 PENDIENTE.

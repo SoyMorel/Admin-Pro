@@ -32,6 +32,31 @@ ver el resumen final para el estado completo.)
 
 ---
 
+## B4b — orden exacto para cerrar los datos públicos
+
+Las aditivas (0039, 0040, 0043) ya están aplicadas (21/10/2026). Falta:
+
+1. Publicar el código de la rama `pre-venta` (merge a `main` + push).
+   Esperar a que Netlify termine y abrir el sitio: tiene que cargar normal
+   (equipo, tienda, reservas) — ya usa las vistas y las RPC nuevas.
+2. Antes de cada migración restrictiva, probarla sin aplicarla:
+   `node scripts/preview-restrictive.mjs supabase/migrations/00XX_....sql`
+   (tiene que terminar en "Todo OK").
+3. Aplicar de a UNA, y después de cada una abrir el sitio público de
+   negocio-1, reservar hasta el paso 3 sin confirmar, y entrar al panel:
+   - `npm run db:migrate -- supabase/migrations/0041_team_private.sql`
+     → mirar: sección Equipo del sitio, pestaña Barberos > comisiones.
+   - `npm run db:migrate -- supabase/migrations/0042_products_private.sql`
+     → mirar: tienda del sitio, pestaña Stock.
+   - `npm run db:migrate -- supabase/migrations/0044_businesses_private.sql`
+     → mirar: el sitio carga (no va a 404), Página principal > Guardar.
+4. `npm run security-check`: tiene que dar 0 FAIL y 0 PENDIENTE.
+
+Si algo se rompe después de una de ellas: cada archivo trae su
+"Reversión" en el encabezado (una o dos líneas para pegar).
+
+---
+
 ## Planes y cobros (B1) — uso diario
 
 - Cuando un negocio te paga: `npm run set-plan -- --slug <slug> --paid-until AAAA-MM-DD`

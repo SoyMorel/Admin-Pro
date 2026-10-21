@@ -173,9 +173,12 @@ async function resolveBusinessFromUrl() {
   // esa 1ra consulta case siempre "pierde tiempo" antes de llegar a la
   // que realmente importa. Pedir las dos en paralelo tarda lo mismo que
   // la más lenta de las dos, en vez de la suma de ambas.
+  // Por funciones RPC y no leyendo la tabla (B4b caso 3, migración 0043):
+  // devuelven UNA barbería conocida por su dominio o slug, así nadie puede
+  // listar todas las barberías de la plataforma con la clave pública.
   const [domainResult, slugResult] = await Promise.all([
-    supabaseClient.from("businesses").select("id").eq("custom_domain", window.location.hostname).maybeSingle(),
-    supabaseClient.from("businesses").select("id").eq("slug", slug).maybeSingle(),
+    supabaseClient.rpc("get_business_by_domain", { p_domain: window.location.hostname }).maybeSingle(),
+    supabaseClient.rpc("get_business_by_slug", { p_slug: slug }).maybeSingle(),
   ]);
   if (domainResult.error) {
     console.error("Error buscando negocio por dominio propio:", domainResult.error.message);
@@ -292,10 +295,10 @@ const getConfig = () => {
   if (pageCache.has(cacheKey)) return pageCache.get(cacheKey);
   // Misma razón que sbList: cachea la promesa, no el resultado, para que
   // llamadas simultáneas (sin await entre ellas) compartan el mismo pedido.
+  // Por RPC (B4b caso 3): solo las columnas públicas — el mismo dato sirve
+  // para el sitio y para el formulario del panel, que no edita nada más.
   const promise = supabaseClient
-    .from("businesses")
-    .select("*")
-    .eq("id", currentBusinessId)
+    .rpc("get_business_public", { p_id: currentBusinessId })
     .single()
     .then(({ data, error }) => {
       if (error) {

@@ -104,6 +104,18 @@ async function main() {
       const leaks = [!anonErr && anonRow?.[column] != null && "anon", crossRow?.[column] != null && "admin de B"].filter(Boolean);
       report(`${table}.${column} privado (anon y otros negocios)`, leaks.length ? "FAIL" : "PASS", leaks.length ? `lo lee: ${leaks.join(", ")}` : "");
     }
+    // B4b caso 3: nadie lista todas las barberías ni ve el plan de otra
+    // (migración 0044). El sitio las resuelve de a una por RPC.
+    if (await policyExists("businesses: public read", "businesses")) {
+      report("businesses privada (sin listado ni plan ajeno)", "PENDIENTE", "código listo; aplicar la migración 0044 después del deploy");
+    } else {
+      const { data: anonList } = await anon.from("businesses").select("slug");
+      const { data: crossPlan } = await b.client.from("businesses").select("plan").eq("id", a.businessId);
+      const leaks = [anonList?.length && `anon listó ${anonList.length}`, crossPlan?.length && "admin de B ve el plan de A"].filter(Boolean);
+      report("businesses privada (sin listado ni plan ajeno)", leaks.length ? "FAIL" : "PASS", leaks.join(", "));
+    }
+    const { data: bySlug, error: bySlugErr } = await anon.rpc("get_business_by_slug", { p_slug: "zzz-security-a" }).maybeSingle();
+    report("el sitio público resuelve la barbería por slug (RPC)", !bySlugErr && bySlug?.id === a.businessId ? "PASS" : "FAIL", bySlugErr?.message);
     const { data: publicTeam, error: publicTeamErr } = await anon.from("team_public").select("*").eq("business_id", a.businessId);
     report(
       "el sitio público sigue leyendo el equipo (vista team_public, sin comisión)",
