@@ -468,6 +468,30 @@ const escapeHtml = (str) =>
         m
       ],
   );
+// URL de una imagen o un link que cargó el negocio (B4a): solo https:, y
+// sin comillas, espacios, paréntesis, "<>", backslash ni backtick — una URL
+// legítima de Storage o de una red social nunca los tiene, y son justo los
+// que permitirían salirse del atributo src/href o del url('...') donde se
+// inserta. Cualquier otra cosa (javascript:, data:, http:) devuelve "". El
+// único data: aceptado es el placeholder propio de foto rota.
+function safeUrl(url) {
+  const str = String(url ?? "").trim();
+  if (str === BROKEN_IMG_PLACEHOLDER) return str;
+  if (!/^https:\/\//i.test(str) || /[\s"'()<>\\`]/.test(str)) return "";
+  try {
+    return new URL(str).protocol === "https:" ? str : "";
+  } catch {
+    return "";
+  }
+}
+// Para interpolar dentro de src="..." / href="..." / url('...') en un template.
+const safeImg = (url) => escapeHtml(safeUrl(url));
+// Título del inicio: el negocio puede usar <em> (la palabra en cursiva de
+// color), <strong> y <br>. Todo lo demás se escapa y se ve como texto (B4a:
+// antes se insertaba el HTML tal cual).
+function safeInlineHtml(str) {
+  return escapeHtml(str).replace(/&lt;(\/?)(em|strong|br)\s*\/?&gt;/gi, (_, slash, tag) => `<${slash}${tag.toLowerCase()}>`);
+}
 // Foto rota en cualquier <img> del sitio (se borró del bucket de
 // Storage, la URL quedó inválida, etc.) — sin esto el navegador muestra
 // su ícono nativo de "imagen rota" a tamaño real, que en una tarjeta con
@@ -648,11 +672,11 @@ function loadThemeFont(key) {
 }
 function applyBusinessTheme(cfg) {
   const root = document.documentElement.style;
-  if (cfg.themeColor) {
+  if (/^#[0-9a-f]{6}$/i.test(cfg.themeColor || "")) {
     root.setProperty("--gold", cfg.themeColor);
     root.setProperty("--gold-soft", cfg.themeColor + "24");
   }
-  const fontFamily = THEME_FONTS[cfg.themeFont];
+  const fontFamily = Object.hasOwn(THEME_FONTS, cfg.themeFont || "") ? THEME_FONTS[cfg.themeFont] : null;
   if (fontFamily) {
     loadThemeFont(cfg.themeFont);
     root.setProperty("--font-body", fontFamily);
@@ -676,7 +700,7 @@ function renderNavBrand(cfg) {
   const brand = document.querySelector(".public-nav .brand");
   if (!brand) return;
   if (cfg.logoUrl) {
-    brand.innerHTML = `<img src="${cfg.logoUrl}" alt="${escapeHtml(cfg.name || "")}" class="nav-logo">`;
+    brand.innerHTML = `<img src="${safeImg(cfg.logoUrl)}" alt="${escapeHtml(cfg.name || "")}" class="nav-logo">`;
   } else if (cfg.name) {
     brand.innerHTML = `<span class="dot"></span><span id="nav-brand-name">${escapeHtml(cfg.name)}</span>`;
   } else {
@@ -730,7 +754,7 @@ async function renderPublic() {
   renderNavBrand(cfg);
   document.getElementById("footer-brand").textContent = cfg.name || "Studio";
   document.getElementById("footer-year").textContent = todayKey().slice(0, 4);
-  document.getElementById("hero-title").innerHTML = cfg.heroTitle || "";
+  document.getElementById("hero-title").innerHTML = safeInlineHtml(cfg.heroTitle);
   document.getElementById("hero-desc").textContent = cfg.heroDesc || "";
   // Las fotos de la galería del panel (Landing > Datos del negocio) se
   // usan de fondo en dos secciones de la landing: el Hero ("Reservá
@@ -743,7 +767,7 @@ async function renderPublic() {
     ? `<div class="gallery-main">${gallery
         .map(
           (src, i) =>
-            `<img src="${src}" alt="Foto de fondo ${i + 1}" class="${i === 0 ? "active" : ""}">`,
+            `<img src="${safeImg(src)}" alt="Foto de fondo ${i + 1}" class="${i === 0 ? "active" : ""}">`,
         )
         .join("")}</div>`
     : "";
@@ -752,7 +776,7 @@ async function renderPublic() {
     opinionesPhoto = gallery[1] || gallery[0];
   if (opiniones) {
     opiniones.style.backgroundImage = opinionesPhoto
-      ? `linear-gradient(rgba(28,28,28,.82), rgba(28,28,28,.88)), url('${opinionesPhoto}')`
+      ? `linear-gradient(rgba(28,28,28,.82), rgba(28,28,28,.88)), url('${safeUrl(opinionesPhoto)}')`
       : "";
   }
   const grid = document.getElementById("services-grid");
@@ -761,7 +785,7 @@ async function renderPublic() {
         .filter((s) => !s.is_combo)
         .map(
           (s, i) =>
-            `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+            `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${safeImg(s.image)}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay servicios cargados.</div>';
@@ -821,12 +845,12 @@ const SOCIAL_NETWORKS = [
 ];
 function renderSocialLinks(cfg) {
   const wrap = document.getElementById("social-links");
-  const active = SOCIAL_NETWORKS.filter((n) => cfg[n.key]);
+  const active = SOCIAL_NETWORKS.filter((n) => safeUrl(cfg[n.key]));
   wrap.classList.toggle("hidden", active.length === 0);
   wrap.innerHTML = active
     .map(
       (n) =>
-        `<li class="icon-content"><a href="${escapeHtml(cfg[n.key])}" target="_blank" rel="noopener" aria-label="${n.name}"><div class="filled"></div><img src="${n.icon}" alt="" loading="lazy"></a><div class="tooltip">${n.name}</div></li>`,
+        `<li class="icon-content"><a href="${safeImg(cfg[n.key])}" target="_blank" rel="noopener" aria-label="${n.name}"><div class="filled"></div><img src="${n.icon}" alt="" loading="lazy"></a><div class="tooltip">${n.name}</div></li>`,
     )
     .join("");
 }
@@ -848,7 +872,7 @@ function renderCombos(services) {
   document.getElementById("combos-grid").innerHTML = combos
     .map(
       (s, i) =>
-        `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${s.image}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}<span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+        `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${safeImg(s.image)}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}<span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
     )
     .join("");
 }
@@ -910,7 +934,7 @@ async function renderPortfolio() {
           // setPortfolioFilter). Sin esto, View Transitions solo haría un
           // fundido general de toda la sección, no el reacomodo de cada foto.
           (p, i) =>
-            `<div class="portfolio-item" data-category="${escapeHtml(p.category)}" data-reveal="card" style="view-transition-name: portfolio-item-${p.id}; ${staggerDelay(i)}"><img src="${p.image}" alt="${escapeHtml(p.category)}" loading="lazy"></div>`,
+            `<div class="portfolio-item" data-category="${escapeHtml(p.category)}" data-reveal="card" style="view-transition-name: portfolio-item-${p.id}; ${staggerDelay(i)}"><img src="${safeImg(p.image)}" alt="${escapeHtml(p.category)}" loading="lazy"></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay fotos en el portfolio.</div>';
@@ -926,7 +950,7 @@ async function renderTeam() {
     ? team
         .map(
           (t, i) =>
-            `<div class="team-card" data-reveal="card" style="${staggerDelay(i)}"><div class="photo">${t.photo ? `<img src="${t.photo}" alt="${escapeHtml(t.name)}" loading="lazy">` : ""}</div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(formatBarberServices(t, services))}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" onclick="openBooking(null, ${escapeHtml(JSON.stringify(t.name))})">Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
+            `<div class="team-card" data-reveal="card" style="${staggerDelay(i)}"><div class="photo">${t.photo ? `<img src="${safeImg(t.photo)}" alt="${escapeHtml(t.name)}" loading="lazy">` : ""}</div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(formatBarberServices(t, services))}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" onclick="openBooking(null, ${escapeHtml(JSON.stringify(t.name))})">Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste el equipo.</div>';
@@ -950,7 +974,7 @@ async function renderProducts() {
     ? list
         .map(
           (p, i) =>
-            `<div class="product-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${p.image ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">${fmtPrice(p.price)}${p.inStock ? "" : ` <small class="out-of-stock">Sin stock</small>`}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
+            `<div class="product-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${p.image ? `<img src="${safeImg(p.image)}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">${fmtPrice(p.price)}${p.inStock ? "" : ` <small class="out-of-stock">Sin stock</small>`}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste productos.</div>';
@@ -1784,7 +1808,11 @@ function loadChartJs() {
   if (chartJsPromise) return chartJsPromise;
   chartJsPromise = new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/chart.js";
+    // Versión fija + integridad (B4a): igual que supabase-js y flatpickr. Si
+    // el CDN sirviera otro archivo, el navegador no lo ejecuta.
+    script.src = "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js";
+    script.integrity = "sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ";
+    script.crossOrigin = "anonymous";
     script.onload = () => resolve();
     script.onerror = () => {
       chartJsPromise = null;
@@ -2590,7 +2618,7 @@ async function renderAdminServices() {
     (await getServices())
       .map(
         (s) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${s.image || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(s.title)}</b><div>${escapeHtml(s.category)} · ${s.duration} min</div></div><div class="price">${fmtPrice(s.price)}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openServiceForm('${s.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteService('${s.id}')">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(s.image)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(s.title)}</b><div>${escapeHtml(s.category)} · ${s.duration} min</div></div><div class="price">${fmtPrice(s.price)}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openServiceForm('${s.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteService('${s.id}')">Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste servicios.</div>';
@@ -2873,7 +2901,7 @@ async function renderAdminTeam() {
     team
       .map(
         (t) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${t.photo || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(t.name)}</b><div>${escapeHtml(formatBarberServices(t, services))}</div></div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openTeamForm('${t.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteTeamMember('${t.id}')">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(t.photo)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(t.name)}</b><div>${escapeHtml(formatBarberServices(t, services))}</div></div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openTeamForm('${t.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteTeamMember('${t.id}')">Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste barberos.</div>';
@@ -3009,7 +3037,7 @@ async function renderAdminProducts() {
     (await getProducts())
       .map(
         (p) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${p.image || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.name)}</b></div><div class="price">${fmtPrice(p.price)}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openProductForm('${p.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(p.image)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.name)}</b></div><div class="price">${fmtPrice(p.price)}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openProductForm('${p.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste productos.</div>';
@@ -3098,7 +3126,7 @@ async function renderAdminPortfolio() {
     (await getPortfolio())
       .map(
         (p) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${p.image || ""}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.category)}</b></div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openPortfolioForm('${p.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deletePortfolioItem('${p.id}')">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(p.image)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.category)}</b></div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openPortfolioForm('${p.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deletePortfolioItem('${p.id}')">Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste fotos de portfolio.</div>';
@@ -3172,7 +3200,7 @@ async function renderAdminGallery() {
     (cfg.gallery || [])
       .map(
         (url, index) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${url}')"></div><div class="body"><div class="actions"><button class="btn btn-ghost btn-sm" onclick="editGalleryImage(${index})">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteGalleryImage(${index})">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(url)}')"></div><div class="body"><div class="actions"><button class="btn btn-ghost btn-sm" onclick="editGalleryImage(${index})">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteGalleryImage(${index})">Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste fotos de la galería.</div>';

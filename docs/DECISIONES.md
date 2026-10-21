@@ -683,3 +683,39 @@ deploy — ver el orden exacto en `PASOS_MANUALES.md`.
 - `security-check`: los casos 1-3 salen PENDIENTE hasta aplicar cada
   restrictiva (el FAIL de `commission_rate` deja de ser FAIL: el código ya
   está listo). Hoy: 12 PASS, 0 FAIL, 3 PENDIENTE.
+
+## B4a — innerHTML, safeUrl y validación de tema (Tarea 8, resto)
+
+Detalle línea por línea en `docs/AUDITORIA_INNERHTML.md` (63 asignaciones).
+
+- **Lo que estaba mal**: toda URL cargada por el negocio (fotos de
+  servicios, equipo, productos, portfolio, galería, logo, fondo de
+  reseñas) se insertaba en `src="..."` / `url('...')` **sin escapar ni
+  validar**; los links de redes se escapaban pero aceptaban
+  `javascript:`; y el título del inicio se insertaba como HTML crudo. Un
+  admin (o alguien con su cuenta robada) podía meter código que se
+  ejecute a los visitantes de su propio sitio. Ningún negocio tiene hoy
+  datos así — se revisó la base.
+- `safeUrl()`: solo `https://`, sin comillas, espacios, paréntesis, `<>`,
+  backslash ni backtick (una URL de Storage o de una red social nunca los
+  tiene). Si no cumple, no se muestra la imagen/el link. `safeImg()` =
+  `escapeHtml(safeUrl())` para los templates.
+- `safeInlineHtml()` para el título: deja `<em>`, `<strong>`, `<br>`
+  (el negocio usa `<em>` para la palabra en color); todo lo demás se ve
+  como texto.
+- Tema: color solo `#rrggbb`, tipografía solo una clave propia de
+  `THEME_FONTS` (con `Object.hasOwn`: antes "constructor" pasaba).
+- Migración **0045** (aditiva, aplicada): los mismos límites como
+  `check` en la base (`is_safe_https_url()` para logo, redes, galería y
+  fotos; color y tipografía). Verificado antes que los datos existentes
+  cumplen (0 inválidos) y probado en una transacción descartada.
+- **Chart.js** se cargaba sin versión fija ni `integrity` (cualquier
+  cambio en el CDN se ejecutaba en el panel): ahora `4.5.1` con SRI,
+  hash verificado contra el paquete oficial de npm.
+- `tests/xss.test.mjs`: carga la página en jsdom con datos maliciosos
+  (`<script>`, `javascript:`, comillas, `onerror`) en nombre de cliente,
+  teléfono, servicio, barbero, producto, foto, galería, logo, redes,
+  título y tema, y verifica que no quede nada ejecutable. Los `onclick`
+  que llevan un dato como argumento se ejecutan en una caja aislada para
+  probar que el dato llega como texto. Contraprueba: sacando dos de las
+  correcciones, 4 de los 9 tests fallan.

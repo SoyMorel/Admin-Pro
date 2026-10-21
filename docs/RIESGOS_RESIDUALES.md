@@ -9,7 +9,9 @@ el estado completo.)
 
 ---
 
-## Tarea 8 (resto) — auditoría de `innerHTML`, `safeUrl()`, validación de tema
+## Tarea 8 (resto) — auditoría de `innerHTML`, `safeUrl()`, validación de tema — ✅ RESUELTA (B4a, oct. 2026)
+
+Ver `docs/AUDITORIA_INNERHTML.md` y `docs/DECISIONES.md` (sección B4a). Texto original abajo como registro.
 
 **Estado**: sin hacer. Solo se aplicaron las cabeceras HTTP (HSTS,
 nosniff, Referrer-Policy, Permissions-Policy, CSP parcial) — ver
