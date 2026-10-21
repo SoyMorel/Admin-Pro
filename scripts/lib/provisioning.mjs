@@ -56,7 +56,11 @@ export function generateStrongPassword(length = 20) {
 // - "SLUG_TAKEN"
 // - "EMAIL_TAKEN"
 // - cualquier otro: error inesperado, revisar `.cause`
-export async function createBusiness(supabaseAdmin, { businessName, slug, email, password }) {
+// billing (opcional): columnas de cobro ya validadas por buildBillingUpdate()
+// (scripts/lib/billing.mjs) — ej. { plan: "mensual", paid_until: "2026-12-01" }.
+// Sin billing, el negocio queda "mensual" sin fecha de pago, o sea cortado
+// hasta que el operador cargue el pago con npm run set-plan.
+export async function createBusiness(supabaseAdmin, { businessName, slug, email, password, billing = {} }) {
   if (!businessName || !slug || !email || !password) {
     const err = new Error("businessName, slug, email y password requeridos");
     err.code = "VALIDATION";
@@ -83,7 +87,7 @@ export async function createBusiness(supabaseAdmin, { businessName, slug, email,
 
   const { data: business, error: businessError } = await supabaseAdmin
     .from("businesses")
-    .insert({ name: businessName, slug })
+    .insert({ name: businessName, slug, ...billing })
     .select()
     .single();
   if (businessError) throw businessError;
@@ -108,7 +112,7 @@ export async function createBusiness(supabaseAdmin, { businessName, slug, email,
   if (updateError) throw updateError;
 
   return {
-    business: { id: business.id, slug: business.slug },
+    business: { id: business.id, slug: business.slug, plan: business.plan, paid_until: business.paid_until },
     user: { id: newUser.user.id, email: newUser.user.email },
   };
 }

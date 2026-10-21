@@ -56,7 +56,8 @@ estado de seguridad y los pasos de lanzamiento.
 | `npm run db:migrate -- <archivo>` | Aplica una migración puntual |
 | `npm run db:verify` | Chequea el estado real del esquema contra lo esperado |
 | `npm run db:backup` | Exporta todas las tablas a JSON + lista el bucket de Storage, en `backups/` (no se sube a git) |
-| `npm run create-business -- --name "..." --slug slug --email correo@x.com` | Alta de un negocio nuevo, genera una contraseña fuerte y la muestra una vez |
+| `npm run create-business -- --name "..." --slug slug --email correo@x.com --plan mensual --paid-until AAAA-MM-DD` | Alta de un negocio nuevo (o `--plan vitalicio`), genera una contraseña fuerte y la muestra una vez |
+| `npm run set-plan -- --slug slug --paid-until AAAA-MM-DD` | Carga un pago a mano. También `--plan mensual\|vitalicio` y `--status activo\|suspendido` |
 | `npm run add-domain` | Conecta el dominio propio de un negocio y muestra los pasos de DNS |
 | `npm run set-theme` | Carga el tema visual (paleta/logo/tipografía) de un negocio por slug |
 | `npm run security-check` | Verifica el aislamiento entre negocios contra la base real, con negocios `zzz-` descartables |

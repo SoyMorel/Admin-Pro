@@ -11,3 +11,4 @@ backups/
 npm-debug.log*
 .worktrees/
 .claude/worktrees/
+.playwright-mcp/

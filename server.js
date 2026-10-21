@@ -554,6 +554,22 @@ app.post("/api/public/bookings", sameOrigin, async (req, res) => {
     const { data: business } = await supabaseAdmin.from("businesses").select("id, timezone").eq("id", businessId).maybeSingle();
     if (!business) return res.status(404).json({ error: "Negocio no encontrado" });
 
+    // Plan al día (criterio único en la base: business_billing_core, ver
+    // migración 0037). Fail-OPEN a propósito: si la consulta falla, la
+    // reserva sigue — un problema técnico momentáneo no debe cortarle las
+    // reservas a un negocio que sí pagó; el cobro no es una barrera de
+    // seguridad.
+    const { data: isCurrent, error: billingError } = await supabaseAdmin.rpc("business_is_current", {
+      p_business_id: business.id,
+    });
+    if (billingError) {
+      console.error("No se pudo verificar el plan del negocio:", billingError.message);
+    } else if (!isCurrent) {
+      return res.status(403).json({
+        error: "Este local no está tomando reservas online por el momento. Comunicate directamente con ellos.",
+      });
+    }
+
     const { data: service } = await supabaseAdmin
       .from("services")
       .select("id, title, category, price, duration")
@@ -689,6 +705,11 @@ app.use(express.static(__dirname, { extensions: ["html"], index: false }));
 // la raíz (/app.js), igual para todos los negocios: el motor nunca se
 // duplica, solo cambia la piel.
 app.use("/custom-pages", express.static(path.join(__dirname, "custom-pages")));
+// Página de un negocio que no está al día (B1): app.js manda a
+// /mantenimiento/. El static general de arriba va con index:false, así
+// que sin esto /mantenimiento/ caía en el index.html compartido (en
+// Netlify no pasa: la CDN sirve el index.html de la carpeta sola).
+app.use("/mantenimiento", express.static(path.join(__dirname, "mantenimiento")));
 
 // Resuelve a qué negocio corresponde este pedido, para decidir si tiene
 // una página propia. Dos formas, en este orden:

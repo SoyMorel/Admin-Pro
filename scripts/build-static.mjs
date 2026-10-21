@@ -28,7 +28,7 @@ const files = [
   "index.html", "app.js", "styles.css", "404.html",
   "privacidad.html", "terminos.html", "robots.txt",
 ];
-const dirs = ["Icons", "custom-pages"];
+const dirs = ["Icons", "custom-pages", "mantenimiento"];
 
 for (const file of files) {
   const src = path.join(root, file);

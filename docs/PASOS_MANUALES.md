@@ -32,10 +32,23 @@ ver el resumen final para el estado completo.)
 
 ---
 
+## Planes y cobros (B1) — uso diario
+
+- Cuando un negocio te paga: `npm run set-plan -- --slug <slug> --paid-until AAAA-MM-DD`
+  (la fecha hasta la que queda pago). El script te dice si quedó al día.
+- Negocio nuevo: `npm run create-business -- --name "..." --slug ... --email ... --plan mensual --paid-until AAAA-MM-DD`
+  (o `--plan vitalicio`).
+- Cortar a mano (abuso, pedido del cliente): `--status suspendido`; reactivar: `--status activo`.
+- Ver el estado de todos: `npm run db:verify` → sección PLANES.
+- Regla: el panel avisa desde 7 días antes; el sitio se pausa al 4° día
+  después del vencimiento. Los datos nunca se borran solos.
+
+---
+
 ## B2 (zona horaria) — orden de publicación
 
-1. Aplicar la migración aditiva ANTES de publicar el código (el servidor
-   nuevo la necesita; sin ella, las reservas fallan):
+1. ✅ Hecho (21/10/2026): 0036 y 0037 aplicadas. En un proyecto nuevo,
+   aplicarlas ANTES de publicar el código (el servidor las necesita):
    ```
    npm run db:migrate -- supabase/migrations/0036_businesses_timezone.sql
    ```

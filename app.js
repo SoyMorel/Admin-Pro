@@ -692,8 +692,19 @@ async function renderPublic() {
   // sin arriesgarse a mostrar un precio viejo por mucho tiempo.
   const publicDataCacheKey = "sr_public_data_v2:" + currentBusinessId;
   const cachedPublicData = readLocalCache(publicDataCacheKey, 5 * 60 * 1000);
+  // Plan al día (B1, criterio único en la base — migración 0037). Se pide
+  // en paralelo con los datos para no sumar espera, y nunca se cachea.
+  const currentPromise = supabaseClient.rpc("business_is_current", { p_business_id: currentBusinessId });
   const [cfg, services] = cachedPublicData || (await Promise.all([getConfig(), getServices()]));
   if (!cachedPublicData) writeLocalCache(publicDataCacheKey, [cfg, services]);
+  const { data: isCurrent, error: currentError } = await currentPromise;
+  // Con el panel abierto (renderPublic también se llama al guardar cambios
+  // desde ahí) no se saca al dueño: tiene que poder entrar a regularizar.
+  const inAdmin = !document.getElementById("admin-view")?.classList.contains("hidden");
+  if (!currentError && isCurrent === false && !inAdmin) {
+    window.location.replace("/mantenimiento/#" + encodeURIComponent(cfg.name || ""));
+    return;
+  }
   applyBusinessTheme(cfg);
   renderNavBrand(cfg);
   document.getElementById("footer-brand").textContent = cfg.name || "Studio";
@@ -1512,9 +1523,57 @@ async function resetPassword() {
   toast("Contraseña actualizada. Ya podés ingresar");
   goAdmin();
 }
+// Aviso del plan en el panel (B1). Recibe la fila de my_business_billing()
+// (migración 0037 — el criterio de "al día" se calcula ahí, no acá) y
+// devuelve { text, danger } o null si no hay nada que avisar.
+function billingNoticeText(b) {
+  if (!b) return null;
+  const KEEP_ONLINE = "Coordiná el pago para que tu sitio siga online sin interrupciones.";
+  if (b.status === "suspendido") {
+    return {
+      danger: true,
+      text: "Tu cuenta está suspendida: tu sitio muestra una página de mantenimiento y no recibe reservas online. Tus datos y turnos están guardados. Escribinos para reactivarla.",
+    };
+  }
+  if (!b.is_current) {
+    return {
+      danger: true,
+      text: "Tu sitio está en pausa porque venció el plan: tus clientes ven una página de mantenimiento y no pueden reservar online. Tus datos y turnos están guardados. Escribinos para regularizar y lo reactivamos.",
+    };
+  }
+  if (b.plan === "vitalicio" || b.days_left == null || b.days_left > 7) return null;
+  const d = b.days_left,
+    date = fmtDate(b.paid_until);
+  if (d >= 2) return { danger: false, text: `Tu plan se renueva el ${date}: quedan ${d} días. ${KEEP_ONLINE}` };
+  if (d === 1) return { danger: false, text: `Tu plan vence mañana (${date}). ${KEEP_ONLINE}` };
+  if (d === 0) return { danger: false, text: `Tu plan vence hoy. ${KEEP_ONLINE}` };
+  const graceLeft = b.grace_days + d;
+  if (graceLeft >= 1) {
+    return {
+      danger: false,
+      text: `Tu plan venció el ${date} y estás en el período de gracia: tu sitio sigue online ${graceLeft === 1 ? "hasta mañana" : `${graceLeft} días más`}. Regularizá el pago para evitar la pausa.`,
+    };
+  }
+  return {
+    danger: true,
+    text: "Hoy es el último día del período de gracia: si no se registra el pago, mañana tu sitio pasa a mantenimiento y deja de recibir reservas online.",
+  };
+}
+async function renderBillingNotice() {
+  const el = document.getElementById("billing-notice");
+  if (!el) return;
+  const { data, error } = await supabaseClient.rpc("my_business_billing");
+  // Sin la migración 0037 todavía, o con un error de red: no se muestra
+  // nada — el aviso nunca debe trabar la entrada al panel.
+  const notice = error ? null : billingNoticeText(data?.[0]);
+  el.textContent = notice?.text || "";
+  el.classList.toggle("is-danger", !!notice?.danger);
+  el.classList.toggle("hidden", !notice);
+}
 async function showAdminShell() {
   document.getElementById("admin-login").classList.add("hidden");
   const isAdmin = window.userRole === "admin";
+  if (isAdmin) renderBillingNotice();
   // No depende de que quien llame haya limpiado el estado anterior —
   // siempre deja un solo panel visible, sea cual sea el rol previo.
   document.getElementById("admin-shell").classList.toggle("hidden", !isAdmin);

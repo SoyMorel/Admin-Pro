@@ -2,6 +2,11 @@
 <!--
   Página de mantenimiento — plantilla genérica y reutilizable.
 
+  Uso automático (B1): cuando un negocio no está al día, app.js manda
+  a sus visitantes acá (/mantenimiento/#<nombre del negocio>), y
+  mantenimiento.js completa el nombre. Uso manual (abajo): sigue sirviendo
+  como plantilla para subir aparte al hosting de un cliente.
+
   Qué es: página estática de reemplazo para cuando un negocio deja de
   pagar. No tiene JavaScript, no se conecta a Supabase ni a nada del
   sistema — es un archivo aparte, completamente desconectado del resto
@@ -25,7 +30,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Volvemos pronto</title>
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="/mantenimiento/styles.css" />
+    <script src="/mantenimiento/mantenimiento.js" defer></script>
   </head>
   <body>
     <div class="bg-photo"></div>
@@ -33,11 +39,12 @@
 
     <main class="content">
       <div class="logo"></div>
-      <span class="eyebrow">Nombre del negocio</span>
+      <span class="eyebrow" id="business-name">Nombre del negocio</span>
       <h1>Estamos trabajando<br />para mejorar</h1>
       <p class="desc">
         Volvemos pronto con novedades. Gracias por tu paciencia.
       </p>
+      <a class="owner-link" href="/#admin">¿Sos el dueño? Ingresá al panel</a>
     </main>
   </body>
 </html>

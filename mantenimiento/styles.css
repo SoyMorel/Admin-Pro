@@ -97,3 +97,18 @@ h1 {
   font-size: 1rem;
   line-height: 1.6;
 }
+
+/* Link discreto para que el dueño entre al panel y vea el estado de su
+   plan (el panel sigue accesible aunque el sitio esté en pausa). */
+.owner-link {
+  display: inline-block;
+  margin-top: 28px;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  opacity: 0.75;
+}
+.owner-link:hover {
+  opacity: 1;
+}

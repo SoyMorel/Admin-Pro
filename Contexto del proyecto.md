@@ -195,10 +195,13 @@ público y panel admin)
    (el gratis alcanza para pilotos chicos, no para las 50 barberías
    activas a la vez) — ver `docs/PASOS_MANUALES.md`.
 4. **CSP** — deferred a propósito, ver sección 5.
-5. Página "Estamos trabajando para mejorar" — ya armada en la carpeta
-   `mantenimiento/`, para cuando un cliente deje de pagar (el operador
-   repuntará manualmente el dominio de ese cliente a esta página, en vez
-   de un interruptor dentro del sistema).
+5. Planes y corte automático (B1, oct. 2026) — cada negocio tiene
+   `plan` ('mensual' o 'vitalicio'), `paid_until` y `status`. Si no está
+   al día (mensual vencido hace más de 3 días, o suspendido a mano), su
+   sitio muestra `mantenimiento/` y no recibe reservas; el panel sigue
+   accesible con un aviso. El operador carga los pagos con
+   `npm run set-plan`. Ya no hace falta repuntar ningún dominio a mano.
+   Detalle en `docs/DECISIONES.md`, sección B1.
 6. **Hardening pre-lanzamiento (sep. 2026)** — ronda completa de
    seguridad orientada a "que ningún negocio pueda ver ni tocar datos
    de otro" (más allá del aislamiento de base que ya existía): Storage

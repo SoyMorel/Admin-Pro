@@ -27,15 +27,17 @@ precio puede cambiar y con cuánto aviso.]
   [completar: cuántos días] de anticipación.
 - [Completar: hay devolución proporcional del período ya pagado, o no?]
 - Al darse de baja (o al dejar de pagar, ver punto 4), el sitio público
-  de ese negocio deja de estar disponible — el dominio, si tenía uno
-  propio conectado, se repunta a una página de mantenimiento en vez de
-  mostrar el sitio (proceso manual del operador, no automático).
+  de ese negocio deja de estar disponible: muestra automáticamente una
+  página de mantenimiento y no recibe reservas online (ver punto 4).
 
 ## 4. Qué pasa si deja de pagar
 
 [Completar el criterio real, por ejemplo:]
 
-- Días de gracia antes de suspender el sitio: [completar].
+- Días de gracia antes de suspender el sitio: 3 días corridos después
+  del vencimiento. El panel avisa desde 7 días antes. Pasado ese plazo,
+  el sitio muestra una página de mantenimiento y no recibe reservas
+  online; el panel sigue accesible para regularizar.
 - Durante la suspensión, ¿se conservan los datos por si vuelve a
   pagar? ¿Por cuánto tiempo?
 - Después de ese plazo sin pago, ¿se borran los datos del negocio

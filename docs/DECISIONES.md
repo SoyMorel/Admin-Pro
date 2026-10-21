@@ -364,6 +364,8 @@ pendiente real, con el diseño ya pensado para la próxima vez.
 - No se construyó ningún interruptor interno de "suspender negocio" —
   tal como pide el pedido original, se respeta que la suspensión se
   maneja repuntando el DNS del cliente a `mantenimiento/` a mano.
+  **(Reemplazado en B1, oct. 2026: el corte ahora es automático, ver
+  sección B1.)**
 
 ---
 
@@ -541,3 +543,66 @@ pendiente real, con el diseño ya pensado para la próxima vez.
   página propia publicada); sí se probó el build con una página
   descartable `zzz-demo` y tests unitarios de las reglas. Cómo probarlo
   en el deploy real: ver `PASOS_MANUALES.md`.
+
+## B1 — Planes de cobro y corte automático
+
+- Migración **0037** (aditiva, requiere 0036): `businesses.plan`
+  ('mensual' | 'vitalicio', default 'mensual'), `paid_until` (date),
+  `status` ('activo' | 'suspendido', default 'activo'). `negocio-1` quedó
+  'vitalicio'.
+- **Sin plan "prueba"** (decisión del operador: todo se vende). Un
+  negocio nuevo sin pago cargado nace cortado; `create-business` exige
+  `--plan` (y `--paid-until` si es mensual) para que eso no pase por
+  error. La ruta pública de alta (`POST /api/businesses`, cerrada sin
+  `PROVISION_TOKEN`) no carga plan: si se reactiva, esos negocios nacen
+  cortados hasta que el operador cargue el pago.
+- **Criterio único, en la base** (`business_billing_core`): suspendido →
+  cortado, aunque sea vitalicio (decisión del operador: un "botón de
+  apagar" ante abuso); vitalicio → al día; mensual → al día hasta
+  `paid_until + 3` días de gracia, con "hoy" en la zona del negocio (B2).
+  Se eligió la base y no server.js porque lo consultan tres lugares
+  (server.js, el sitio público y el panel): así no pueden dar distinto.
+  Expuesto como `business_is_current(id)` (sí/no, para anon y server.js)
+  y `my_business_billing()` (estado completo, solo del negocio de quien
+  llama). La función interna no la puede llamar nadie desde el navegador.
+- **Solo el operador cambia plan/vencimiento/estado**: el trigger
+  `businesses_guard` rechaza el cambio si viene de `authenticated`/`anon`.
+  Trigger y no permisos por columna, para no tener que mantener una lista
+  de "columnas editables" cada vez que se agrega una columna nueva. El
+  mismo trigger valida la zona horaria (una zona inválida rompería el
+  cálculo de "hoy").
+- **Sitio público**: `renderPublic()` consulta `business_is_current` en
+  paralelo con los datos (no suma espera) y, si da `false`, manda a
+  `/mantenimiento/#<nombre>`. No lo hace con el panel abierto. La página
+  de mantenimiento ahora se publica (estaba fuera de `dist/`), completa
+  el nombre con un script propio (`mantenimiento.js`, en archivo aparte
+  para que sea compatible con el CSP de B4d) y tiene un link discreto
+  "¿Sos el dueño? Ingresá al panel" (`/#admin`: el panel resuelve el
+  negocio por la cuenta, no por la URL).
+- **Reservas**: `POST /api/public/bookings` responde 403 con un mensaje
+  claro. **Fail-open**: si la consulta del plan falla, la reserva sigue
+  (un problema técnico no debe cortar a un negocio que pagó; el cobro no
+  es una barrera de seguridad).
+- **Aviso en el panel** (solo admins, `#billing-notice`): desde 7 días
+  antes ("quedan N días", "vence mañana", "vence hoy"), los 3 días de
+  gracia ("sigue online N días más", el último en rojo), y en rojo si
+  está en pausa o suspendido. Textos en `billingNoticeText()` (app.js),
+  testeados en `tests/billing.test.mjs`.
+- `npm run set-plan` para cargar pagos a mano; muestra antes/después y
+  si quedó al día. Validación compartida con `create-business` en
+  `scripts/lib/billing.mjs`.
+- `security-check` suma 4 chequeos (admin no cambia su plan, admin sí
+  edita su negocio, criterio en la base, negocio suspendido rechazado
+  por HTTP con `SECURITY_CHECK_URL`) más uno de Storage que faltaba (el
+  admin sí sube fotos a su propia carpeta). `verify-schema` muestra el
+  plan y el estado de cada negocio.
+- Probado: bordes de la gracia día por día con un negocio `zzz-` (al día
+  hasta el 3er día después del vencimiento, cortado el 4°), scripts de
+  operador, y en un navegador real contra la base: sitio en gracia →
+  normal + aviso; suspendido → mantenimiento con su nombre → link al
+  panel → aviso rojo. Todo lo `zzz-` borrado al final.
+- **Detalle encontrado probando**: el servidor local servía el
+  `index.html` compartido en `/mantenimiento/` (su static general va con
+  `index: false`); se agregó la ruta. En Netlify no pasaba.
+- **Orden de despliegue**: 0036 y 0037 ya están aplicadas (21/10/2026) y
+  son compatibles con el código viejo publicado.

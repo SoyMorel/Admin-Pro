@@ -18,7 +18,8 @@
     "create-business": "node scripts/create-business.mjs",
     "add-domain": "node scripts/add-domain.mjs",
     "set-theme": "node scripts/set-theme.mjs",
-    "security-check": "node scripts/security-check.mjs"
+    "security-check": "node scripts/security-check.mjs",
+    "set-plan": "node scripts/set-plan.mjs"
   },
   "engines": {
     "node": ">=20"

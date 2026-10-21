@@ -119,6 +119,29 @@ async function main() {
     if (triggers.rows.length === 0) console.log("  (none defined)");
     triggers.rows.forEach((t) => console.log(`  ${t.tgname} on ${t.relname}`));
 
+    // Planes y corte automático (B1, migración 0037): estado de cobro de
+    // cada negocio, calculado con el mismo criterio que usa el sistema.
+    // business_billing_core debe salir arriba SIN anon/authenticated, y el
+    // trigger businesses_guard tiene que figurar en la lista de triggers.
+    const hasBilling = await client.query(
+      "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'businesses' AND column_name = 'paid_until'",
+    );
+    console.log("\n=== PLANES (businesses) ===");
+    if (hasBilling.rows.length === 0) {
+      console.log("  (migración 0037 todavía no aplicada)");
+    } else {
+      const plans = await client.query(`
+        SELECT slug, plan, paid_until::text AS paid_until, status, timezone,
+          public.business_is_current(id) AS al_dia
+        FROM public.businesses ORDER BY slug;
+      `);
+      plans.rows.forEach((b) =>
+        console.log(
+          `  ${b.slug}: ${b.plan}${b.plan === "mensual" ? ` hasta ${b.paid_until || "(sin fecha)"}` : ""}, ${b.status}, ${b.timezone} — ${b.al_dia ? "AL DÍA" : "NO al día (mantenimiento)"}`,
+        ),
+      );
+    }
+
     const foreignKeys = await client.query(`
       SELECT
         con.conname AS constraint_name,
