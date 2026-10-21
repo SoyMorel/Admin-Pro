@@ -1,3 +1,72 @@
+/* Tipografías propias (B3c), servidas desde /fonts en vez de Google Fonts:
+   un viaje menos a otro servidor y una hoja de estilos menos que frena el
+   primer dibujo. Jost y Playfair Display son variables (un archivo trae
+   todos los grosores); licencia SIL OFL, se pueden servir así.
+
+   Las "Fallback" son la fuente del sistema que se ve mientras llega la
+   real, AJUSTADA para ocupar exactamente lo mismo (size-adjust y
+   *-override, calculados con las métricas reales de cada archivo). Sin
+   esto, el cambio de fuente movía la página (CLS 0,28 medido). Hay dos
+   por familia porque Android no tiene Arial ni Georgia (usa Roboto y
+   Noto Serif); si una no existe en el equipo, el navegador pasa a la
+   siguiente. */
+@font-face {
+  font-family: "Jost";
+  src: url("/fonts/jost.woff2") format("woff2");
+  font-weight: 300 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Playfair Display";
+  src: url("/fonts/playfair-display.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Playfair Display";
+  src: url("/fonts/playfair-display-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Jost Fallback";
+  src: local("Arial"), local("ArialMT");
+  size-adjust: 96.33%;
+  ascent-override: 111.08%;
+  descent-override: 38.93%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Jost Fallback Android";
+  src: local("Roboto"), local("Roboto-Regular");
+  size-adjust: 97.37%;
+  ascent-override: 109.89%;
+  descent-override: 38.51%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Playfair Fallback";
+  src: local("Georgia");
+  size-adjust: 100.39%;
+  ascent-override: 107.78%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Playfair Fallback Android";
+  src: local("Noto Serif"), local("NotoSerif-Regular");
+  size-adjust: 93.34%;
+  ascent-override: 115.92%;
+  descent-override: 26.89%;
+  line-gap-override: 0%;
+}
+
 /* Variables globales y valores reutilizables del diseño.
    Look editorial: fondos oscuros y crema alternados en el sitio público,
    esquinas rectas, líneas finas en vez de sombras. El panel admin (#admin-view)
@@ -25,7 +94,7 @@
   --radius-sm: 0px; /* Ídem, controles */
   --radius-admin: 4px; /* El panel admin no necesita el mismo rigor editorial */
   --section-pad: clamp(56px, 9vw, 110px); /* Padding vertical de secciones públicas — antes clamp(0px,9vw,0px) colapsaba siempre a 0 (min=max), nada respiraba entre secciones */
-  --font-body: "Jost", sans-serif; /* Tema por negocio (Task 9, app.js) puede pisar esta variable en tiempo de ejecución */
+  --font-body: "Jost", "Jost Fallback", "Jost Fallback Android", sans-serif; /* Tema por negocio (Task 9, app.js) puede pisar esta variable en tiempo de ejecución */
 }
 * {
   box-sizing: border-box;
@@ -56,7 +125,7 @@ body.nav-open-lock {
 #public-view h3,
 #public-view .brand,
 .modal h3 {
-  font-family: "Playfair Display", serif;
+  font-family: "Playfair Display", "Playfair Fallback", "Playfair Fallback Android", serif;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -1171,7 +1240,7 @@ input[type="time"]:focus {
   margin-bottom: 18px;
 }
 #opiniones .testimonial-card p {
-  font-family: "Playfair Display", serif;
+  font-family: "Playfair Display", "Playfair Fallback", "Playfair Fallback Android", serif;
   font-style: italic;
   font-size: 1.3rem;
   line-height: 1.55;
@@ -3390,4 +3459,15 @@ input[type="file"]::file-selector-button {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   margin-left: 6px;
+}
+
+/* Accesibilidad (B3c): el sitio ya no bloquea el zoom (maximum-scale). Con
+   el zoom permitido, iOS agranda la página sola al tocar un campo con letra
+   menor a 16px — en pantallas chicas los campos van a 16px para evitarlo. */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }

@@ -757,3 +757,29 @@ Detalle línea por línea en `docs/AUDITORIA_INNERHTML.md` (63 asignaciones).
   HTML por negocio del lado del servidor/edge: es la misma pieza que la
   B5b (Open Graph para WhatsApp/Instagram) — se propone hacerlas juntas,
   con la explicación de opciones que pide la B5b.
+
+## B3c — Optimizaciones de rendimiento
+
+Tabla antes/después y qué hizo cada una: `docs/lighthouse/RESUMEN.md`.
+Resultado (local, celular): Performance 53 → 85, Accessibility 80 → 100,
+SEO 92 → 100, CLS 0,28 → 0, peso 3,9 MB → 0,37 MB.
+
+- **esbuild en "dependencies"**, no en devDependencies: con
+  `NODE_ENV=production` (paso A3 del plan) Netlify NO instala
+  devDependencies y el build se rompería. Si igual falta, el build publica
+  sin minificar y avisa. Se minifica sin renombrar variables (app.js,
+  admin.js y los onclick del HTML comparten nombres globales). Su script de
+  instalación quedó sin aprobar (npm lo bloquea por seguridad): no hace
+  falta, el binario viene en un paquete aparte. `XSS_TEST_DIR=dist npm
+  test`-equivalente: el test de seguridad también corre contra lo
+  minificado.
+- **Fuentes**: archivos oficiales de Google Fonts (SIL OFL), subconjunto
+  latino; las métricas de la fuente de reemplazo se calcularon con las
+  fuentes reales (fontkit, en una carpeta temporal — no es dependencia).
+- **Bug preexistente encontrado**: en la pantalla de "nueva contraseña"
+  (recuperación o invitación), `openAdminView` tiraba un error al buscar
+  la etiqueta del campo con `previousElementSibling` (el campo está dentro
+  del contenedor del ojito): la etiqueta quedaba "Clave de acceso" y sin
+  la pista de 12 caracteres. Corregido con `label[for="admin-pass"]`.
+- **Campos a 16px en celular**: cambio visual mínimo (antes 14,7px),
+  necesario para poder permitir el zoom sin que el iPhone haga zoom solo.

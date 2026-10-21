@@ -15,6 +15,8 @@ import vm from "node:vm";
 import { JSDOM } from "jsdom";
 
 const PWN = "window.__pwned=1";
+// XSS_TEST_DIR=dist corre lo mismo contra lo que se publica (minificado).
+const DIR = process.env.XSS_TEST_DIR ? `../${process.env.XSS_TEST_DIR}/` : "../";
 const BIZ_ID = "11111111-1111-4111-8111-111111111111";
 const row = (extra) => ({ id: crypto.randomUUID(), business_id: BIZ_ID, created_at: "2026-10-01T12:00:00Z", ...extra });
 
@@ -79,7 +81,7 @@ function fakeSupabase() {
 
 let window, document;
 before(async () => {
-  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8").replace(/<script[\s\S]*?<\/script>/g, "");
+  const html = fs.readFileSync(new URL(DIR + "index.html", import.meta.url), "utf8").replace(/<script[\s\S]*?<\/script>/g, "");
   const dom = new JSDOM(html, { runScripts: "outside-only", url: "http://localhost/zzz-xss", pretendToBeVisual: true });
   ({ window } = dom);
   ({ document } = window);
@@ -94,8 +96,8 @@ before(async () => {
   // <script> que comparten las constantes globales, pero dos eval() por
   // separado no las comparten — juntarlos reproduce lo que pasa de verdad.
   window.eval(
-    fs.readFileSync(new URL("../app.js", import.meta.url), "utf8") + "\n;\n" +
-      fs.readFileSync(new URL("../admin.js", import.meta.url), "utf8"),
+    fs.readFileSync(new URL(DIR + "app.js", import.meta.url), "utf8") + "\n;\n" +
+      fs.readFileSync(new URL(DIR + "admin.js", import.meta.url), "utf8"),
   );
   // Sitio público + las pantallas del panel que muestran datos cargados por terceros.
   const step = (name, p) =>
@@ -146,8 +148,10 @@ test("ningún <script> inyectado por los datos", () => {
 
 test("ningún link ni imagen con javascript:, data: (salvo el placeholder propio) o comillas que escapen del atributo", () => {
   const bad = [];
-  for (const el of document.querySelectorAll("[href], [src]")) {
-    for (const attr of ["href", "src"]) {
+  // data-src / data-gallery-src: URLs de la carga diferida (B3c), que pasan
+  // a src cuando la foto se acerca a la pantalla.
+  for (const el of document.querySelectorAll("[href], [src], [data-src], [data-gallery-src]")) {
+    for (const attr of ["href", "src", "data-src", "data-gallery-src"]) {
       const v = el.getAttribute(attr);
       if (v == null) continue;
       // Codificado dentro de una URL (%3Cscript%3E) es inofensivo; lo que no
@@ -159,7 +163,9 @@ test("ningún link ni imagen con javascript:, data: (salvo el placeholder propio
 });
 
 test("los fondos (style url(...)) no llevan URLs inválidas", () => {
-  const bad = [...document.querySelectorAll("[style]")].map((el) => el.getAttribute("style")).filter((s) => /url\(/.test(s) && /__pwned|javascript:|data:text/.test(s));
+  const bad = [...document.querySelectorAll("[style], [data-bg]")]
+    .flatMap((el) => [el.getAttribute("style") || "", el.dataset.bg || ""])
+    .filter((s) => /url\(/.test(s) && /__pwned|javascript:|data:text/.test(s));
   assert.deepEqual(bad, []);
 });
 

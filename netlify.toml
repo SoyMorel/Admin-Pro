@@ -62,6 +62,13 @@
 # que 30 días en vez de "para siempre": si algún día se reemplaza un
 # ícono reusando el mismo nombre de archivo, como mucho un visitante
 # queda con la versión vieja un mes, no un año.
+# Tipografías propias (B3c): si alguna vez se cambia el archivo, se cambia
+# también el nombre — por eso se pueden guardar un año.
+[[headers]]
+  for = "/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
 [[headers]]
   for = "/Icons/*"
   [headers.values]

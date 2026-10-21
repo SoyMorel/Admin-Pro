@@ -1,0 +1,83 @@
+{
+  "url": "http://localhost:4000/",
+  "date": "2026-10-21T15:05:16.401Z",
+  "runs": 3,
+  "lighthouse": "lighthouse@13.5.0",
+  "mobile": {
+    "summary": {
+      "performance": 80,
+      "accessibility": 95,
+      "bestPractices": 100,
+      "seo": 100,
+      "lcpMs": 4213.5862400000005,
+      "cls": 0,
+      "tbtMs": 34,
+      "totalBytes": 382598
+    },
+    "opportunities": [
+      {
+        "id": "cache-insight",
+        "title": "Use efficient cache lifetimes",
+        "savingsMs": 700,
+        "savingsKB": 0,
+        "display": "Est savings of 245 KiB"
+      },
+      {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "savingsMs": 310,
+        "savingsKB": 43,
+        "display": "Est savings of 43 KiB"
+      },
+      {
+        "id": "image-delivery-insight",
+        "title": "Improve image delivery",
+        "savingsMs": 100,
+        "savingsKB": 0,
+        "display": "Est savings of 111 KiB"
+      },
+      {
+        "id": "render-blocking-insight",
+        "title": "Render-blocking requests",
+        "savingsMs": 100,
+        "savingsKB": 0,
+        "display": "Est savings of 100 ms"
+      }
+    ],
+    "failed": [
+      {
+        "category": "accessibility",
+        "id": "select-name",
+        "title": "Select elements do not have associated label elements."
+      }
+    ]
+  },
+  "desktop": {
+    "summary": {
+      "performance": 95,
+      "accessibility": 95,
+      "bestPractices": 100,
+      "seo": 100,
+      "lcpMs": 1257.1906999999999,
+      "cls": 0.04375006231887064,
+      "tbtMs": 0,
+      "totalBytes": 382581
+    },
+    "opportunities": [
+      {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "savingsMs": 0,
+        "savingsKB": 43,
+        "display": "Est savings of 43 KiB"
+      }
+    ],
+    "failed": [
+      {
+        "category": "accessibility",
+        "id": "select-name",
+        "title": "Select elements do not have associated label elements."
+      }
+    ]
+  }
+}

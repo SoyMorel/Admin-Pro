@@ -28,7 +28,7 @@ const files = [
   "index.html", "app.js", "admin.js", "styles.css", "404.html",
   "privacidad.html", "terminos.html", "robots.txt",
 ];
-const dirs = ["Icons", "custom-pages", "mantenimiento"];
+const dirs = ["Icons", "fonts", "custom-pages", "mantenimiento"];
 
 for (const file of files) {
   const src = path.join(root, file);
@@ -67,6 +67,36 @@ for (const htmlFile of ["index.html", "404.html"]) {
     .replace('href="styles.css"', `href="styles.css?v=${version}"`)
     .replace('src="/app.js"', `src="/app.js?v=${version}"`);
   writeFileSync(distPath, html);
+}
+
+// Minificación (B3c): saca espacios y comentarios de app.js, admin.js y
+// styles.css en dist/ (el código fuente del repo no se toca). Sin renombrar
+// variables: app.js y admin.js comparten nombres globales entre sí y con
+// los onclick="..." del HTML, así que esos nombres tienen que quedar
+// iguales. esbuild está en "dependencies" (no devDependencies) porque con
+// NODE_ENV=production Netlify no instala las devDependencies; si igual
+// falta, se publica sin minificar y se avisa, en vez de romper el deploy.
+try {
+  const esbuild = await import("esbuild");
+  let saved = 0;
+  for (const [file, loader] of [["app.js", "js"], ["admin.js", "js"], ["styles.css", "css"]]) {
+    const distPath = path.join(dist, file);
+    if (!existsSync(distPath)) continue;
+    const source = readFileSync(distPath, "utf8");
+    const { code } = await esbuild.transform(source, {
+      loader,
+      minifyWhitespace: true,
+      minifySyntax: true,
+      minifyIdentifiers: false,
+      legalComments: "none",
+      target: loader === "js" ? "es2020" : undefined,
+    });
+    writeFileSync(distPath, code);
+    saved += source.length - code.length;
+  }
+  console.log(`minificado: ${Math.round(saved / 1024)} KB menos (sin comprimir)`);
+} catch (err) {
+  console.warn(`(aviso) no se minificó (${err.message}) — se publica sin minificar`);
 }
 
 // Páginas propias por negocio: versiona sus referencias a app.js/CSS y

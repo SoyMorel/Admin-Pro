@@ -1,0 +1,186 @@
+{
+  "url": "http://localhost:4000/",
+  "date": "2026-10-21T07:09:09.665Z",
+  "runs": 3,
+  "lighthouse": "lighthouse@13.5.0",
+  "mobile": {
+    "summary": {
+      "performance": 59,
+      "accessibility": 80,
+      "bestPractices": 100,
+      "seo": 92,
+      "lcpMs": 7457.7492999999995,
+      "cls": 0.2809492018012765,
+      "tbtMs": 42,
+      "totalBytes": 4013813
+    },
+    "opportunities": [
+      {
+        "id": "render-blocking-insight",
+        "title": "Render-blocking requests",
+        "savingsMs": 1850,
+        "savingsKB": 0,
+        "display": "Est savings of 1,860 ms"
+      },
+      {
+        "id": "cache-insight",
+        "title": "Use efficient cache lifetimes",
+        "savingsMs": 1000,
+        "savingsKB": 0,
+        "display": "Est savings of 3,002 KiB"
+      },
+      {
+        "id": "image-delivery-insight",
+        "title": "Improve image delivery",
+        "savingsMs": 500,
+        "savingsKB": 0,
+        "display": "Est savings of 3,353 KiB"
+      },
+      {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "savingsMs": 470,
+        "savingsKB": 43,
+        "display": "Est savings of 43 KiB"
+      },
+      {
+        "id": "unused-css-rules",
+        "title": "Reduce unused CSS",
+        "savingsMs": 80,
+        "savingsKB": 14,
+        "display": "Est savings of 14 KiB"
+      },
+      {
+        "id": "unminified-css",
+        "title": "Minify CSS",
+        "savingsMs": 80,
+        "savingsKB": 9,
+        "display": "Est savings of 9 KiB"
+      },
+      {
+        "id": "unminified-javascript",
+        "title": "Minify JavaScript",
+        "savingsMs": 0,
+        "savingsKB": 10,
+        "display": "Est savings of 10 KiB"
+      }
+    ],
+    "failed": [
+      {
+        "category": "accessibility",
+        "id": "frame-title",
+        "title": "`<frame>` or `<iframe>` elements do not have a title"
+      },
+      {
+        "category": "accessibility",
+        "id": "label",
+        "title": "Form elements do not have associated labels"
+      },
+      {
+        "category": "accessibility",
+        "id": "meta-viewport",
+        "title": "`[user-scalable=\"no\"]` is used in the `<meta name=\"viewport\">` element or the `[maximum-scale]` attribute is less than 5."
+      },
+      {
+        "category": "accessibility",
+        "id": "select-name",
+        "title": "Select elements do not have associated label elements."
+      },
+      {
+        "category": "seo",
+        "id": "meta-description",
+        "title": "Document does not have a meta description"
+      }
+    ]
+  },
+  "desktop": {
+    "summary": {
+      "performance": 93,
+      "accessibility": 80,
+      "bestPractices": 100,
+      "seo": 92,
+      "lcpMs": 1563.0422599999997,
+      "cls": 0.02004629568665815,
+      "tbtMs": 0,
+      "totalBytes": 3533959
+    },
+    "opportunities": [
+      {
+        "id": "render-blocking-insight",
+        "title": "Render-blocking requests",
+        "savingsMs": 550,
+        "savingsKB": 0,
+        "display": "Est savings of 560 ms"
+      },
+      {
+        "id": "cache-insight",
+        "title": "Use efficient cache lifetimes",
+        "savingsMs": 450,
+        "savingsKB": 0,
+        "display": "Est savings of 2,627 KiB"
+      },
+      {
+        "id": "image-delivery-insight",
+        "title": "Improve image delivery",
+        "savingsMs": 200,
+        "savingsKB": 0,
+        "display": "Est savings of 2,710 KiB"
+      },
+      {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "savingsMs": 0,
+        "savingsKB": 43,
+        "display": "Est savings of 43 KiB"
+      },
+      {
+        "id": "unused-css-rules",
+        "title": "Reduce unused CSS",
+        "savingsMs": 0,
+        "savingsKB": 15,
+        "display": "Est savings of 15 KiB"
+      },
+      {
+        "id": "unminified-javascript",
+        "title": "Minify JavaScript",
+        "savingsMs": 0,
+        "savingsKB": 10,
+        "display": "Est savings of 10 KiB"
+      },
+      {
+        "id": "unminified-css",
+        "title": "Minify CSS",
+        "savingsMs": 0,
+        "savingsKB": 9,
+        "display": "Est savings of 9 KiB"
+      }
+    ],
+    "failed": [
+      {
+        "category": "accessibility",
+        "id": "frame-title",
+        "title": "`<frame>` or `<iframe>` elements do not have a title"
+      },
+      {
+        "category": "accessibility",
+        "id": "label",
+        "title": "Form elements do not have associated labels"
+      },
+      {
+        "category": "accessibility",
+        "id": "meta-viewport",
+        "title": "`[user-scalable=\"no\"]` is used in the `<meta name=\"viewport\">` element or the `[maximum-scale]` attribute is less than 5."
+      },
+      {
+        "category": "accessibility",
+        "id": "select-name",
+        "title": "Select elements do not have associated label elements."
+      },
+      {
+        "category": "seo",
+        "id": "meta-description",
+        "title": "Document does not have a meta description"
+      }
+    ]
+  }
+}

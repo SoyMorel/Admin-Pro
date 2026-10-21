@@ -1,0 +1,71 @@
+{
+  "url": "http://localhost:4000/",
+  "date": "2026-10-21T15:08:34.304Z",
+  "runs": 5,
+  "lighthouse": "lighthouse@13.5.0",
+  "mobile": {
+    "summary": {
+      "performance": 85,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "lcpMs": 4135.94709,
+      "cls": 0.0002317838628477962,
+      "tbtMs": 21,
+      "totalBytes": 382648
+    },
+    "opportunities": [
+      {
+        "id": "cache-insight",
+        "title": "Use efficient cache lifetimes",
+        "savingsMs": 850,
+        "savingsKB": 0,
+        "display": "Est savings of 245 KiB"
+      },
+      {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "savingsMs": 330,
+        "savingsKB": 43,
+        "display": "Est savings of 43 KiB"
+      },
+      {
+        "id": "image-delivery-insight",
+        "title": "Improve image delivery",
+        "savingsMs": 200,
+        "savingsKB": 0,
+        "display": "Est savings of 111 KiB"
+      },
+      {
+        "id": "render-blocking-insight",
+        "title": "Render-blocking requests",
+        "savingsMs": 50,
+        "savingsKB": 0,
+        "display": "Est savings of 40 ms"
+      }
+    ],
+    "failed": []
+  },
+  "desktop": {
+    "summary": {
+      "performance": 96,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "lcpMs": 1242.6204999999998,
+      "cls": 0.04375006231887064,
+      "tbtMs": 0,
+      "totalBytes": 382635
+    },
+    "opportunities": [
+      {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "savingsMs": 0,
+        "savingsKB": 43,
+        "display": "Est savings of 43 KiB"
+      }
+    ],
+    "failed": []
+  }
+}

@@ -236,7 +236,11 @@ async function openAdminView() {
   document.getElementById("auth-submit").classList.toggle("hidden", resetMode);
   document.getElementById("forgot-submit").classList.toggle("hidden", resetMode);
   document.getElementById("reset-submit").classList.toggle("hidden", !resetMode);
-  document.getElementById("admin-pass").previousElementSibling.textContent = resetMode ? "Nueva contraseña" : "Clave de acceso";
+  // Por el "for" y no por previousElementSibling: el campo está dentro de
+  // .password-wrap (el ojito), así que no tiene hermano anterior — antes
+  // esto cortaba la función y la pantalla de "nueva contraseña" quedaba
+  // diciendo "Clave de acceso" y sin la pista de 12 caracteres.
+  document.querySelector('label[for="admin-pass"]').textContent = resetMode ? "Nueva contraseña" : "Clave de acceso";
   document.getElementById("admin-pass").placeholder = resetMode ? "Mínimo 12 caracteres" : "••••••••";
 }
 function goPublic() {
@@ -1569,7 +1573,10 @@ async function uploadPhoto(blob) {
   const path = `${currentBusinessId}/${crypto.randomUUID()}.jpg`;
   const { error } = await supabaseClient.storage
     .from(PHOTOS_BUCKET)
-    .upload(path, blob, { contentType: "image/jpeg" });
+    // Caché de un año (B3c): cada foto tiene nombre único (uuid) y nunca se
+    // pisa — una foto nueva es otro archivo — así que el navegador puede
+    // guardarla sin volver a preguntar (Supabase usa 1 hora por defecto).
+    .upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
   if (error) throw error;
   return supabaseClient.storage.from(PHOTOS_BUCKET).getPublicUrl(path).data
     .publicUrl;

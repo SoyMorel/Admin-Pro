@@ -146,6 +146,11 @@ function writeLocalCache(key, value) {
 // visita, y cualquier navegación entre pestañas del mismo negocio, no
 // vuelve a pagar esta ida y vuelta a Supabase para nada.
 const BUSINESS_ID_CACHE_MS = 24 * 60 * 60 * 1000;
+// La RPC que resuelve la barbería por slug/dominio ya trae todas sus
+// columnas públicas: se guardan acá para que el primer getConfig() no
+// vuelva a pedirlas (B3c: un viaje menos antes de poder mostrar la foto
+// principal). Se usa una sola vez.
+let prefetchedBusinessRow = null;
 async function resolveBusinessFromUrl() {
   const segment = window.location.pathname.split("/").filter(Boolean)[0];
   const slug = segment || "negocio-1";
@@ -177,6 +182,7 @@ async function resolveBusinessFromUrl() {
     return false;
   }
   currentBusinessId = resolvedId;
+  prefetchedBusinessRow = domainResult.data?.id ? domainResult.data : slugResult.data;
   writeLocalCache(cacheKey, resolvedId);
   return true;
 }
@@ -226,29 +232,31 @@ const getConfig = () => {
   // llamadas simultáneas (sin await entre ellas) compartan el mismo pedido.
   // Por RPC (B4b caso 3): solo las columnas públicas — el mismo dato sirve
   // para el sitio y para el formulario del panel, que no edita nada más.
-  const promise = supabaseClient
-    .rpc("get_business_public", { p_id: currentBusinessId })
-    .single()
-    .then(({ data, error }) => {
-      if (error) {
-        console.error("Error leyendo businesses:", error.message);
-        pageCache.delete(cacheKey);
-        return {};
-      }
-      // La agenda arrancó en "hoy" con la zona default — si el negocio usa
-      // otra, se recalcula una sola vez con la suya.
-      if (data.timezone && data.timezone !== businessTimezone) {
-        businessTimezone = data.timezone;
-        agendaDate = keyToDate(todayKey());
-      }
-      return {
-        name: data.name, whatsapp: data.whatsapp, heroTitle: data.hero_title, heroDesc: data.hero_desc,
-        openHour: data.open_hour, closeHour: data.close_hour,
-        address: data.address, scheduleText: data.schedule_text, gallery: data.gallery || [],
-        themeColor: data.theme_color, logoUrl: data.logo_url, themeFont: data.theme_font,
-        instagramUrl: data.instagram_url, facebookUrl: data.facebook_url, tiktokUrl: data.tiktok_url,
-      };
-    });
+  const rowRequest =
+    prefetchedBusinessRow?.id === currentBusinessId
+      ? Promise.resolve({ data: prefetchedBusinessRow, error: null })
+      : supabaseClient.rpc("get_business_public", { p_id: currentBusinessId }).single();
+  prefetchedBusinessRow = null;
+  const promise = rowRequest.then(({ data, error }) => {
+    if (error) {
+      console.error("Error leyendo businesses:", error.message);
+      pageCache.delete(cacheKey);
+      return {};
+    }
+    // La agenda arrancó en "hoy" con la zona default — si el negocio usa
+    // otra, se recalcula una sola vez con la suya.
+    if (data.timezone && data.timezone !== businessTimezone) {
+      businessTimezone = data.timezone;
+      agendaDate = keyToDate(todayKey());
+    }
+    return {
+      name: data.name, whatsapp: data.whatsapp, heroTitle: data.hero_title, heroDesc: data.hero_desc,
+      openHour: data.open_hour, closeHour: data.close_hour,
+      address: data.address, scheduleText: data.schedule_text, gallery: data.gallery || [],
+      themeColor: data.theme_color, logoUrl: data.logo_url, themeFont: data.theme_font,
+      instagramUrl: data.instagram_url, facebookUrl: data.facebook_url, tiktokUrl: data.tiktok_url,
+    };
+  });
   pageCache.set(cacheKey, promise);
   return promise;
 };
@@ -422,12 +430,47 @@ function observeReveal(el) {
   }
   revealObserver.observe(el);
 }
+// Carga diferida propia de las fotos del sitio público (B3c). El
+// loading="lazy" del navegador es muy generoso en celular (adelanta lo que
+// esté a ~2500px), así que igual se bajaban de entrada casi todas las fotos
+// (3,7 MB medidos). Acá cada foto se baja recién a ~300px de aparecer: las
+// imágenes se arman con data-src (o data-bg para un fondo) y esto les pone
+// la URL real. Sin IntersectionObserver (navegador muy viejo), se cargan ya.
+const lazyImageObserver =
+  "IntersectionObserver" in window
+    ? new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            loadLazyImage(entry.target);
+            lazyImageObserver.unobserve(entry.target);
+          });
+        },
+        { rootMargin: "300px 0px" },
+      )
+    : null;
+function loadLazyImage(el) {
+  if (el.dataset.src) {
+    el.src = el.dataset.src;
+    delete el.dataset.src;
+  }
+  if (el.dataset.bg) {
+    el.style.backgroundImage = el.dataset.bg;
+    delete el.dataset.bg;
+  }
+}
+function observeLazyImage(el) {
+  if (lazyImageObserver) lazyImageObserver.observe(el);
+  else loadLazyImage(el);
+}
 new MutationObserver((mutations) => {
   mutations.forEach((m) => {
     m.addedNodes.forEach((node) => {
       if (node.nodeType !== 1) return;
       if (node.matches?.("[data-reveal]")) observeReveal(node);
       node.querySelectorAll?.("[data-reveal]:not(.revealed)").forEach(observeReveal);
+      if (node.matches?.("[data-src], [data-bg]")) observeLazyImage(node);
+      node.querySelectorAll?.("[data-src], [data-bg]").forEach(observeLazyImage);
     });
   });
 }).observe(document.getElementById("public-view"), { childList: true, subtree: true });
@@ -495,12 +538,26 @@ function startHeroCarousel(count) {
   if (count <= 1) return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   let i = 0;
+  // Las fotos 2, 3... se bajan de a una, la siguiente siempre un paso antes
+  // de mostrarse (B3c). La 2da arranca cuando la página terminó de cargar,
+  // para no competir con lo que se ve primero.
+  const preload = (n) => {
+    const img = document.querySelectorAll("#hero-gallery .gallery-main img")[n];
+    if (img?.dataset.gallerySrc) {
+      img.src = img.dataset.gallerySrc;
+      delete img.dataset.gallerySrc;
+    }
+  };
+  if (document.readyState === "complete") preload(1);
+  else window.addEventListener("load", () => preload(1), { once: true });
   heroCarouselTimer = setInterval(() => {
     const imgs = document.querySelectorAll("#hero-gallery .gallery-main img");
     if (!imgs.length) return;
+    preload((i + 1) % imgs.length);
     imgs[i].classList.remove("active");
     i = (i + 1) % imgs.length;
     imgs[i].classList.add("active");
+    preload((i + 1) % imgs.length);
   }, 6000);
 }
 // Tema por negocio: 3 valores guardados en businesses (Task 1/5), leídos
@@ -577,6 +634,20 @@ function renderNavBrand(cfg) {
   // uno del navegador) y el elemento no llegaría a esconderse de verdad.
   brand.classList.toggle("hidden", !cfg.logoUrl && !cfg.name);
 }
+// Título de la pestaña, descripción y URL canónica de cada negocio (B3c,
+// SEO base). Google ejecuta JavaScript y los toma de acá; WhatsApp e
+// Instagram no — para la vista previa al compartir un link hace falta que
+// el HTML ya llegue con estas etiquetas desde el servidor (B5b).
+function applyBusinessMeta(cfg) {
+  if (!cfg.name) return;
+  document.title = `${cfg.name} — Reservá tu turno online`;
+  const description = (cfg.heroDesc || "").trim() ||
+    `Reservá tu turno en ${cfg.name}: elegí el servicio, el profesional y el horario en segundos.`;
+  document.querySelector('meta[name="description"]')?.setAttribute("content", description.slice(0, 160));
+  // Canónica: la dirección del negocio sin "#..." ni "?..." (una sola URL
+  // por negocio para los buscadores, venga de donde venga el link).
+  document.querySelector('link[rel="canonical"]')?.setAttribute("href", location.origin + location.pathname);
+}
 async function renderPublic() {
   if (!currentBusinessId && !(await resolveBusinessFromUrl())) {
     // No se pudo resolver a qué negocio corresponde esta URL — puede ser
@@ -613,6 +684,7 @@ async function renderPublic() {
   }
   applyBusinessTheme(cfg);
   renderNavBrand(cfg);
+  applyBusinessMeta(cfg);
   document.getElementById("footer-brand").textContent = cfg.name || "Studio";
   document.getElementById("footer-year").textContent = todayKey().slice(0, 4);
   document.getElementById("hero-title").innerHTML = safeInlineHtml(cfg.heroTitle);
@@ -628,7 +700,9 @@ async function renderPublic() {
     ? `<div class="gallery-main">${gallery
         .map(
           (src, i) =>
-            `<img src="${safeImg(src)}" alt="Foto de fondo ${i + 1}" class="${i === 0 ? "active" : ""}">`,
+            i === 0
+              ? `<img src="${safeImg(src)}" alt="Foto de fondo 1" class="active" fetchpriority="high" decoding="async">`
+              : `<img data-gallery-src="${safeImg(src)}" alt="Foto de fondo ${i + 1}" decoding="async">`,
         )
         .join("")}</div>`
     : "";
@@ -636,9 +710,11 @@ async function renderPublic() {
   const opiniones = document.getElementById("opiniones"),
     opinionesPhoto = gallery[1] || gallery[0];
   if (opiniones) {
-    opiniones.style.backgroundImage = opinionesPhoto
-      ? `linear-gradient(rgba(28,28,28,.82), rgba(28,28,28,.88)), url('${safeUrl(opinionesPhoto)}')`
-      : "";
+    opiniones.style.backgroundImage = "";
+    if (opinionesPhoto) {
+      opiniones.dataset.bg = `linear-gradient(rgba(28,28,28,.82), rgba(28,28,28,.88)), url('${safeUrl(opinionesPhoto)}')`;
+      observeLazyImage(opiniones);
+    }
   }
   const grid = document.getElementById("services-grid");
   grid.innerHTML = services.length
@@ -646,7 +722,7 @@ async function renderPublic() {
         .filter((s) => !s.is_combo)
         .map(
           (s, i) =>
-            `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${safeImg(s.image)}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+            `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img data-src="${safeImg(s.image)}" alt="${escapeHtml(s.title)}" decoding="async">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay servicios cargados.</div>';
@@ -697,7 +773,7 @@ function renderCombos(services) {
   document.getElementById("combos-grid").innerHTML = combos
     .map(
       (s, i) =>
-        `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img src="${safeImg(s.image)}" alt="${escapeHtml(s.title)}" loading="lazy">` : ""}<span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+        `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img data-src="${safeImg(s.image)}" alt="${escapeHtml(s.title)}" decoding="async">` : ""}<span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
     )
     .join("");
 }
@@ -759,7 +835,7 @@ async function renderPortfolio() {
           // setPortfolioFilter). Sin esto, View Transitions solo haría un
           // fundido general de toda la sección, no el reacomodo de cada foto.
           (p, i) =>
-            `<div class="portfolio-item" data-category="${escapeHtml(p.category)}" data-reveal="card" style="view-transition-name: portfolio-item-${p.id}; ${staggerDelay(i)}"><img src="${safeImg(p.image)}" alt="${escapeHtml(p.category)}" loading="lazy"></div>`,
+            `<div class="portfolio-item" data-category="${escapeHtml(p.category)}" data-reveal="card" style="view-transition-name: portfolio-item-${p.id}; ${staggerDelay(i)}"><img data-src="${safeImg(p.image)}" alt="${escapeHtml(p.category)}" decoding="async"></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay fotos en el portfolio.</div>';
@@ -775,7 +851,7 @@ async function renderTeam() {
     ? team
         .map(
           (t, i) =>
-            `<div class="team-card" data-reveal="card" style="${staggerDelay(i)}"><div class="photo">${t.photo ? `<img src="${safeImg(t.photo)}" alt="${escapeHtml(t.name)}" loading="lazy">` : ""}</div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(formatBarberServices(t, services))}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" onclick="openBooking(null, ${escapeHtml(JSON.stringify(t.name))})">Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
+            `<div class="team-card" data-reveal="card" style="${staggerDelay(i)}"><div class="photo">${t.photo ? `<img data-src="${safeImg(t.photo)}" alt="${escapeHtml(t.name)}" decoding="async">` : ""}</div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(formatBarberServices(t, services))}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" onclick="openBooking(null, ${escapeHtml(JSON.stringify(t.name))})">Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste el equipo.</div>';
@@ -799,7 +875,7 @@ async function renderProducts() {
     ? list
         .map(
           (p, i) =>
-            `<div class="product-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${p.image ? `<img src="${safeImg(p.image)}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">${fmtPrice(p.price)}${p.inStock ? "" : ` <small class="out-of-stock">Sin stock</small>`}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
+            `<div class="product-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${p.image ? `<img data-src="${safeImg(p.image)}" alt="${escapeHtml(p.name)}" decoding="async">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">${fmtPrice(p.price)}${p.inStock ? "" : ` <small class="out-of-stock">Sin stock</small>`}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste productos.</div>';

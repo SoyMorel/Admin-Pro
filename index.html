@@ -1,24 +1,27 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-AR">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0"
+      content="width=device-width, initial-scale=1.0"
     />
     <title>Studio Reservas — Sistema de Turnos</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Solo Playfair Display + Jost acá: son las 2 que usa CUALQUIER
-         negocio (títulos + tipografía de fábrica). Poppins y Merriweather
-         son presets de tema opcionales por negocio (Task 9) — cargarlas
-         siempre acá las bajaría de arriba para todos, las usen o no.
-         applyBusinessTheme() (app.js) las inyecta al vuelo solo cuando un
-         negocio puntual eligió ese preset. -->
-    <link
-      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Valores por defecto: applyBusinessMeta() (app.js) los reemplaza con
+         los del negocio apenas cargan sus datos (B3c). -->
+    <meta name="description" content="Reservá tu turno online: elegí el servicio, el profesional y el horario en segundos, sin llamadas." />
+    <link rel="canonical" href="/" />
+    <!-- Playfair Display + Jost se sirven desde /fonts (ver @font-face al
+         principio de styles.css, B3c). El preload le avisa al navegador desde
+         la primera línea que las va a necesitar, así llegan antes del primer
+         dibujo. Poppins y Merriweather (presets de tema opcionales) siguen
+         viniendo de Google, inyectadas por applyBusinessTheme() solo para el
+         negocio que las eligió. -->
+    <!-- Abre la conexión con Supabase (datos del negocio) desde la primera
+         línea, mientras se baja lo demás (B3c). -->
+    <link rel="preconnect" href="https://lzjezebbvzbdrmtgmphk.supabase.co" crossorigin />
+    <link rel="preload" href="/fonts/jost.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/playfair-display.woff2" as="font" type="font/woff2" crossorigin />
     <!-- Chart.js NO se carga acá: pesa ~200KB y solo lo usa el Dashboard
          del panel admin. app.js lo inyecta al vuelo (loadChartJs()) recién
          cuando se abre esa pestaña, así ningún visitante público ni el
@@ -219,6 +222,7 @@
             <div class="map-card">
               <iframe
                 id="map-frame"
+                title="Mapa con la ubicación del local"
                 loading="lazy"
                 referrerpolicy="no-referrer-when-downgrade"
               ></iframe>
@@ -287,7 +291,7 @@
         <!-- Paso 2 -->
         <div id="step-2" class="hidden">
           <div class="field">
-            <label>Fecha</label>
+            <label for="pick-date">Fecha</label>
             <input type="date" id="pick-date" onchange="onDateChange()" />
           </div>
           <div class="field">
@@ -295,7 +299,7 @@
             <div class="time-grid" id="time-grid"></div>
           </div>
           <div class="field">
-            <label>Profesional</label>
+            <label for="pick-professional">Profesional</label>
             <select id="pick-professional"></select>
           </div>
           <div class="modal-nav">
@@ -316,11 +320,11 @@
         <!-- Paso 3 -->
         <div id="step-3" class="hidden">
           <div class="field">
-            <label>Nombre y apellido</label>
+            <label for="client-name">Nombre y apellido</label>
             <input type="text" id="client-name" placeholder="Ej: Ana Torres" />
           </div>
           <div class="field">
-            <label>Teléfono (WhatsApp)</label>
+            <label for="client-phone">Teléfono (WhatsApp)</label>
             <input type="tel" id="client-phone" placeholder="Ej: 1122334455" />
           </div>
           <!-- Honeypot anti-bots: campo real invisible para una persona
@@ -386,7 +390,7 @@
           <h2>Acceso al panel</h2>
           <p>Ingresá con el correo y la contraseña de tu propia cuenta.</p>
           <div class="field">
-            <label>Correo de tu cuenta</label>
+            <label for="admin-email">Correo de tu cuenta</label>
             <input
               type="email"
               id="admin-email"
@@ -395,7 +399,7 @@
             />
           </div>
           <div class="field">
-            <label>Clave de acceso</label>
+            <label for="admin-pass">Clave de acceso</label>
             <div class="password-wrap">
               <input
                 type="password"
@@ -465,15 +469,15 @@
         <div class="login-card">
           <h2>Crear tu negocio</h2>
           <div class="field">
-            <label>Nombre del negocio</label>
+            <label for="signup-business-name">Nombre del negocio</label>
             <input type="text" id="signup-business-name" placeholder="Ej: Barbería El Corte" />
           </div>
           <div class="field">
-            <label>Dirección para tu sitio (sin espacios, minúsculas)</label>
+            <label for="signup-slug">Dirección para tu sitio (sin espacios, minúsculas)</label>
             <input type="text" id="signup-slug" placeholder="Ej: barberia-el-corte" />
           </div>
           <div class="field">
-            <label>Tu correo</label>
+            <label for="signup-email">Tu correo</label>
             <input type="email" id="signup-email" />
           </div>
           <div class="field">
@@ -514,56 +518,56 @@
             data-tab="dashboard"
             onclick="setAdminTab('dashboard')"
           >
-            <img class="tab-icon" src="/Icons/Dashboard.png" alt="" /> Dashboard
+            <img class="tab-icon" src="/Icons/Dashboard.png" alt="" loading="lazy" /> Dashboard
           </button>
           <button
             class="admin-tab-btn"
             data-tab="turnos"
             onclick="setAdminTab('turnos')"
           >
-            <img class="tab-icon" src="/Icons/Turnos.png" alt="" /> Turnos
+            <img class="tab-icon" src="/Icons/Turnos.png" alt="" loading="lazy" /> Turnos
           </button>
           <button
             class="admin-tab-btn"
             data-tab="servicios"
             onclick="setAdminTab('servicios')"
           >
-            <img class="tab-icon" src="/Icons/Servicios.png" alt="" /> Servicios
+            <img class="tab-icon" src="/Icons/Servicios.png" alt="" loading="lazy" /> Servicios
           </button>
           <button
             class="admin-tab-btn"
             data-tab="landing"
             onclick="setAdminTab('landing')"
           >
-            <img class="tab-icon" src="/Icons/pagina-principal.png" alt="" /> Pagina principal
+            <img class="tab-icon" src="/Icons/pagina-principal.png" alt="" loading="lazy" /> Pagina principal
           </button>
           <button
             class="admin-tab-btn"
             data-tab="barberos"
             onclick="setAdminTab('barberos')"
           >
-            <img class="tab-icon" src="/Icons/Barberos.png" alt="" /> Barberos
+            <img class="tab-icon" src="/Icons/Barberos.png" alt="" loading="lazy" /> Barberos
           </button>
           <button
             class="admin-tab-btn"
             data-tab="ventas"
             onclick="setAdminTab('ventas')"
           >
-            <img class="tab-icon" src="/Icons/Ventas.png" alt="" /> Ventas
+            <img class="tab-icon" src="/Icons/Ventas.png" alt="" loading="lazy" /> Ventas
           </button>
           <button
             class="admin-tab-btn"
             data-tab="stock"
             onclick="setAdminTab('stock')"
           >
-            <img class="tab-icon" src="/Icons/Stock.png" alt="" /> Stock
+            <img class="tab-icon" src="/Icons/Stock.png" alt="" loading="lazy" /> Stock
           </button>
           <button
             class="admin-tab-btn"
             data-tab="clientes"
             onclick="setAdminTab('clientes')"
           >
-            <img class="tab-icon" src="/Icons/Clientes.png" alt="" /> Clientes
+            <img class="tab-icon" src="/Icons/Clientes.png" alt="" loading="lazy" /> Clientes
           </button>
           <button
             class="admin-tab-btn"
@@ -572,14 +576,14 @@
             onclick="setAdminTab('usuarios')"
             style="display: none"
           >
-            <img class="tab-icon" src="/Icons/usuario.png" alt="" /> Usuarios
+            <img class="tab-icon" src="/Icons/usuario.png" alt="" loading="lazy" /> Usuarios
           </button>
           <div class="exit">
             <button class="admin-tab-btn" onclick="goPublic()">
               ↩ Ver sitio público
             </button>
             <button class="admin-tab-btn" onclick="logoutAdmin()">
-              <img class="tab-icon" src="/Icons/Cerrar sesion.png" alt="" /> Cerrar sesión
+              <img class="tab-icon" src="/Icons/Cerrar sesion.png" alt="" loading="lazy" /> Cerrar sesión
             </button>
           </div>
         </aside>
@@ -603,11 +607,11 @@
             <div class="settings-card">
               <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end">
                 <div style="flex: 1; min-width: 140px">
-                  <label>Desde</label>
+                  <label for="dashboard-from">Desde</label>
                   <input type="date" id="dashboard-from" onchange="renderDashboard()" />
                 </div>
                 <div style="flex: 1; min-width: 140px">
-                  <label>Hasta</label>
+                  <label for="dashboard-to">Hasta</label>
                   <input type="date" id="dashboard-to" onchange="renderDashboard()" />
                 </div>
                 <button class="btn btn-ghost" onclick="setDashboardRangeToCurrentMonth()">
@@ -845,7 +849,7 @@
             <div class="settings-card">
               <h4>Datos del negocio</h4>
               <div class="field">
-                <label>Nombre de la empresa</label
+                <label for="cfg-name">Nombre de la empresa</label
                 ><input type="text" id="cfg-name" />
               </div>
               <div class="field">
@@ -860,7 +864,7 @@
                 <button type="button" class="btn btn-ghost btn-sm" onclick="removeLogo()">Quitar</button>
               </div>
               <div class="field">
-                <label
+                <label for="cfg-whatsapp"
                   >WhatsApp de notificaciones (con código de país, sin +)</label
                 ><input
                   type="text"
@@ -869,15 +873,15 @@
                 />
               </div>
               <div class="field">
-                <label>Título del Hero</label
+                <label for="cfg-hero-title">Título del Hero</label
                 ><input type="text" id="cfg-hero-title" />
               </div>
               <div class="field">
-                <label>Descripción del Hero</label
+                <label for="cfg-hero-desc">Descripción del Hero</label
                 ><textarea id="cfg-hero-desc" rows="3"></textarea>
               </div>
               <div class="field">
-                <label>Dirección exacta</label
+                <label for="cfg-address">Dirección exacta</label
                 ><input
                   type="text"
                   id="cfg-address"
@@ -908,7 +912,7 @@
                 </div>
               </div>
               <div class="field">
-                <label>Horario a mostrar en la barra superior</label
+                <label for="cfg-schedule-text">Horario a mostrar en la barra superior</label
                 ><input
                   type="text"
                   id="cfg-schedule-text"
@@ -917,11 +921,11 @@
               </div>
               <div class="field" style="display: flex; gap: 12px">
                 <div style="flex: 1">
-                  <label>Horario apertura</label
+                  <label for="cfg-open">Horario apertura</label
                   ><input type="time" id="cfg-open" />
                 </div>
                 <div style="flex: 1">
-                  <label>Horario cierre</label
+                  <label for="cfg-close">Horario cierre</label
                   ><input type="time" id="cfg-close" />
                 </div>
               </div>
@@ -939,11 +943,11 @@
               </div>
               <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap">
                 <div style="flex: 1; min-width: 140px">
-                  <label>Fecha</label>
+                  <label for="closure-date">Fecha</label>
                   <input type="date" id="closure-date" />
                 </div>
                 <div style="flex: 2; min-width: 180px">
-                  <label>Motivo (opcional)</label>
+                  <label for="closure-reason">Motivo (opcional)</label>
                   <input type="text" id="closure-reason" placeholder="Ej: Feriado nacional" />
                 </div>
               </div>
@@ -1110,15 +1114,15 @@
               </div>
               <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap">
                 <div style="flex: 1; min-width: 140px">
-                  <label>Barbero</label>
+                  <label for="absence-professional">Barbero</label>
                   <select id="absence-professional"></select>
                 </div>
                 <div style="flex: 1; min-width: 130px">
-                  <label>Fecha</label>
+                  <label for="absence-date">Fecha</label>
                   <input type="date" id="absence-date" />
                 </div>
                 <div style="flex: 2; min-width: 180px">
-                  <label>Motivo (opcional)</label>
+                  <label for="absence-reason">Motivo (opcional)</label>
                   <input type="text" id="absence-reason" placeholder="Ej: Turno médico" />
                 </div>
               </div>
@@ -1155,15 +1159,15 @@
               </div>
               <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap">
                 <div style="flex: 2; min-width: 160px">
-                  <label>Producto</label>
+                  <label for="sale-product">Producto</label>
                   <select id="sale-product"></select>
                 </div>
                 <div style="flex: 1; min-width: 90px">
-                  <label>Cantidad</label>
+                  <label for="sale-qty">Cantidad</label>
                   <input type="number" id="sale-qty" value="1" min="1" />
                 </div>
                 <div style="flex: 1; min-width: 140px">
-                  <label>Barbero</label>
+                  <label for="sale-professional">Barbero</label>
                   <select id="sale-professional"></select>
                 </div>
               </div>
@@ -1217,22 +1221,22 @@
               </div>
               <div class="stock-form-grid">
                 <div class="field">
-                  <label>Producto</label>
+                  <label for="stock-movement-product">Producto</label>
                   <select id="stock-movement-product"></select>
                 </div>
                 <div class="field">
-                  <label>Tipo de movimiento</label>
+                  <label for="stock-movement-type">Tipo de movimiento</label>
                   <select id="stock-movement-type" onchange="updateStockMovementHint()">
                     <option value="ingreso">Ingreso de mercadería</option>
                     <option value="ajuste">Ajuste de inventario</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label id="stock-movement-quantity-label">Cantidad a ingresar</label>
+                  <label for="stock-movement-quantity" id="stock-movement-quantity-label">Cantidad a ingresar</label>
                   <input type="number" id="stock-movement-quantity" min="1" value="1" />
                 </div>
                 <div class="field">
-                  <label>Nota (opcional)</label>
+                  <label for="stock-movement-note">Nota (opcional)</label>
                   <input type="text" id="stock-movement-note" placeholder="Ej: Compra proveedor" />
                 </div>
               </div>
@@ -1324,19 +1328,19 @@
             <div class="settings-card">
               <h4>Crear nuevo usuario</h4>
               <div class="field">
-                <label>Correo</label>
+                <label for="new-user-email">Correo</label>
                 <input type="email" id="new-user-email" placeholder="empleado@negocio.com" />
                 <small>Le va a llegar un mail con un link para que elija su propia contraseña.</small>
               </div>
               <div class="field">
-                <label>Rol</label>
+                <label for="new-user-role">Rol</label>
                 <select id="new-user-role">
                   <option value="employee">Empleado</option>
                   <option value="admin">Administrador</option>
                 </select>
               </div>
               <div class="field">
-                <label>Nombre para turnos (solo si es Empleado)</label>
+                <label for="new-user-professional-name">Nombre para turnos (solo si es Empleado)</label>
                 <input type="text" id="new-user-professional-name" placeholder="Ej: Ana Torres — igual que en Configuración → Profesionales" />
               </div>
               <button class="btn btn-gold" onclick="createUser()">
@@ -1383,29 +1387,29 @@
           <button class="close-x" onclick="closeWalkinForm()">✕</button>
         </div>
         <div class="field">
-          <label>Servicio</label>
+          <label for="walkin-service">Servicio</label>
           <select id="walkin-service" onchange="onWalkinServiceChange()"></select>
         </div>
         <div class="field">
-          <label>Profesional</label>
+          <label for="walkin-professional">Profesional</label>
           <select id="walkin-professional" onchange="renderWalkinTimeOptions()"></select>
         </div>
         <div class="field" style="display: flex; gap: 12px">
           <div style="flex: 1">
-            <label>Fecha</label>
+            <label for="walkin-date">Fecha</label>
             <input type="date" id="walkin-date" onchange="renderWalkinTimeOptions()" />
           </div>
           <div style="flex: 1">
-            <label>Hora</label>
+            <label for="walkin-time">Hora</label>
             <select id="walkin-time"></select>
           </div>
         </div>
         <div class="field">
-          <label>Nombre del cliente</label>
+          <label for="walkin-name">Nombre del cliente</label>
           <input type="text" id="walkin-name" placeholder="Ej: Rodrigo Lima" />
         </div>
         <div class="field">
-          <label>Teléfono (opcional)</label>
+          <label for="walkin-phone">Teléfono (opcional)</label>
           <input type="tel" id="walkin-phone" placeholder="Ej: 1122334455" />
         </div>
         <label class="checkbox-field">
@@ -1430,25 +1434,25 @@
           <button class="close-x" onclick="closeBreakForm()">✕</button>
         </div>
         <div class="field">
-          <label>Barbero</label>
+          <label for="break-professional">Barbero</label>
           <select id="break-professional" onchange="renderBreakTimeOptions()"></select>
         </div>
         <div class="field" style="display: flex; gap: 12px">
           <div style="flex: 1">
-            <label>Fecha</label>
+            <label for="break-date">Fecha</label>
             <input type="date" id="break-date" onchange="renderBreakTimeOptions()" />
           </div>
           <div style="flex: 1">
-            <label>Hora de inicio</label>
+            <label for="break-time">Hora de inicio</label>
             <select id="break-time"></select>
           </div>
         </div>
         <div class="field">
-          <label>Duración (minutos)</label>
+          <label for="break-duration">Duración (minutos)</label>
           <input type="number" id="break-duration" value="30" min="15" step="15" onchange="renderBreakTimeOptions()" />
         </div>
         <div class="field">
-          <label>Motivo (opcional)</label>
+          <label for="break-reason">Motivo (opcional)</label>
           <input type="text" id="break-reason" placeholder="Ej: Almuerzo" />
         </div>
         <div class="modal-nav">
@@ -1473,23 +1477,23 @@
         </div>
         <input type="hidden" id="svc-id" />
         <div class="field">
-          <label>Título del servicio</label
+          <label for="svc-title">Título del servicio</label
           ><input type="text" id="svc-title" placeholder="Ej: Corte + Barba" />
         </div>
         <div class="field">
-          <label>Precio (ARS)</label
+          <label for="svc-price">Precio (ARS)</label
           ><input type="number" id="svc-price" placeholder="Ej: 12000" />
         </div>
         <div class="field">
-          <label>Duración (minutos)</label
+          <label for="svc-duration">Duración (minutos)</label
           ><input type="number" id="svc-duration" placeholder="Ej: 45" />
         </div>
         <div class="field">
-          <label>Categoría</label
+          <label for="svc-category">Categoría</label
           ><input type="text" id="svc-category" placeholder="Ej: Barbería" />
         </div>
         <div class="field">
-          <label>Descripción (opcional)</label
+          <label for="svc-description">Descripción (opcional)</label
           ><textarea
             id="svc-description"
             rows="3"
@@ -1532,7 +1536,7 @@
         </div>
         <input type="hidden" id="team-id" />
         <div class="field">
-          <label>Usuario (barbero)</label
+          <label for="team-name">Usuario (barbero)</label
           ><select id="team-name"></select>
         </div>
         <div class="field">
@@ -1574,7 +1578,7 @@
         </div>
         <input type="hidden" id="product-id" />
         <div class="field">
-          <label>Nombre del producto</label
+          <label for="product-name">Nombre del producto</label
           ><input
             type="text"
             id="product-name"
@@ -1582,16 +1586,16 @@
           />
         </div>
         <div class="field">
-          <label>Precio (ARS)</label
+          <label for="product-price">Precio (ARS)</label
           ><input type="number" id="product-price" placeholder="Ej: 8500" />
         </div>
         <div class="field" style="display: flex; gap: 12px">
           <div style="flex: 1">
-            <label>Stock actual</label
+            <label for="product-stock">Stock actual</label
             ><input type="number" id="product-stock" placeholder="Ej: 10" />
           </div>
           <div style="flex: 1">
-            <label>Alertar con stock bajo de</label
+            <label for="product-low-stock">Alertar con stock bajo de</label
             ><input
               type="number"
               id="product-low-stock"
@@ -1637,7 +1641,7 @@
         </div>
         <input type="hidden" id="portfolio-id" />
         <div class="field">
-          <label>Categoría</label>
+          <label for="portfolio-category">Categoría</label>
           <select id="portfolio-category">
             <option value="Cortes">Cortes</option>
             <option value="Equipo">Equipo</option>
@@ -1682,7 +1686,7 @@
         </div>
         <div class="summary-box" id="client-modal-summary"></div>
         <div class="field" style="margin-top: 16px">
-          <label>Notas y preferencias (corte, alergias, gustos, etc.)</label>
+          <label for="client-modal-notes">Notas y preferencias (corte, alergias, gustos, etc.)</label>
           <textarea
             id="client-modal-notes"
             rows="4"

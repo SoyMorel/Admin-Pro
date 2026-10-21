@@ -45,6 +45,66 @@ que el contenido llegue tarde (puntos 3 y 5). Orden recomendado para
 llegar a 90: fotos (lazy loading, tamaños, caché), después HTML con el
 contenido ya armado, y la separación de app.js en paralelo.
 
-## Mejoras aplicadas
+## Mejoras aplicadas (B3b + B3c) — medidas en local
 
-(Se completa en B3c: medición antes/después de cada una.)
+**Cómo se midió**: la noche del 21/10 no se publicó nada (decisión del
+operador), así que cada paso se midió sirviendo `dist/` en la compu
+(`npx serve -s dist`, comprimido como Netlify, mismos datos reales de
+Supabase), con `scripts/lighthouse-run.mjs` (mediana de 3 corridas; la
+final, de 5). Los números absolutos no son los de Netlify, pero la
+comparación antes/después es válida. **Pendiente**: repetir la medición
+contra el sitio publicado después del deploy (`base-*.json` vs. nuevo).
+
+Celular (mediana):
+
+| Paso | Archivo | Perf | A11y | BP | SEO | LCP | CLS | Peso |
+|---|---|---|---|---|---|---|---|---|
+| Sitio publicado, antes de todo | base-2026-10-21.json | 53 | 80 | 100 | 92 | 8,1 s | 0,281 | 3.961 KB |
+| Local, con app.js partido (B3b) | local-0-post-b3b.json | 59 | 80 | 100 | 92 | 7,5 s | 0,281 | 3.920 KB |
+| + fotos diferidas (carga propia a 300px, galería de a una) | local-1-imagenes.json | 58 | 80 | 100 | 92 | 4,4 s | 0,281 | **398 KB** |
+| + tipografías propias, preload y fallback ajustada | local-2-fuentes.json | **83** | 80 | 100 | 92 | 4,2 s | **0,000** | 398 KB |
+| + datos del negocio en un viaje menos, preconnect | local-3-precarga-datos.json | 85 | 80 | 100 | 92 | 4,2 s | 0,000 | 397 KB |
+| + accesibilidad, SEO base, minificación | local-4 / **local-5-final.json** | **85** | **100** | **100** | **100** | 4,1 s | 0,000 | 374 KB |
+
+Escritorio: de 86 (publicado) / 93 (local B3b) a **96**, con A11y/BP/SEO en 100.
+
+Metas del plan (celular): Accessibility ≥ 90 ✅ (100) · Best Practices ≥ 95
+✅ (100) · SEO ≥ 90 ✅ (100) · **Performance ≥ 90 ❌ (85)**.
+
+**Lo que falta para Performance 90**: el LCP (4,1 s; bueno es < 2,5 s). Ya
+no es por peso: casi todo es *espera* — la foto principal recién se conoce
+cuando llegan supabase-js (53 KB comprimido) y los datos del negocio. Se
+resuelve haciendo que el HTML llegue con el título, la descripción y la
+foto principal ya puestos (punto 5 de B3b), que es la misma pieza que la
+vista previa en WhatsApp/Instagram (B5b). Ver opciones en DECISIONES.md.
+
+**Qué hizo cada mejora, en simple**
+
+- **Partir app.js (B3b)**: el visitante baja ~10 KB de código en vez de
+  ~46 KB; el panel se baja recién al abrir #admin.
+- **Fotos diferidas**: el loading="lazy" del navegador adelanta todo lo que
+  esté a ~2500px, que en celular es casi toda la página. Ahora cada foto se
+  baja a ~300px de aparecer, y el carrusel del inicio baja la 1ra foto
+  (prioridad alta) y las demás de a una, antes de mostrarse. 3,9 MB → 0,4 MB.
+- **Tipografías propias**: Jost y Playfair servidas desde /fonts (sin el
+  viaje a Google), con preload, y una fuente de reemplazo ajustada a sus
+  medidas (Arial/Georgia y, para Android, Roboto/Noto Serif). El cambio de
+  fuente ya no mueve la página: CLS 0,28 → 0.
+- **Un viaje menos**: la consulta que identifica a la barbería ya trae sus
+  datos; antes se volvían a pedir.
+- **Accesibilidad**: 56 etiquetas de formulario conectadas a su campo,
+  título en el mapa, zoom permitido (campos a 16px en celular para que el
+  iPhone no haga zoom solo).
+- **SEO base**: lang="es-AR", descripción por defecto, y título,
+  descripción y URL canónica de cada negocio puestos al cargar.
+- **Minificación** (esbuild en el build): app.js 21 → 11 KB y styles.css
+  20 → 10 KB comprimidos. En el puntaje no se ve (está dentro del ruido
+  entre corridas, ±5), pero baja bytes reales; se deja (el plan pide
+  revertir lo que no mejora nada; esto mejora el peso).
+- **Fotos nuevas con caché de un año** (cacheControl al subir): las ya
+  subidas siguen con 1 hora (cambiarlo implica tocar archivos de
+  negocio-1; queda para decidir).
+- **Ya estaba**: `prefers-reduced-motion` respetado (9 reglas CSS + JS).
+- **Hash en el nombre de los archivos** (punto 1 del plan): no se hizo — ya
+  se versionan con `?v=<commit>` y caché `immutable` de un año, que logra
+  lo mismo sin cambiar el nombre que cargan las páginas propias.
