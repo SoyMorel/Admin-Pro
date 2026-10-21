@@ -3380,3 +3380,14 @@ input[type="file"]::file-selector-button {
     width: 100%;
   }
 }
+
+/* Producto sin unidades en el sitio público (B4b caso 2: el público solo
+   sabe si hay o no, no cuántas). */
+.out-of-stock {
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-left: 6px;
+}

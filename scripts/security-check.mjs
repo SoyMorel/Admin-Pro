@@ -58,9 +58,10 @@ async function setupBusiness(slug, name) {
   const { data: svc } = await admin.from("services").insert({ business_id: biz.id, title: "Servicio de prueba", price: 1000, duration: 30, category: "General" }).select("id").single();
   const { data: booking } = await admin.from("bookings").insert({ business_id: biz.id, service_id: svc.id, service_title: "Servicio de prueba", category: "General", price: 1000, duration: 30, date: "2099-01-01", time: "10:00", professional: "Tester", client_name: "Cliente Prueba", client_phone: "1122334455", status: "pendiente", type: "client" }).select("id").single();
   const { data: team } = await admin.from("team").insert({ business_id: biz.id, name: "Tester", commission_rate: 42 }).select("id").single();
+  const { data: product } = await admin.from("products").insert({ business_id: biz.id, name: "Producto prueba", price: 500, stock: 9, low_stock_threshold: 2 }).select("id").single();
   const client = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
   await client.auth.signInWithPassword({ email, password });
-  return { businessId: biz.id, userId: user.user.id, serviceId: svc.id, bookingId: booking.id, teamId: team.id, client };
+  return { businessId: biz.id, userId: user.user.id, serviceId: svc.id, bookingId: booking.id, teamId: team.id, productId: product.id, client };
 }
 
 async function cleanup(bizIds, userIds) {
@@ -86,16 +87,29 @@ async function main() {
   const b = await setupBusiness("zzz-security-b", "ZZZ Security B");
 
   try {
-    // 1. anon no lee commission_rate
+    // 1. Comisiones y stock: privados para anon y para el admin de otro
+    // negocio (B4b casos 1 y 2, migraciones restrictivas 0041 y 0042 —
+    // PENDIENTE mientras sigan las policies "public read" de antes).
     const anon = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
-    const { data: anonTeam, error: anonTeamErr } = await anon.from("team").select("commission_rate").eq("id", a.teamId).maybeSingle();
-    if (anonTeamErr) {
-      report("anon no puede leer team.commission_rate", "PASS", "select rechazado: " + anonTeamErr.message);
-    } else if (anonTeam?.commission_rate == null) {
-      report("anon no puede leer team.commission_rate", "PASS", "columna no vino en la respuesta");
-    } else {
-      report("anon no puede leer team.commission_rate", "FAIL", "Tarea 7 pendiente — ver docs/RIESGOS_RESIDUALES.md");
+    for (const [table, column, policy, migration, rowId] of [
+      ["team", "commission_rate", "team: public read", "0041", a.teamId],
+      ["products", "stock", "products: public read", "0042", a.productId],
+    ]) {
+      if (await policyExists(policy, table)) {
+        report(`${table}.${column} privado (anon y otros negocios)`, "PENDIENTE", `código listo; aplicar la migración ${migration} después del deploy`);
+        continue;
+      }
+      const { data: anonRow, error: anonErr } = await anon.from(table).select(column).eq("id", rowId).maybeSingle();
+      const { data: crossRow } = await b.client.from(table).select(column).eq("id", rowId).maybeSingle();
+      const leaks = [!anonErr && anonRow?.[column] != null && "anon", crossRow?.[column] != null && "admin de B"].filter(Boolean);
+      report(`${table}.${column} privado (anon y otros negocios)`, leaks.length ? "FAIL" : "PASS", leaks.length ? `lo lee: ${leaks.join(", ")}` : "");
     }
+    const { data: publicTeam, error: publicTeamErr } = await anon.from("team_public").select("*").eq("business_id", a.businessId);
+    report(
+      "el sitio público sigue leyendo el equipo (vista team_public, sin comisión)",
+      !publicTeamErr && publicTeam?.length === 1 && !("commission_rate" in publicTeam[0]) ? "PASS" : "FAIL",
+      publicTeamErr?.message,
+    );
 
     // 2. anon no inserta en bookings directo (depende de la migración restrictiva 0035)
     const bookingsPolicyGone = !(await policyExists("bookings: public insert", "bookings"));

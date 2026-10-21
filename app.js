@@ -236,7 +236,7 @@ async function sbInsert(table, row, returnRow = true) {
     return null;
   }
   lastSbInsertErrorCode = null;
-  pageCache.delete(table);
+  invalidateTable(table);
   return returnRow ? data : true;
 }
 async function sbUpdate(table, id, patch, idColumn = "id") {
@@ -246,7 +246,7 @@ async function sbUpdate(table, id, patch, idColumn = "id") {
     toast("No se pudo guardar el cambio");
     return false;
   }
-  pageCache.delete(table);
+  invalidateTable(table);
   return true;
 }
 async function sbDelete(table, id, idColumn = "id") {
@@ -256,7 +256,7 @@ async function sbDelete(table, id, idColumn = "id") {
     toast("No se pudo eliminar");
     return false;
   }
-  pageCache.delete(table);
+  invalidateTable(table);
   return true;
 }
 // Portfolio, Reseñas y FAQ se editan como una lista completa ("borrador")
@@ -271,7 +271,13 @@ async function sbSync(table, draftItems, originalIds) {
     if (id && originalIds.includes(id)) await supabaseClient.from(table).update(row).eq("id", id);
     else await supabaseClient.from(table).insert({ ...row, business_id: currentBusinessId });
   }
+  invalidateTable(table);
+}
+// Escribir en una tabla invalida también su vista pública (team →
+// team_public, products → products_public: B4b), que muestra las mismas filas.
+function invalidateTable(table) {
   pageCache.delete(table);
+  pageCache.delete(table + "_public");
 }
 
 /* ---------- Una función por dominio: lee de Supabase y adapta las
@@ -367,7 +373,12 @@ const getBookingsAvailability = async (date) => {
   return data;
 };
 
-const getTeam = () => sbList("team");
+// B4b caso 1: la comisión de cada barbero es un dato interno del negocio.
+// getTeam() (sitio público y la mayoría del panel) lee la vista team_public
+// (sin commission_rate; migración 0040); solo la pantalla de comisiones lee
+// la tabla team, que con la migración 0041 solo deja ver el equipo propio.
+const getTeam = () => sbList("team_public");
+const getTeamWithCommissions = () => sbList("team");
 // Los "profesionales" para elegir al reservar/filtrar son los nombres del
 // Equipo (Landing) — es la única lista de quién trabaja acá, no hay una
 // segunda lista de texto por separado.
@@ -413,6 +424,13 @@ const getTestimonials = () => sbList("testimonials");
 
 const mapProduct = (r) => ({ id: r.id, name: r.name, price: r.price, stock: r.stock, lowStockThreshold: r.low_stock_threshold, image: r.image });
 const getProducts = async () => (await sbList("products")).map(mapProduct);
+// B4b caso 2: el sitio público no necesita el stock exacto ni el umbral de
+// "poco stock" (datos internos) — solo si hay o no. Lee la vista
+// products_public (migración 0040: in_stock en vez de la cantidad).
+const getPublicProducts = async () =>
+  (await sbList("products_public")).map((r) => ({
+    id: r.id, name: r.name, price: r.price, image: r.image, inStock: r.in_stock !== false,
+  }));
 const productToDb = (p) => ({ name: p.name, price: p.price, stock: p.stock, low_stock_threshold: p.lowStockThreshold, image: p.image });
 
 const getFaqRaw = () => sbList("faq");
@@ -924,12 +942,12 @@ async function renderTestimonials() {
 }
 
 async function renderProducts() {
-  const [list, cfg] = await Promise.all([getProducts(), getConfig()]);
+  const [list, cfg] = await Promise.all([getPublicProducts(), getConfig()]);
   document.getElementById("products-grid").innerHTML = list.length
     ? list
         .map(
           (p, i) =>
-            `<div class="product-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${p.image ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">${fmtPrice(p.price)}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
+            `<div class="product-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${p.image ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""}</div><div class="body"><h3>${escapeHtml(p.name)}</h3><div class="meta"><span class="price">${fmtPrice(p.price)}${p.inStock ? "" : ` <small class="out-of-stock">Sin stock</small>`}</span><a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" href="https://wa.me/${sanitizePhoneForWhatsApp(cfg.whatsapp)}?text=${encodeURIComponent("Hola! Quiero consultar por: " + p.name)}">Consultar</a></div></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste productos.</div>';
@@ -3374,7 +3392,7 @@ async function renderCommissions() {
   // Solo cotiza el mes en curso — es una calculadora de "cuánto le doy a
   // cada uno ESTE mes", no un historial para andar mirando meses viejos.
   const month = todayKey().slice(0, 7);
-  const [team, allBookings, allSales] = await Promise.all([getTeam(), getBookings(), getProductSales()]);
+  const [team, allBookings, allSales] = await Promise.all([getTeamWithCommissions(), getBookings(), getProductSales()]);
   const bookings = allBookings.filter((b) => b.status === "atendido" && b.date.startsWith(month));
   const sales = allSales.filter((s) => s.date.startsWith(month));
   document.getElementById("commissions-tbody").innerHTML = team.length
