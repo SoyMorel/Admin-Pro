@@ -58,6 +58,9 @@ lo que quieras, pero no le cambies el nombre ni borres estos casilleros.**
    ```html
    <script src="/app.js" defer></script>
    ```
+   **No agregar `admin.js`**: el código del panel vive en `/admin.js` y
+   `app.js` lo descarga solo cuando alguien abre el panel (`#admin`). Si
+   la página lo cargara de entrada, cada visitante bajaría el panel entero.
 2. **No renombrar, eliminar, ni duplicar ninguno de los ids de la lista de
    abajo.** Podés moverlos de lugar en el HTML, cambiarles el CSS, meterlos
    dentro de otro contenedor — pero el atributo `id="..."` tiene que seguir

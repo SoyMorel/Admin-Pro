@@ -45,6 +45,13 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# admin.js (código del panel, B3b): lo pide app.js con su mismo ?v=, así
+# que se puede cachear igual de largo sin mezclar versiones.
+[[headers]]
+  for = "/admin.js"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
 [[headers]]
   for = "/styles.css"
   [headers.values]

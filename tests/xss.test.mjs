@@ -90,7 +90,13 @@ before(async () => {
   window.open = () => null;
   window.SUPABASE_CONFIG = { url: "http://supabase.invalid", key: "fake" };
   window.supabase = { createClient: fakeSupabase };
-  window.eval(fs.readFileSync(new URL("../app.js", import.meta.url), "utf8"));
+  // app.js + admin.js en una sola evaluación: en el navegador son dos
+  // <script> que comparten las constantes globales, pero dos eval() por
+  // separado no las comparten — juntarlos reproduce lo que pasa de verdad.
+  window.eval(
+    fs.readFileSync(new URL("../app.js", import.meta.url), "utf8") + "\n;\n" +
+      fs.readFileSync(new URL("../admin.js", import.meta.url), "utf8"),
+  );
   // Sitio público + las pantallas del panel que muestran datos cargados por terceros.
   const step = (name, p) =>
     Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${name} no terminó en 5 s`)), 5000))]);

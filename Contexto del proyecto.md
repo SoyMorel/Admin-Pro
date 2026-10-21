@@ -25,7 +25,8 @@ completamente aislados entre sí.
 ## 2. Stack técnico
 
 - **Frontend**: HTML/CSS/JS planos — sin framework, sin build step.
-  `index.html` + `app.js` + `styles.css`.
+  `index.html` + `app.js` (sitio público + núcleo) + `admin.js` (panel,
+  se descarga recién al abrir `#admin`, B3b) + `styles.css`.
 - **Backend**: Node/Express (`server.js`) — rutas de administración de
   usuarios, alta de negocios, login con freno de fuerza bruta.
 - **Base de datos**: Supabase (Postgres + Auth). Todas las tablas usan

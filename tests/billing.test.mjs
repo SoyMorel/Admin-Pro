@@ -33,9 +33,9 @@ test("set-plan: renovar solo la fecha, o suspender, usando la fila actual", () =
   assert.match(buildBillingUpdate({ status: "activo" }, { plan: "mensual", paid_until: null }).error, /--paid-until/);
 });
 
-// billingNoticeText vive en app.js (navegador): se extrae y se evalúa
-// aparte, con un fmtDate equivalente al de app.js.
-const appSrc = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
+// billingNoticeText vive en admin.js (navegador, panel): se extrae y se
+// evalúa aparte, con un fmtDate equivalente al de app.js.
+const appSrc = fs.readFileSync(new URL("../admin.js", import.meta.url), "utf8");
 const fnSrc = appSrc.slice(appSrc.indexOf("function billingNoticeText(b)"), appSrc.indexOf("async function renderBillingNotice"));
 const billingNoticeText = new Function(
   `const fmtDate = (k) => k.split("-").reverse().join("/");\n${fnSrc}\nreturn billingNoticeText;`,

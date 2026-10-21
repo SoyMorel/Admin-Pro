@@ -719,3 +719,41 @@ Detalle línea por línea en `docs/AUDITORIA_INNERHTML.md` (63 asignaciones).
   que llevan un dato como argumento se ejecutan en una caja aislada para
   probar que el dato llega como texto. Contraprueba: sacando dos de las
   correcciones, 4 de los 9 tests fallan.
+
+## B3b — Sitio público sin el código del panel
+
+- **Mapa** (hecho con un analizador de JavaScript, acorn, instalado solo
+  en una carpeta temporal — no es dependencia del proyecto): partiendo de
+  lo que corre al cargar + los botones del HTML público (sin `#admin-view`
+  ni las ventanas del panel), y siguiendo todo lo que esas funciones
+  llaman (incluidos los `onclick` que el código arma en templates). Lo que
+  no se alcanza es solo del panel. Resultado: el panel es ~2/3 del código
+  (178 declaraciones, ~2.600 líneas); el sitio público, ~1.300 líneas.
+- **Estructura elegida: `app.js` (público + núcleo) + `admin.js` (panel)**,
+  en vez de `core.js + public.js + admin.js` del plan: el reparto del
+  código es el mismo, pero el visitante baja un archivo menos y las
+  páginas propias (`custom-pages/`, que cargan `/app.js`) no cambian nada.
+- **Frontera**: `goAdmin()` quedó en app.js como puerta: descarga
+  `/admin.js` (una vez, con el mismo `?v=` que app.js para no mezclar
+  versiones con la caché de un año) y llama a `openAdminView()` (el
+  `goAdmin` original, renombrado). Si no se puede descargar, muestra
+  "No se pudo cargar el panel…" y se puede reintentar.
+- Los dos son scripts clásicos y comparten las variables globales: admin.js
+  usa libremente lo de app.js; app.js nunca llama a nada de admin.js
+  (verificado con un chequeo cruzado: lo único es `openAdminView`, a
+  través de la puerta). El bloque de fechas (B2) se forzó a quedar entero
+  en app.js aunque dos de sus funciones solo las use el panel: el test lo
+  compara palabra por palabra con la copia del servidor.
+- Probado en un navegador real contra la base (negocio `zzz-`): sitio
+  público y reserva completa **sin descargar admin.js**; al abrir `#admin`
+  se descarga y las 9 pestañas + agenda Día/Semana funcionan sin errores;
+  la reserva aparece en el panel; "Ver sitio público" vuelve; con admin.js
+  bloqueado aparece el aviso y al reintentar carga; y una página propia
+  de prueba en `custom-pages/` funciona igual (público y panel).
+- `build-static` publica admin.js y `netlify.toml` le da la misma caché
+  larga que a app.js. Los tests cargan los dos archivos.
+- **Pendiente de B3b**: punto 5 del plan (que el HTML llegue con el
+  contenido principal ya armado, para LCP y SEO). Requiere generar el
+  HTML por negocio del lado del servidor/edge: es la misma pieza que la
+  B5b (Open Graph para WhatsApp/Instagram) — se propone hacerlas juntas,
+  con la explicación de opciones que pide la B5b.
