@@ -52,8 +52,8 @@ operador), así que cada paso se midió sirviendo `dist/` en la compu
 (`npx serve -s dist`, comprimido como Netlify, mismos datos reales de
 Supabase), con `scripts/lighthouse-run.mjs` (mediana de 3 corridas; la
 final, de 5). Los números absolutos no son los de Netlify, pero la
-comparación antes/después es válida. **Pendiente**: repetir la medición
-contra el sitio publicado después del deploy (`base-*.json` vs. nuevo).
+comparación antes/después es válida. Repetida contra el sitio
+publicado el 26/10: confirma los resultados (última fila de la tabla).
 
 Celular (mediana):
 
@@ -65,6 +65,7 @@ Celular (mediana):
 | + tipografías propias, preload y fallback ajustada | local-2-fuentes.json | **83** | 80 | 100 | 92 | 4,2 s | **0,000** | 398 KB |
 | + datos del negocio en un viaje menos, preconnect | local-3-precarga-datos.json | 85 | 80 | 100 | 92 | 4,2 s | 0,000 | 397 KB |
 | + accesibilidad, SEO base, minificación | local-4 / **local-5-final.json** | **85** | **100** | **100** | **100** | 4,1 s | 0,000 | 374 KB |
+| **Sitio publicado, 26/10 (commit 87641c1, mediana de 5)** | **publicado-2026-10-26.json** | **84** | **100** | **100** | **100** | **4,5 s** | **0,003** | **382 KB** |
 
 Escritorio: de 86 (publicado) / 93 (local B3b) a **96**, con A11y/BP/SEO en 100.
 
