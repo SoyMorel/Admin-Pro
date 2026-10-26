@@ -111,3 +111,7 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
     Content-Security-Policy = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+    # B4d, paso 1: CSP completo en modo "solo reportar" (no bloquea nada,
+    # avisa en la consola lo que bloquearía). Se pasa a bloqueante cuando
+    # el sitio publicado no muestra ninguna violación.
+    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://lzjezebbvzbdrmtgmphk.supabase.co wss://lzjezebbvzbdrmtgmphk.supabase.co; frame-src https://www.google.com https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"

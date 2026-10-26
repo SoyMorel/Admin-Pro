@@ -69,31 +69,31 @@
         <div class="container row">
           <button
             class="nav-hamburger"
-            onclick="toggleMobileNav()"
+            data-click="toggleMobileNav"
             aria-label="Abrir menú"
             aria-expanded="false"
             aria-controls="nav-links"
           >
             <span></span><span></span><span></span>
           </button>
-          <a class="brand" href="#hero" onclick="scrollToSection(event, '#hero')">
+          <a class="brand" href="#hero" data-click="scrollToSection" data-args='["$event","#hero"]'>
             <span class="dot"></span><span id="nav-brand-name">Studio</span>
           </a>
           <div class="nav-links" id="nav-links">
-            <a href="#hero" onclick="scrollToSection(event, '#hero')">Reservá online</a>
-            <a href="#servicios" onclick="scrollToCatalog(event)">Catálogo</a>
-            <a href="#portfolio" onclick="scrollToSection(event, '#portfolio')">Portfolio</a>
-            <a href="#equipo" onclick="scrollToSection(event, '#equipo')">El equipo</a>
-            <a href="#opiniones" onclick="scrollToSection(event, '#opiniones')">Reseñas</a>
-            <a href="#productos" onclick="scrollToSection(event, '#productos')">Tienda</a>
-            <a href="#ubicacion" onclick="scrollToSection(event, '#ubicacion')">Encontranos</a>
+            <a href="#hero" data-click="scrollToSection" data-args='["$event","#hero"]'>Reservá online</a>
+            <a href="#servicios" data-click="scrollToCatalog" data-args='["$event"]'>Catálogo</a>
+            <a href="#portfolio" data-click="scrollToSection" data-args='["$event","#portfolio"]'>Portfolio</a>
+            <a href="#equipo" data-click="scrollToSection" data-args='["$event","#equipo"]'>El equipo</a>
+            <a href="#opiniones" data-click="scrollToSection" data-args='["$event","#opiniones"]'>Reseñas</a>
+            <a href="#productos" data-click="scrollToSection" data-args='["$event","#productos"]'>Tienda</a>
+            <a href="#ubicacion" data-click="scrollToSection" data-args='["$event","#ubicacion"]'>Encontranos</a>
           </div>
-          <button class="btn btn-gold btn-sm nav-cta" onclick="openBooking()">
+          <button class="btn btn-gold btn-sm nav-cta" data-click="openBooking">
             Reservar turno
           </button>
         </div>
       </nav>
-      <div class="nav-backdrop" id="nav-backdrop" onclick="closeMobileNav()"></div>
+      <div class="nav-backdrop" id="nav-backdrop" data-click="closeMobileNav"></div>
 
       <header class="hero" id="hero">
         <div class="gallery" id="hero-gallery"></div>
@@ -106,7 +106,7 @@
               llamadas, sin esperas.
             </p>
             <div class="hero-actions">
-              <button class="btn btn-gold" onclick="openBooking()">
+              <button class="btn btn-gold" data-click="openBooking">
                 Reservar ahora
               </button>
               <a class="btn btn-ghost" href="#servicios">Ver servicios</a>
@@ -150,21 +150,21 @@
               <button
                 class="filter-chip active"
                 data-f="Todos"
-                onclick="setPortfolioFilter('Todos')"
+                data-click="setPortfolioFilter" data-args='["Todos"]'
               >
                 Todos
               </button>
               <button
                 class="filter-chip"
                 data-f="Cortes"
-                onclick="setPortfolioFilter('Cortes')"
+                data-click="setPortfolioFilter" data-args='["Cortes"]'
               >
                 Cortes
               </button>
               <button
                 class="filter-chip"
                 data-f="Local"
-                onclick="setPortfolioFilter('Local')"
+                data-click="setPortfolioFilter" data-args='["Local"]'
               >
                 Local
               </button>
@@ -251,7 +251,7 @@
             <a href="/privacidad.html" target="_blank" rel="noopener">Privacidad</a> ·
             <a href="/terminos.html" target="_blank" rel="noopener">Términos</a></span
           >
-          <a href="#admin" class="admin-link" onclick="goAdmin()"
+          <a href="#admin" class="admin-link" data-click="goAdmin"
             >Panel administrador</a
           >
         </div>
@@ -265,7 +265,7 @@
       <div class="modal">
         <div class="modal-head">
           <h3>Reservar turno</h3>
-          <button class="close-x" onclick="closeBooking()">✕</button>
+          <button class="close-x" data-click="closeBooking">✕</button>
         </div>
         <div class="steps-track">
           <span id="tk-1" class="done"></span><span id="tk-2"></span
@@ -281,7 +281,7 @@
               class="btn btn-gold btn-block"
               id="step1-next"
               disabled
-              onclick="goStep(2)"
+              data-click="goStep" data-args='[2]'
             >
               Continuar
             </button>
@@ -292,7 +292,7 @@
         <div id="step-2" class="hidden">
           <div class="field">
             <label for="pick-date">Fecha</label>
-            <input type="date" id="pick-date" onchange="onDateChange()" />
+            <input type="date" id="pick-date" data-change="onDateChange" />
           </div>
           <div class="field">
             <label>Horario disponible</label>
@@ -303,14 +303,14 @@
             <select id="pick-professional"></select>
           </div>
           <div class="modal-nav">
-            <button class="btn btn-ghost btn-block" onclick="goStep(1)">
+            <button class="btn btn-ghost btn-block" data-click="goStep" data-args='[1]'>
               Atrás
             </button>
             <button
               class="btn btn-gold btn-block"
               id="step2-next"
               disabled
-              onclick="goStep(3)"
+              data-click="goStep" data-args='[3]'
             >
               Continuar
             </button>
@@ -343,17 +343,17 @@
             <input type="checkbox" id="booking-consent" />
             <span
               >Acepto la
-              <a href="/privacidad.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">política de privacidad</a>
+              <a href="/privacidad.html" target="_blank" rel="noopener" data-click="" data-stop>política de privacidad</a>
               para que usen mis datos y así gestionar mi turno</span
             >
           </label>
           <div class="modal-nav">
-            <button class="btn btn-ghost btn-block" onclick="goStep(2)">
+            <button class="btn btn-ghost btn-block" data-click="goStep" data-args='[2]'>
               Atrás
             </button>
             <button
               class="btn btn-whatsapp btn-block"
-              onclick="confirmBooking()"
+              data-click="confirmBooking"
             >
               Confirmar y enviar por WhatsApp
             </button>
@@ -373,7 +373,7 @@
           >
             Te enviamos el resumen por WhatsApp. Te esperamos.
           </p>
-          <button class="btn btn-gold btn-block" onclick="closeBooking()">
+          <button class="btn btn-gold btn-block" data-click="closeBooking">
             Listo
           </button>
         </div>
@@ -406,10 +406,10 @@
                 id="admin-pass"
                 placeholder="••••••••"
                 autocomplete="current-password"
-                onkeydown="if (event.key === 'Enter') tryAdminLogin();"
+                data-keydown="tryAdminLogin" data-key="Enter"
               />
               <label class="pw-toggle">
-                <input type="checkbox" onchange="togglePasswordVisibility('admin-pass', this.checked)" />
+                <input type="checkbox" data-change="togglePasswordVisibility" data-args='["admin-pass","$checked"]' />
                 <svg class="eye" xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 576 512"><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM144 256a144 144 0 1 1 288 0 144 144 0 1 1 -288 0zm144-64c0 35.3-28.7 64-64 64c-7.1 0-13.9-1.2-20.3-3.3c-5.5-1.8-11.9 1.6-11.7 7.4c.3 6.9 1.3 13.8 3.2 20.7c13.7 51.2 66.4 81.6 117.6 67.9s81.6-66.4 67.9-117.6c-11.1-41.5-47.8-69.4-88.6-71.1c-5.8-.2-9.2 6.1-7.4 11.7c2.1 6.4 3.3 13.2 3.3 20.3z"></path></svg>
                 <svg class="eye-slash" xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 640 512"><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c8.4-19.3 10.6-41.4 4.8-63.3c-11.1-41.5-47.8-69.4-88.6-71.1c-5.8-.2-9.2 6.1-7.4 11.7c2.1 6.4 3.3 13.2 3.3 20.3c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zM373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5L373 389.9z"></path></svg>
               </label>
@@ -421,7 +421,7 @@
           <button
             class="btn btn-gold btn-block"
             style="margin-top: 16px"
-            onclick="tryAdminLogin()"
+            data-click="tryAdminLogin"
             id="auth-submit"
           >
             Ingresar
@@ -429,7 +429,7 @@
           <button
             class="btn btn-ghost btn-block"
             style="margin-top: 10px"
-            onclick="requestPasswordReset()"
+            data-click="requestPasswordReset"
             id="forgot-submit"
           >
             Recuperar contraseña
@@ -437,7 +437,7 @@
           <button
             class="btn btn-ghost btn-block hidden"
             style="margin-top: 10px"
-            onclick="resetPassword()"
+            data-click="resetPassword"
             id="reset-submit"
           >
             Cambiar contraseña
@@ -445,7 +445,7 @@
           <button
             class="btn btn-ghost btn-block"
             style="margin-top: 10px"
-            onclick="goPublic()"
+            data-click="goPublic"
           >
             Volver al sitio
           </button>
@@ -457,7 +457,7 @@
           <button
             class="btn btn-ghost btn-block"
             style="margin-top: 10px; display: none"
-            onclick="showSignupView()"
+            data-click="showSignupView"
           >
             Crear un negocio nuevo
           </button>
@@ -485,15 +485,15 @@
             <div class="password-wrap">
               <input type="password" id="signup-password" placeholder="Mínimo 12 caracteres" />
               <label class="pw-toggle">
-                <input type="checkbox" onchange="togglePasswordVisibility('signup-password', this.checked)" />
+                <input type="checkbox" data-change="togglePasswordVisibility" data-args='["signup-password","$checked"]' />
                 <svg class="eye" xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 576 512"><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM144 256a144 144 0 1 1 288 0 144 144 0 1 1 -288 0zm144-64c0 35.3-28.7 64-64 64c-7.1 0-13.9-1.2-20.3-3.3c-5.5-1.8-11.9 1.6-11.7 7.4c.3 6.9 1.3 13.8 3.2 20.7c13.7 51.2 66.4 81.6 117.6 67.9s81.6-66.4 67.9-117.6c-11.1-41.5-47.8-69.4-88.6-71.1c-5.8-.2-9.2 6.1-7.4 11.7c2.1 6.4 3.3 13.2 3.3 20.3z"></path></svg>
                 <svg class="eye-slash" xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 640 512"><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c8.4-19.3 10.6-41.4 4.8-63.3c-11.1-41.5-47.8-69.4-88.6-71.1c-5.8-.2-9.2 6.1-7.4 11.7c2.1 6.4 3.3 13.2 3.3 20.3c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zM373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5L373 389.9z"></path></svg>
               </label>
             </div>
           </div>
           <span class="err-msg" id="signup-err">No se pudo completar el registro.</span>
-          <button class="btn btn-gold btn-block" onclick="registerBusiness()">Crear mi negocio</button>
-          <button class="btn btn-ghost btn-block" onclick="showAdminLoginView()">Ya tengo cuenta</button>
+          <button class="btn btn-gold btn-block" data-click="registerBusiness">Crear mi negocio</button>
+          <button class="btn btn-ghost btn-block" data-click="showAdminLoginView">Ya tengo cuenta</button>
         </div>
       </div>
 
@@ -502,7 +502,7 @@
         <div class="admin-topbar">
           <button
             class="admin-hamburger"
-            onclick="toggleAdminMobileNav()"
+            data-click="toggleAdminMobileNav"
             aria-label="Abrir menú"
             aria-expanded="false"
             aria-controls="admin-sidebar"
@@ -516,56 +516,56 @@
           <button
             class="admin-tab-btn active"
             data-tab="dashboard"
-            onclick="setAdminTab('dashboard')"
+            data-click="setAdminTab" data-args='["dashboard"]'
           >
             <img class="tab-icon" src="/Icons/Dashboard.png" alt="" loading="lazy" /> Dashboard
           </button>
           <button
             class="admin-tab-btn"
             data-tab="turnos"
-            onclick="setAdminTab('turnos')"
+            data-click="setAdminTab" data-args='["turnos"]'
           >
             <img class="tab-icon" src="/Icons/Turnos.png" alt="" loading="lazy" /> Turnos
           </button>
           <button
             class="admin-tab-btn"
             data-tab="servicios"
-            onclick="setAdminTab('servicios')"
+            data-click="setAdminTab" data-args='["servicios"]'
           >
             <img class="tab-icon" src="/Icons/Servicios.png" alt="" loading="lazy" /> Servicios
           </button>
           <button
             class="admin-tab-btn"
             data-tab="landing"
-            onclick="setAdminTab('landing')"
+            data-click="setAdminTab" data-args='["landing"]'
           >
             <img class="tab-icon" src="/Icons/pagina-principal.png" alt="" loading="lazy" /> Pagina principal
           </button>
           <button
             class="admin-tab-btn"
             data-tab="barberos"
-            onclick="setAdminTab('barberos')"
+            data-click="setAdminTab" data-args='["barberos"]'
           >
             <img class="tab-icon" src="/Icons/Barberos.png" alt="" loading="lazy" /> Barberos
           </button>
           <button
             class="admin-tab-btn"
             data-tab="ventas"
-            onclick="setAdminTab('ventas')"
+            data-click="setAdminTab" data-args='["ventas"]'
           >
             <img class="tab-icon" src="/Icons/Ventas.png" alt="" loading="lazy" /> Ventas
           </button>
           <button
             class="admin-tab-btn"
             data-tab="stock"
-            onclick="setAdminTab('stock')"
+            data-click="setAdminTab" data-args='["stock"]'
           >
             <img class="tab-icon" src="/Icons/Stock.png" alt="" loading="lazy" /> Stock
           </button>
           <button
             class="admin-tab-btn"
             data-tab="clientes"
-            onclick="setAdminTab('clientes')"
+            data-click="setAdminTab" data-args='["clientes"]'
           >
             <img class="tab-icon" src="/Icons/Clientes.png" alt="" loading="lazy" /> Clientes
           </button>
@@ -573,16 +573,16 @@
             class="admin-tab-btn"
             id="tab-usuarios-btn"
             data-tab="usuarios"
-            onclick="setAdminTab('usuarios')"
+            data-click="setAdminTab" data-args='["usuarios"]'
             style="display: none"
           >
             <img class="tab-icon" src="/Icons/usuario.png" alt="" loading="lazy" /> Usuarios
           </button>
           <div class="exit">
-            <button class="admin-tab-btn" onclick="goPublic()">
+            <button class="admin-tab-btn" data-click="goPublic">
               ↩ Ver sitio público
             </button>
-            <button class="admin-tab-btn" onclick="logoutAdmin()">
+            <button class="admin-tab-btn" data-click="logoutAdmin">
               <img class="tab-icon" src="/Icons/Cerrar sesion.png" alt="" loading="lazy" /> Cerrar sesión
             </button>
           </div>
@@ -608,13 +608,13 @@
               <div class="field" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end">
                 <div style="flex: 1; min-width: 140px">
                   <label for="dashboard-from">Desde</label>
-                  <input type="date" id="dashboard-from" onchange="renderDashboard()" />
+                  <input type="date" id="dashboard-from" data-change="renderDashboard" />
                 </div>
                 <div style="flex: 1; min-width: 140px">
                   <label for="dashboard-to">Hasta</label>
-                  <input type="date" id="dashboard-to" onchange="renderDashboard()" />
+                  <input type="date" id="dashboard-to" data-change="renderDashboard" />
                 </div>
-                <button class="btn btn-ghost" onclick="setDashboardRangeToCurrentMonth()">
+                <button class="btn btn-ghost" data-click="setDashboardRangeToCurrentMonth">
                   Este mes
                 </button>
               </div>
@@ -678,7 +678,7 @@
                 <button
                   class="btn btn-ghost btn-sm"
                   style="margin-top: 12px"
-                  onclick="setAdminTab('stock')"
+                  data-click="setAdminTab" data-args='["stock"]'
                 >
                   Ver stock completo
                 </button>
@@ -711,21 +711,21 @@
                 <button
                   class="view-switch-btn active"
                   data-v="lista"
-                  onclick="setTurnoView('lista')"
+                  data-click="setTurnoView" data-args='["lista"]'
                 >
                   Lista
                 </button>
                 <button
                   class="view-switch-btn"
                   data-v="dia"
-                  onclick="setTurnoView('dia')"
+                  data-click="setTurnoView" data-args='["dia"]'
                 >
                   Día
                 </button>
                 <button
                   class="view-switch-btn"
                   data-v="semana"
-                  onclick="setTurnoView('semana')"
+                  data-click="setTurnoView" data-args='["semana"]'
                 >
                   Semana
                 </button>
@@ -733,19 +733,19 @@
               <select
                 class="status-select"
                 id="turnos-barbero-filter"
-                onchange="setBarberoFilter(this.value)"
+                data-change="setBarberoFilter" data-args='["$value"]'
               >
                 <option value="todos">Todos los barberos</option>
               </select>
               <div class="agenda-nav hidden" id="agenda-nav">
-                <button class="icon-btn" onclick="shiftAgendaDate(-1)">
+                <button class="icon-btn" data-click="shiftAgendaDate" data-args='[-1]'>
                   ‹
                 </button>
                 <span id="agenda-date-label">Hoy</span>
-                <button class="icon-btn" onclick="shiftAgendaDate(1)">
+                <button class="icon-btn" data-click="shiftAgendaDate" data-args='[1]'>
                   ›
                 </button>
-                <button class="btn btn-ghost btn-sm" onclick="goToToday()">
+                <button class="btn btn-ghost btn-sm" data-click="goToToday">
                   Hoy
                 </button>
               </div>
@@ -757,35 +757,35 @@
                 <button
                   class="filter-chip active"
                   data-f="todos"
-                  onclick="setTurnoFilter('todos')"
+                  data-click="setTurnoFilter" data-args='["todos"]'
                 >
                   Todos
                 </button>
                 <button
                   class="filter-chip"
                   data-f="pendiente"
-                  onclick="setTurnoFilter('pendiente')"
+                  data-click="setTurnoFilter" data-args='["pendiente"]'
                 >
                   Pendientes
                 </button>
                 <button
                   class="filter-chip"
                   data-f="confirmado"
-                  onclick="setTurnoFilter('confirmado')"
+                  data-click="setTurnoFilter" data-args='["confirmado"]'
                 >
                   Confirmados
                 </button>
                 <button
                   class="filter-chip"
                   data-f="atendido"
-                  onclick="setTurnoFilter('atendido')"
+                  data-click="setTurnoFilter" data-args='["atendido"]'
                 >
                   Atendidos
                 </button>
                 <button
                   class="filter-chip"
                   data-f="cancelado"
-                  onclick="setTurnoFilter('cancelado')"
+                  data-click="setTurnoFilter" data-args='["cancelado"]'
                 >
                   Cancelados
                 </button>
@@ -831,7 +831,7 @@
                   web.
                 </p>
               </div>
-              <button class="btn btn-gold" onclick="openServiceForm()">
+              <button class="btn btn-gold" data-click="openServiceForm">
                 + Nuevo servicio
               </button>
             </div>
@@ -861,7 +861,7 @@
                   id="cfg-logo-preview"
                   alt="Vista previa del logo"
                 /><span id="cfg-logo-name"></span>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="removeLogo()">Quitar</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-click="removeLogo">Quitar</button>
               </div>
               <div class="field">
                 <label for="cfg-whatsapp"
@@ -951,7 +951,7 @@
                   <input type="text" id="closure-reason" placeholder="Ej: Feriado nacional" />
                 </div>
               </div>
-              <button class="btn btn-gold btn-sm" onclick="addClosure()">
+              <button class="btn btn-gold btn-sm" data-click="addClosure">
                 Agregar día cerrado
               </button>
               <div class="table-wrap" style="margin-top: 16px">
@@ -973,7 +973,7 @@
                 <h4 style="margin-bottom: 0">Productos a la venta</h4>
                 <button
                   class="btn btn-gold btn-sm"
-                  onclick="openProductForm()"
+                  data-click="openProductForm"
                 >
                   + Nuevo producto
                 </button>
@@ -990,7 +990,7 @@
                     "Reservá online" y la segunda en "Reseñas".
                   </p>
                 </div>
-                <button class="btn btn-gold btn-sm" onclick="openGalleryUpload()">
+                <button class="btn btn-gold btn-sm" data-click="openGalleryUpload">
                   + Subir imagen
                 </button>
               </div>
@@ -1012,7 +1012,7 @@
                     categoría para que se puedan filtrar en la web.
                   </p>
                 </div>
-                <button class="btn btn-gold btn-sm" onclick="openPortfolioForm()">
+                <button class="btn btn-gold btn-sm" data-click="openPortfolioForm">
                   + Nueva foto
                 </button>
               </div>
@@ -1022,7 +1022,7 @@
             <div class="settings-card">
               <h4>Preguntas frecuentes</h4>
               <div id="faq-inputs"></div>
-              <button class="btn btn-ghost btn-sm" onclick="addFaqField()">
+              <button class="btn btn-ghost btn-sm" data-click="addFaqField">
                 + Agregar pregunta
               </button>
             </div>
@@ -1032,7 +1032,7 @@
               <div id="testimonial-inputs"></div>
               <button
                 class="btn btn-ghost btn-sm"
-                onclick="addTestimonialField()"
+                data-click="addTestimonialField"
               >
                 + Agregar reseña
               </button>
@@ -1040,7 +1040,7 @@
 
             <button
               class="btn btn-gold btn-block landing-save-btn"
-              onclick="saveLandingContent()"
+              data-click="saveLandingContent"
             >
               Guardar cambios
             </button>
@@ -1058,10 +1058,10 @@
                 </p>
               </div>
               <div class="row-actions">
-                <button class="btn btn-ghost" onclick="openBreakForm()">
+                <button class="btn btn-ghost" data-click="openBreakForm">
                   + Bloquear horario
                 </button>
-                <button class="btn btn-gold" onclick="openWalkinForm()">
+                <button class="btn btn-gold" data-click="openWalkinForm">
                   + Registrar walk-in
                 </button>
               </div>
@@ -1072,7 +1072,7 @@
                 <h4 style="margin-bottom: 0">Equipo de barberos</h4>
                 <button
                   class="btn btn-gold btn-sm"
-                  onclick="openTeamForm()"
+                  data-click="openTeamForm"
                 >
                   + Nuevo barbero
                 </button>
@@ -1126,7 +1126,7 @@
                   <input type="text" id="absence-reason" placeholder="Ej: Turno médico" />
                 </div>
               </div>
-              <button class="btn btn-gold" onclick="addAbsence()">
+              <button class="btn btn-gold" data-click="addAbsence">
                 Marcar ausente
               </button>
               <div class="table-wrap" style="margin-top: 16px">
@@ -1171,7 +1171,7 @@
                   <select id="sale-professional"></select>
                 </div>
               </div>
-              <button class="btn btn-gold" onclick="registerProductSale()">
+              <button class="btn btn-gold" data-click="registerProductSale">
                 Registrar venta
               </button>
               <div class="table-wrap" style="margin-top: 16px">
@@ -1226,7 +1226,7 @@
                 </div>
                 <div class="field">
                   <label for="stock-movement-type">Tipo de movimiento</label>
-                  <select id="stock-movement-type" onchange="updateStockMovementHint()">
+                  <select id="stock-movement-type" data-change="updateStockMovementHint">
                     <option value="ingreso">Ingreso de mercadería</option>
                     <option value="ajuste">Ajuste de inventario</option>
                   </select>
@@ -1240,7 +1240,7 @@
                   <input type="text" id="stock-movement-note" placeholder="Ej: Compra proveedor" />
                 </div>
               </div>
-              <button class="btn btn-gold" onclick="registerStockMovement()">
+              <button class="btn btn-gold" data-click="registerStockMovement">
                 Guardar movimiento
               </button>
             </div>
@@ -1248,7 +1248,7 @@
             <div class="settings-card">
               <div class="toolbar" style="margin-bottom: 14px">
                 <h4 style="margin-bottom: 0">Stock actual</h4>
-                <button class="btn btn-ghost btn-sm" onclick="setAdminTab('landing')">
+                <button class="btn btn-ghost btn-sm" data-click="setAdminTab" data-args='["landing"]'>
                   Editar productos
                 </button>
               </div>
@@ -1288,7 +1288,7 @@
                   type="text"
                   id="client-search"
                   placeholder="Buscar por nombre o teléfono..."
-                  oninput="renderClients()"
+                  data-input="renderClients"
                   style="
                     max-width: 260px;
                     background: var(--card-2);
@@ -1343,7 +1343,7 @@
                 <label for="new-user-professional-name">Nombre para turnos (solo si es Empleado)</label>
                 <input type="text" id="new-user-professional-name" placeholder="Ej: Ana Torres — igual que en Configuración → Profesionales" />
               </div>
-              <button class="btn btn-gold" onclick="createUser()">
+              <button class="btn btn-gold" data-click="createUser">
                 Crear usuario
               </button>
               <span class="err-msg" id="user-err" style="display: none"></span>
@@ -1356,7 +1356,7 @@
           </section>
         </main>
       </div>
-      <div class="nav-backdrop" id="admin-nav-backdrop" onclick="closeAdminMobileNav()"></div>
+      <div class="nav-backdrop" id="admin-nav-backdrop" data-click="closeAdminMobileNav"></div>
 
       <!-- VISTA EMPLEADO: solo sus turnos de hoy, nada más -->
       <div class="admin-shell hidden" id="employee-shell">
@@ -1368,7 +1368,7 @@
                 Estos son los turnos que te tocan hoy.
               </p>
             </div>
-            <button class="btn btn-ghost btn-sm" onclick="logoutAdmin()">
+            <button class="btn btn-ghost btn-sm" data-click="logoutAdmin">
               🔒 Cerrar sesión
             </button>
           </div>
@@ -1384,20 +1384,20 @@
       <div class="modal">
         <div class="modal-head">
           <h3>Registrar walk-in</h3>
-          <button class="close-x" onclick="closeWalkinForm()">✕</button>
+          <button class="close-x" data-click="closeWalkinForm">✕</button>
         </div>
         <div class="field">
           <label for="walkin-service">Servicio</label>
-          <select id="walkin-service" onchange="onWalkinServiceChange()"></select>
+          <select id="walkin-service" data-change="onWalkinServiceChange"></select>
         </div>
         <div class="field">
           <label for="walkin-professional">Profesional</label>
-          <select id="walkin-professional" onchange="renderWalkinTimeOptions()"></select>
+          <select id="walkin-professional" data-change="renderWalkinTimeOptions"></select>
         </div>
         <div class="field" style="display: flex; gap: 12px">
           <div style="flex: 1">
             <label for="walkin-date">Fecha</label>
-            <input type="date" id="walkin-date" onchange="renderWalkinTimeOptions()" />
+            <input type="date" id="walkin-date" data-change="renderWalkinTimeOptions" />
           </div>
           <div style="flex: 1">
             <label for="walkin-time">Hora</label>
@@ -1417,10 +1417,10 @@
           <span>Ya fue atendido (marcar turno como completado)</span>
         </label>
         <div class="modal-nav">
-          <button class="btn btn-ghost btn-block" onclick="closeWalkinForm()">
+          <button class="btn btn-ghost btn-block" data-click="closeWalkinForm">
             Cancelar
           </button>
-          <button class="btn btn-gold btn-block" onclick="saveWalkin()">
+          <button class="btn btn-gold btn-block" data-click="saveWalkin">
             Registrar turno
           </button>
         </div>
@@ -1431,16 +1431,16 @@
       <div class="modal">
         <div class="modal-head">
           <h3>Bloquear horario (descanso)</h3>
-          <button class="close-x" onclick="closeBreakForm()">✕</button>
+          <button class="close-x" data-click="closeBreakForm">✕</button>
         </div>
         <div class="field">
           <label for="break-professional">Barbero</label>
-          <select id="break-professional" onchange="renderBreakTimeOptions()"></select>
+          <select id="break-professional" data-change="renderBreakTimeOptions"></select>
         </div>
         <div class="field" style="display: flex; gap: 12px">
           <div style="flex: 1">
             <label for="break-date">Fecha</label>
-            <input type="date" id="break-date" onchange="renderBreakTimeOptions()" />
+            <input type="date" id="break-date" data-change="renderBreakTimeOptions" />
           </div>
           <div style="flex: 1">
             <label for="break-time">Hora de inicio</label>
@@ -1449,17 +1449,17 @@
         </div>
         <div class="field">
           <label for="break-duration">Duración (minutos)</label>
-          <input type="number" id="break-duration" value="30" min="15" step="15" onchange="renderBreakTimeOptions()" />
+          <input type="number" id="break-duration" value="30" min="15" step="15" data-change="renderBreakTimeOptions" />
         </div>
         <div class="field">
           <label for="break-reason">Motivo (opcional)</label>
           <input type="text" id="break-reason" placeholder="Ej: Almuerzo" />
         </div>
         <div class="modal-nav">
-          <button class="btn btn-ghost btn-block" onclick="closeBreakForm()">
+          <button class="btn btn-ghost btn-block" data-click="closeBreakForm">
             Cancelar
           </button>
-          <button class="btn btn-gold btn-block" onclick="saveBreak()">
+          <button class="btn btn-gold btn-block" data-click="saveBreak">
             Bloquear horario
           </button>
         </div>
@@ -1473,7 +1473,7 @@
       <div class="modal">
         <div class="modal-head">
           <h3 id="service-form-title">Nuevo servicio</h3>
-          <button class="close-x" onclick="closeServiceForm()">✕</button>
+          <button class="close-x" data-click="closeServiceForm">✕</button>
         </div>
         <input type="hidden" id="svc-id" />
         <div class="field">
@@ -1515,10 +1515,10 @@
           <span>Es un combo o pack (se destaca en su propia sección)</span>
         </label>
         <div class="modal-nav">
-          <button class="btn btn-ghost btn-block" onclick="closeServiceForm()">
+          <button class="btn btn-ghost btn-block" data-click="closeServiceForm">
             Cancelar
           </button>
-          <button class="btn btn-gold btn-block" onclick="saveService()">
+          <button class="btn btn-gold btn-block" data-click="saveService">
             Guardar servicio
           </button>
         </div>
@@ -1532,7 +1532,7 @@
       <div class="modal">
         <div class="modal-head">
           <h3 id="team-form-title">Nuevo barbero</h3>
-          <button class="close-x" onclick="closeTeamForm()">✕</button>
+          <button class="close-x" data-click="closeTeamForm">✕</button>
         </div>
         <input type="hidden" id="team-id" />
         <div class="field">
@@ -1557,10 +1557,10 @@
           ></span>
         </div>
         <div class="modal-nav">
-          <button class="btn btn-ghost btn-block" onclick="closeTeamForm()">
+          <button class="btn btn-ghost btn-block" data-click="closeTeamForm">
             Cancelar
           </button>
-          <button class="btn btn-gold btn-block" onclick="saveTeamMember()">
+          <button class="btn btn-gold btn-block" data-click="saveTeamMember">
             Guardar barbero
           </button>
         </div>
@@ -1574,7 +1574,7 @@
       <div class="modal">
         <div class="modal-head">
           <h3 id="product-form-title">Nuevo producto</h3>
-          <button class="close-x" onclick="closeProductForm()">✕</button>
+          <button class="close-x" data-click="closeProductForm">✕</button>
         </div>
         <input type="hidden" id="product-id" />
         <div class="field">
@@ -1620,10 +1620,10 @@
           ></span>
         </div>
         <div class="modal-nav">
-          <button class="btn btn-ghost btn-block" onclick="closeProductForm()">
+          <button class="btn btn-ghost btn-block" data-click="closeProductForm">
             Cancelar
           </button>
-          <button class="btn btn-gold btn-block" onclick="saveProduct()">
+          <button class="btn btn-gold btn-block" data-click="saveProduct">
             Guardar producto
           </button>
         </div>
@@ -1637,7 +1637,7 @@
       <div class="modal">
         <div class="modal-head">
           <h3 id="portfolio-form-title">Nueva foto</h3>
-          <button class="close-x" onclick="closePortfolioForm()">✕</button>
+          <button class="close-x" data-click="closePortfolioForm">✕</button>
         </div>
         <input type="hidden" id="portfolio-id" />
         <div class="field">
@@ -1665,10 +1665,10 @@
           ></span>
         </div>
         <div class="modal-nav">
-          <button class="btn btn-ghost btn-block" onclick="closePortfolioForm()">
+          <button class="btn btn-ghost btn-block" data-click="closePortfolioForm">
             Cancelar
           </button>
-          <button class="btn btn-gold btn-block" onclick="savePortfolioItem()">
+          <button class="btn btn-gold btn-block" data-click="savePortfolioItem">
             Guardar foto
           </button>
         </div>
@@ -1682,7 +1682,7 @@
       <div class="modal">
         <div class="modal-head">
           <h3 id="client-modal-name">Cliente</h3>
-          <button class="close-x" onclick="closeClientModal()">✕</button>
+          <button class="close-x" data-click="closeClientModal">✕</button>
         </div>
         <div class="summary-box" id="client-modal-summary"></div>
         <div class="field" style="margin-top: 16px">
@@ -1694,10 +1694,10 @@
           ></textarea>
         </div>
         <div class="modal-nav">
-          <button class="btn btn-ghost btn-block" onclick="closeClientModal()">
+          <button class="btn btn-ghost btn-block" data-click="closeClientModal">
             Cerrar
           </button>
-          <button class="btn btn-gold btn-block" onclick="saveClientNote()">
+          <button class="btn btn-gold btn-block" data-click="saveClientNote">
             Guardar notas
           </button>
         </div>
@@ -1707,18 +1707,6 @@
 
     <div class="toast" id="toast"></div>
 
-    <script>
-      // Configurar credenciales de Supabase si están disponibles.
-      // Obtenerlas desde: Supabase Dashboard → Settings → API
-      // URL: https://your-project.supabase.co
-      // Anon Key: (visible en el dashboard)
-      // 
-      // Configuración de Supabase (Plan 3: Supabase Auth)
-      window.SUPABASE_CONFIG = {
-        url: 'https://lzjezebbvzbdrmtgmphk.supabase.co',
-        key: 'sb_publishable_WBEVzfG8Xjlvkyp8ehjNDA_ytYA1iDk',
-      };
-    </script>
     <!-- Hijo directo de <body>, a propósito: .admin-main es su propio
          contenedor de scroll (overflow-x:hidden le computa overflow-y a
          auto solo) — un position:fixed anidado ahí adentro queda

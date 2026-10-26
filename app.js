@@ -3,12 +3,71 @@
   Todo lo que antes vivía en localStorage (turnos, servicios, equipo,
   etc.) ahora vive en Supabase Postgres, así lo ve cualquiera que entre
   al panel, no solo el navegador de quien lo cargó. supabaseClient se
-  arma con las credenciales públicas en window.SUPABASE_CONFIG (ver
-  index.html) — es la MISMA conexión que usa el login.
-
-  Para adaptar esto a un cliente nuevo: no hay nada que tocar acá, las
-  credenciales van en window.SUPABASE_CONFIG (index.html) y en .env.
+  arma con las credenciales públicas de abajo — es la MISMA conexión que
+  usa el login, y la misma para todos los negocios (un solo proyecto).
 ================================================================ */
+
+// Credenciales PÚBLICAS de Supabase (la clave "publishable" es la que
+// cualquier visitante ve; los datos los protegen las reglas de la base).
+// Antes vivían en un <script> dentro de index.html: con el CSP estricto
+// (B4d) no puede haber scripts escritos dentro del HTML, así que van acá.
+// Una página que defina su propio window.SUPABASE_CONFIG antes, la conserva.
+window.SUPABASE_CONFIG = window.SUPABASE_CONFIG || {
+  url: "https://lzjezebbvzbdrmtgmphk.supabase.co",
+  key: "sb_publishable_WBEVzfG8Xjlvkyp8ehjNDA_ytYA1iDk",
+};
+
+/* ---------- Delegación central de eventos (B4d) ----------
+   En vez de onclick="..." escrito en cada botón (que un CSP estricto
+   bloquea, porque no distingue el nuestro de uno inyectado), cada elemento
+   dice qué hacer con atributos de datos:
+     data-click="nombreDeFuncion"  (también data-change, data-input, data-keydown)
+     data-args='["un id", 3]'      argumentos en JSON. Valores especiales:
+                                   "$el" = el elemento, "$value" = su .value,
+                                   "$checked" = su .checked, "$event" = el evento
+     data-prevent / data-stop      preventDefault() / stopPropagation()
+     data-key="Enter"              (data-keydown) solo con esa tecla
+   Un solo listener por tipo de evento en document recorre del elemento
+   tocado hacia afuera, igual que el burbujeo de los onclick de antes.
+   Solo llama a funciones propias del sitio: nada nativo del navegador
+   (eval, alert, fetch...) aunque alguien lograra inyectar un
+   data-click="eval". */
+function resolveEventArg(arg, el, event) {
+  if (arg === "$el") return el;
+  if (arg === "$value") return el.value;
+  if (arg === "$checked") return el.checked;
+  if (arg === "$event") return event;
+  return arg;
+}
+for (const type of ["click", "change", "input", "keydown"]) {
+  document.addEventListener(type, (event) => {
+    let el = event.target.closest?.(`[data-${type}]`);
+    while (el) {
+      const ds = el.dataset;
+      if (type === "keydown" && ds.key && event.key !== ds.key) break;
+      if ("prevent" in ds) event.preventDefault();
+      const name = ds[type];
+      const fn = name ? window[name] : null;
+      if (name && (typeof fn !== "function" || /\[native code\]/.test(Function.prototype.toString.call(fn)))) {
+        console.error(`data-${type}: "${name}" no es una función del sitio`);
+      } else if (fn) {
+        let args = [];
+        try {
+          args = ds.args ? JSON.parse(ds.args).map((a) => resolveEventArg(a, el, event)) : [];
+        } catch {
+          console.error(`data-args inválido en data-${type}="${name}"`);
+          break;
+        }
+        fn.apply(el, args);
+      }
+      if ("stop" in ds) {
+        event.stopPropagation();
+        break;
+      }
+      el = el.parentElement?.closest(`[data-${type}]`);
+    }
+  });
+}
 
 let supabaseClient = null;
 const initSupabase = () => {
@@ -766,7 +825,7 @@ async function renderPublic() {
         .filter((s) => !s.is_combo)
         .map(
           (s, i) =>
-            `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img data-src="${safeImg(s.image)}" alt="${escapeHtml(s.title)}" decoding="async">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+            `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img data-src="${safeImg(s.image)}" alt="${escapeHtml(s.title)}" decoding="async">` : ""}</div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3>${s.description ? `<p class="service-desc">${escapeHtml(s.description)}</p>` : ""}<div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" data-click="openBooking" data-args='["${s.id}"]'>Reservar</button></div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay servicios cargados.</div>';
@@ -817,7 +876,7 @@ function renderCombos(services) {
   document.getElementById("combos-grid").innerHTML = combos
     .map(
       (s, i) =>
-        `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img data-src="${safeImg(s.image)}" alt="${escapeHtml(s.title)}" decoding="async">` : ""}<span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" onclick="openBooking('${s.id}')">Reservar</button></div></div>`,
+        `<div class="service-card" data-reveal="card" style="${staggerDelay(i)}"><div class="img">${s.image ? `<img data-src="${safeImg(s.image)}" alt="${escapeHtml(s.title)}" decoding="async">` : ""}<span class="combo-tag">Combo</span></div><div class="body"><span class="cat">${escapeHtml(s.category)}</span><h3>${escapeHtml(s.title)}</h3><div class="meta"><span class="price">${fmtPrice(s.price)}</span><span class="duration">${s.duration} min</span></div><button class="btn btn-gold btn-block btn-sm" data-click="openBooking" data-args='["${s.id}"]'>Reservar</button></div></div>`,
     )
     .join("");
 }
@@ -895,7 +954,7 @@ async function renderTeam() {
     ? team
         .map(
           (t, i) =>
-            `<div class="team-card" data-reveal="card" style="${staggerDelay(i)}"><div class="photo">${t.photo ? `<img data-src="${safeImg(t.photo)}" alt="${escapeHtml(t.name)}" decoding="async">` : ""}</div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(formatBarberServices(t, services))}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" onclick="openBooking(null, ${escapeHtml(JSON.stringify(t.name))})">Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
+            `<div class="team-card" data-reveal="card" style="${staggerDelay(i)}"><div class="photo">${t.photo ? `<img data-src="${safeImg(t.photo)}" alt="${escapeHtml(t.name)}" decoding="async">` : ""}</div><h3>${escapeHtml(t.name)}</h3><p class="specialty">${escapeHtml(formatBarberServices(t, services))}</p><button class="btn btn-ghost btn-sm" style="margin:0 14px 14px;width:calc(100% - 28px)" data-click="openBooking" data-args='[null,${escapeHtml(JSON.stringify(t.name))}]'>Agendar con ${escapeHtml(t.name.split(" ")[0])}</button></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no cargaste el equipo.</div>';
@@ -931,7 +990,7 @@ async function renderFaqPublic() {
     ? list
         .map(
           (f) =>
-            `<div class="faq-item" id="faq-${f.id}" onclick="toggleFaq('${f.id}')"><div class="q"><span>${escapeHtml(f.q)}</span><span class="chevron">▾</span></div><div class="a">${escapeHtml(f.a)}</div></div>`,
+            `<div class="faq-item" id="faq-${f.id}" data-click="toggleFaq" data-args='["${f.id}"]'><div class="q"><span>${escapeHtml(f.q)}</span><span class="chevron">▾</span></div><div class="a">${escapeHtml(f.a)}</div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay preguntas frecuentes cargadas.</div>';
@@ -1057,7 +1116,7 @@ async function renderStep1(preselect) {
     ? services
         .map(
           (s) =>
-            `<div class="pick-item ${preselect === s.id ? "selected" : ""}" data-id="${s.id}" onclick="pickService('${s.id}')"><div><div class="t">${escapeHtml(s.title)}</div><div class="s">${s.duration} min · ${escapeHtml(s.category)}</div></div><div class="price">${fmtPrice(s.price)}</div></div>`,
+            `<div class="pick-item ${preselect === s.id ? "selected" : ""}" data-id="${s.id}" data-click="pickService" data-args='["${s.id}"]'><div><div class="t">${escapeHtml(s.title)}</div><div class="s">${s.duration} min · ${escapeHtml(s.category)}</div></div><div class="price">${fmtPrice(s.price)}</div></div>`,
         )
         .join("")
     : '<div class="empty-state">Este profesional no tiene servicios cargados todavía.</div>';
@@ -1130,7 +1189,7 @@ async function renderTimeGrid() {
   grid.innerHTML = slots
     .map(
       (s) =>
-        `<a href="#" data-time="${s.time}" class="time-chip ${bookingDraft.time === s.time ? "selected" : ""} ${s.available ? "" : "disabled"}" onclick="event.preventDefault(); ${s.available ? `pickTime('${s.time}')` : ""}">${s.time}</a>`,
+        `<a href="#" data-time="${s.time}" class="time-chip ${bookingDraft.time === s.time ? "selected" : ""} ${s.available ? "" : "disabled"}" data-click="${s.available ? "pickTime" : ""}" data-args='["${s.time}"]' data-prevent>${s.time}</a>`,
     )
     .join("");
 }

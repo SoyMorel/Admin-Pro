@@ -196,3 +196,34 @@ test("el nombre del cliente de un turno se ve como texto en el panel", () => {
 test("nada se ejecutó", () => {
   assert.equal(window.__pwned, undefined);
 });
+
+// B4d: sin código escrito dentro del HTML (condición para el CSP estricto).
+test("ningún elemento dibujado tiene on* (todo pasa por data-click/change/...)", () => {
+  const withOn = [...document.querySelectorAll("*")].filter((el) => [...el.attributes].some((a) => a.name.startsWith("on")));
+  assert.deepEqual(withOn.map((el) => el.outerHTML.slice(0, 80)), []);
+});
+
+test("los data-args son JSON válido y el payload llega solo como texto", () => {
+  for (const el of document.querySelectorAll("[data-args]")) {
+    const args = JSON.parse(el.dataset.args);
+    assert.ok(Array.isArray(args));
+    for (const a of args) assert.ok(a === null || ["string", "number", "boolean"].includes(typeof a), el.outerHTML.slice(0, 80));
+  }
+});
+
+test("la delegación llama a la función con sus argumentos y rechaza funciones nativas", () => {
+  window.eval("function __probe(a, b) { window.__probeArgs = [a, b === undefined ? null : b]; }");
+  const ok = document.createElement("button");
+  ok.setAttribute("data-click", "__probe");
+  ok.setAttribute("data-args", '["hola", "$value"]');
+  ok.value = "v";
+  document.body.appendChild(ok);
+  ok.click();
+  assert.deepEqual([...window.__probeArgs], ["hola", "v"]); // copia: el array viene del window de jsdom
+  const evil = document.createElement("button");
+  evil.setAttribute("data-click", "eval");
+  evil.setAttribute("data-args", '["window.__pwned=1"]');
+  document.body.appendChild(evil);
+  evil.click();
+  assert.equal(window.__pwned, undefined);
+});

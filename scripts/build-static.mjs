@@ -25,7 +25,7 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 
 const files = [
-  "index.html", "app.js", "admin.js", "styles.css", "404.html",
+  "index.html", "app.js", "admin.js", "styles.css", "404.html", "404.js",
   "privacidad.html", "terminos.html", "robots.txt",
 ];
 const dirs = ["Icons", "fonts", "custom-pages", "mantenimiento"];

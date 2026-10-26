@@ -828,7 +828,7 @@ async function renderDashboard() {
   document.getElementById("dashboard-stock-alert-list").innerHTML = lowStock
     .map(
       (p) =>
-        `<div class="stock-alert-item"><b>${escapeHtml(p.name)}</b><strong>${Number(p.stock)} u.</strong><button class="btn btn-danger btn-sm" onclick="goRestockProduct('${p.id}')">Reponer</button></div>`,
+        `<div class="stock-alert-item"><b>${escapeHtml(p.name)}</b><strong>${Number(p.stock)} u.</strong><button class="btn btn-danger btn-sm" data-click="goRestockProduct" data-args='["${p.id}"]'>Reponer</button></div>`,
     )
     .join("");
 
@@ -934,7 +934,7 @@ const STATUS_META = {
 // y, al expandirse/cerrarse, pasa a position:absolute sobre el slot — así
 // crece/anima por encima del contenido sin correr la columna ni la fila.
 function statusPickerHtml(b) {
-  return `<span class="status-picker-slot" id="status-picker-${b.id}"><span class="status-picker"><button class="status-icon-btn status-${b.status}" onclick="toggleStatusPicker('${b.id}')" title="${STATUS_META[b.status].label}">${STATUS_META[b.status].icon}</button></span></span>`;
+  return `<span class="status-picker-slot" id="status-picker-${b.id}"><span class="status-picker"><button class="status-icon-btn status-${b.status}" data-click="toggleStatusPicker" data-args='["${b.id}"]' title="${STATUS_META[b.status].label}">${STATUS_META[b.status].icon}</button></span></span>`;
 }
 function toggleStatusPicker(id) {
   const slot = document.getElementById(`status-picker-${id}`);
@@ -944,7 +944,7 @@ function toggleStatusPicker(id) {
   row.innerHTML = Object.entries(STATUS_META)
     .map(
       ([key, m]) =>
-        `<button class="status-icon-btn status-${key}" onclick="selectStatus('${id}','${key}')" title="${m.label}"><span>${m.icon}</span></button>`,
+        `<button class="status-icon-btn status-${key}" data-click="selectStatus" data-args='["${id}","${key}"]' title="${m.label}"><span>${m.icon}</span></button>`,
     )
     .join("");
 }
@@ -1065,8 +1065,8 @@ async function renderTurnosLista() {
     ? bs
         .map((b) =>
           b.type === "break"
-            ? `<tr class="row-break"><td class="col-center"><b>😴 ${escapeHtml(b.clientName)}</b></td><td class="col-center">—</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">—</td><td class="col-center">—</td><td class="col-center"><div class="row-actions" style="justify-content:center"><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Quitar</button></div></td></tr>`
-            : `<tr><td class="col-center"><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td class="col-center">${escapeHtml(b.serviceTitle)}</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">${fmtPrice(b.price)}</td><td class="col-center">${statusPickerHtml(b)}</td><td class="col-center"><div class="row-actions" style="justify-content:center"><div class="tooltip-container"><button type="button" class="created-at-btn">Reservado el:</button><div role="tooltip" class="tooltip"><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div></div><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">WhatsApp</button><button class="btn btn-gold btn-sm confirm-btn" onclick="sendConfirmation('${b.id}', this)">✓ Confirmar</button><button class="btn btn-danger btn-sm" onclick="deleteBooking('${b.id}')">Eliminar</button></div></td></tr>`,
+            ? `<tr class="row-break"><td class="col-center"><b>😴 ${escapeHtml(b.clientName)}</b></td><td class="col-center">—</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">—</td><td class="col-center">—</td><td class="col-center"><div class="row-actions" style="justify-content:center"><button class="btn btn-danger btn-sm" data-click="deleteBooking" data-args='["${b.id}"]'>Quitar</button></div></td></tr>`
+            : `<tr><td class="col-center"><b>${escapeHtml(b.clientName)}</b><br>${escapeHtml(b.clientPhone)}</td><td class="col-center">${escapeHtml(b.serviceTitle)}</td><td class="col-center">${fmtDate(b.date)}<br>${b.time}</td><td class="col-center">${escapeHtml(b.professional)}</td><td class="col-center">${fmtPrice(b.price)}</td><td class="col-center">${statusPickerHtml(b)}</td><td class="col-center"><div class="row-actions" style="justify-content:center"><div class="tooltip-container"><button type="button" class="created-at-btn">Reservado el:</button><div role="tooltip" class="tooltip"><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div></div><button class="btn btn-whatsapp btn-sm" data-click="sendReminder" data-args='["${b.id}"]'>WhatsApp</button><button class="btn btn-gold btn-sm confirm-btn" data-click="sendConfirmation" data-args='["${b.id}","$el"]'>✓ Confirmar</button><button class="btn btn-danger btn-sm" data-click="deleteBooking" data-args='["${b.id}"]'>Eliminar</button></div></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="7"><div class="empty-state">No hay turnos en esta categoría.</div></td></tr>';
@@ -1077,7 +1077,7 @@ function agendaChipHtml(b) {
     return `<div class="agenda-chip type-break">
       <div class="info"><b>😴 ${escapeHtml(b.clientName)}</b><span>${escapeHtml(b.professional || "")}</span></div>
       <div class="row-actions">
-        <button class="icon-btn" onclick="deleteBooking('${b.id}')" title="Quitar bloqueo">✕</button>
+        <button class="icon-btn" data-click="deleteBooking" data-args='["${b.id}"]' title="Quitar bloqueo">✕</button>
       </div>
     </div>`;
   }
@@ -1089,9 +1089,9 @@ function agendaChipHtml(b) {
         <button type="button" class="created-at-btn">Creado el:</button>
         <div role="tooltip" class="tooltip"><strong>${escapeHtml(fmtDateTime(b.createdAt))}</strong></div>
       </div>
-      <button class="icon-btn" onclick="sendReminder('${b.id}')" title="Recordatorio WhatsApp">💬</button>
-      <button class="icon-btn confirm-btn" onclick="sendConfirmation('${b.id}', this)" title="Enviar confirmación">✓</button>
-      <button class="icon-btn" onclick="deleteBooking('${b.id}')" title="Eliminar">✕</button>
+      <button class="icon-btn" data-click="sendReminder" data-args='["${b.id}"]' title="Recordatorio WhatsApp">💬</button>
+      <button class="icon-btn confirm-btn" data-click="sendConfirmation" data-args='["${b.id}","$el"]' title="Enviar confirmación">✓</button>
+      <button class="icon-btn" data-click="deleteBooking" data-args='["${b.id}"]' title="Eliminar">✕</button>
     </div>
   </div>`;
 }
@@ -1131,8 +1131,8 @@ async function renderWeekView() {
       html += `<div class="week-cell">${items
         .map((b) =>
           b.type === "break"
-            ? `<div class="week-chip type-break" onclick="jumpToDayFromWeek('${key}')" title="${escapeHtml(b.clientName)} · ${escapeHtml(b.professional || "")}">😴 ${escapeHtml(b.clientName)}</div>`
-            : `<div class="week-chip status-${b.status}" onclick="jumpToDayFromWeek('${key}')" title="${escapeHtml(b.clientName)} · ${escapeHtml(b.serviceTitle)} · Creado el ${escapeHtml(fmtDateTime(b.createdAt))}">${escapeHtml(b.clientName)}<br>${escapeHtml(b.serviceTitle)}</div>`,
+            ? `<div class="week-chip type-break" data-click="jumpToDayFromWeek" data-args='["${key}"]' title="${escapeHtml(b.clientName)} · ${escapeHtml(b.professional || "")}">😴 ${escapeHtml(b.clientName)}</div>`
+            : `<div class="week-chip status-${b.status}" data-click="jumpToDayFromWeek" data-args='["${key}"]' title="${escapeHtml(b.clientName)} · ${escapeHtml(b.serviceTitle)} · Creado el ${escapeHtml(fmtDateTime(b.createdAt))}">${escapeHtml(b.clientName)}<br>${escapeHtml(b.serviceTitle)}</div>`,
         )
         .join("")}</div>`;
     });
@@ -1185,7 +1185,7 @@ async function renderTomorrowReminders() {
   document.getElementById("reminders-list").innerHTML = pending
     .map(
       (b) =>
-        `<li class="reminder-item"><span class="reminder-time">${escapeHtml(b.time)}</span><span class="reminder-info"><b>${escapeHtml(b.clientName)}</b> · ${escapeHtml(b.serviceTitle)} · ${escapeHtml(b.professional)}</span><button class="btn btn-whatsapp btn-sm" onclick="sendReminder('${b.id}')">Enviar recordatorio</button></li>`,
+        `<li class="reminder-item"><span class="reminder-time">${escapeHtml(b.time)}</span><span class="reminder-info"><b>${escapeHtml(b.clientName)}</b> · ${escapeHtml(b.serviceTitle)} · ${escapeHtml(b.professional)}</span><button class="btn btn-whatsapp btn-sm" data-click="sendReminder" data-args='["${b.id}"]'>Enviar recordatorio</button></li>`,
     )
     .join("");
 }
@@ -1391,7 +1391,7 @@ async function renderAdminServices() {
     (await getServices())
       .map(
         (s) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(s.image)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(s.title)}</b><div>${escapeHtml(s.category)} · ${s.duration} min</div></div><div class="price">${fmtPrice(s.price)}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openServiceForm('${s.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteService('${s.id}')">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(s.image)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(s.title)}</b><div>${escapeHtml(s.category)} · ${s.duration} min</div></div><div class="price">${fmtPrice(s.price)}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" data-click="openServiceForm" data-args='["${s.id}"]'>Editar</button><button class="btn btn-danger btn-sm" data-click="deleteService" data-args='["${s.id}"]'>Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste servicios.</div>';
@@ -1530,7 +1530,7 @@ async function renderClosuresList() {
     ? closures
         .map(
           (c) =>
-            `<tr><td>${fmtDate(c.date)}</td><td>${escapeHtml(c.reason || "—")}</td><td><button class="btn btn-danger btn-sm" onclick="deleteClosure('${c.id}')">Eliminar</button></td></tr>`,
+            `<tr><td>${fmtDate(c.date)}</td><td>${escapeHtml(c.reason || "—")}</td><td><button class="btn btn-danger btn-sm" data-click="deleteClosure" data-args='["${c.id}"]'>Eliminar</button></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="3"><div class="empty-state">No hay días cerrados cargados.</div></td></tr>';
@@ -1677,10 +1677,15 @@ async function renderAdminTeam() {
     team
       .map(
         (t) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(t.photo)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(t.name)}</b><div>${escapeHtml(formatBarberServices(t, services))}</div></div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openTeamForm('${t.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteTeamMember('${t.id}')">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(t.photo)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(t.name)}</b><div>${escapeHtml(formatBarberServices(t, services))}</div></div></div><div class="actions"><button class="btn btn-ghost btn-sm" data-click="openTeamForm" data-args='["${t.id}"]'>Editar</button><button class="btn btn-danger btn-sm" data-click="deleteTeamMember" data-args='["${t.id}"]'>Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste barberos.</div>';
+}
+// Marca/desmarca una etiqueta de servicio en el formulario de barbero
+// (antes era onclick="this.classList.toggle('active')" escrito en el HTML).
+function toggleActiveClass(el) {
+  el.classList.toggle("active");
 }
 async function openTeamForm(id) {
   document.getElementById("team-overlay").classList.add("active");
@@ -1721,7 +1726,7 @@ async function openTeamForm(id) {
   document.getElementById("team-services-tags").innerHTML = services
     .map(
       (s) =>
-        `<button type="button" class="service-tag ${selectedServiceIds.includes(s.id) ? "active" : ""}" data-id="${s.id}" onclick="this.classList.toggle('active')">${escapeHtml(s.title)}</button>`,
+        `<button type="button" class="service-tag ${selectedServiceIds.includes(s.id) ? "active" : ""}" data-id="${s.id}" data-click="toggleActiveClass" data-args='["$el"]'>${escapeHtml(s.title)}</button>`,
     )
     .join("");
 
@@ -1813,7 +1818,7 @@ async function renderAdminProducts() {
     (await getProducts())
       .map(
         (p) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(p.image)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.name)}</b></div><div class="price">${fmtPrice(p.price)}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openProductForm('${p.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(p.image)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.name)}</b></div><div class="price">${fmtPrice(p.price)}</div></div><div class="actions"><button class="btn btn-ghost btn-sm" data-click="openProductForm" data-args='["${p.id}"]'>Editar</button><button class="btn btn-danger btn-sm" data-click="deleteProduct" data-args='["${p.id}"]'>Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste productos.</div>';
@@ -1902,7 +1907,7 @@ async function renderAdminPortfolio() {
     (await getPortfolio())
       .map(
         (p) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(p.image)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.category)}</b></div></div><div class="actions"><button class="btn btn-ghost btn-sm" onclick="openPortfolioForm('${p.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deletePortfolioItem('${p.id}')">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(p.image)}')"></div><div class="body"><div class="top-row"><div><b>${escapeHtml(p.category)}</b></div></div><div class="actions"><button class="btn btn-ghost btn-sm" data-click="openPortfolioForm" data-args='["${p.id}"]'>Editar</button><button class="btn btn-danger btn-sm" data-click="deletePortfolioItem" data-args='["${p.id}"]'>Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste fotos de portfolio.</div>';
@@ -1976,7 +1981,7 @@ async function renderAdminGallery() {
     (cfg.gallery || [])
       .map(
         (url, index) =>
-          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(url)}')"></div><div class="body"><div class="actions"><button class="btn btn-ghost btn-sm" onclick="editGalleryImage(${index})">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteGalleryImage(${index})">Eliminar</button></div></div></div>`,
+          `<div class="admin-service-card"><div class="img" style="background-image:url('${safeImg(url)}')"></div><div class="body"><div class="actions"><button class="btn btn-ghost btn-sm" data-click="editGalleryImage" data-args='[${index}]'>Editar</button><button class="btn btn-danger btn-sm" data-click="deleteGalleryImage" data-args='[${index}]'>Eliminar</button></div></div></div>`,
       )
       .join("") ||
     '<div class="empty-state">Todavía no cargaste fotos de la galería.</div>';
@@ -2168,7 +2173,7 @@ async function renderAbsencesTable() {
     ? rows
         .map((a) => {
           const name = team.find((t) => t.id === a.teamId)?.name || "—";
-          return `<tr><td>${fmtDate(a.date)}</td><td>${escapeHtml(name)}</td><td>${escapeHtml(a.reason || "—")}</td><td><button class="btn btn-danger btn-sm" onclick="deleteAbsence('${a.id}')">Eliminar</button></td></tr>`;
+          return `<tr><td>${fmtDate(a.date)}</td><td>${escapeHtml(name)}</td><td>${escapeHtml(a.reason || "—")}</td><td><button class="btn btn-danger btn-sm" data-click="deleteAbsence" data-args='["${a.id}"]'>Eliminar</button></td></tr>`;
         })
         .join("")
     : '<tr><td colspan="4"><div class="empty-state">No hay ausencias cargadas.</div></td></tr>';
@@ -2211,7 +2216,7 @@ async function renderCommissions() {
           const productRevenue = tSales.reduce((sum, s) => sum + Number(s.total), 0);
           const rate = t.commission_rate !== undefined && t.commission_rate !== null ? t.commission_rate : 40;
           const commission = Math.round(((serviceRevenue + productRevenue) * rate) / 100);
-          return `<tr><td><b>${escapeHtml(t.name)}</b></td><td>${tBookings.length}</td><td>${fmtPrice(serviceRevenue)}</td><td>${fmtPrice(productRevenue)}</td><td><input type="number" class="status-select" style="width:64px" value="${rate}" min="0" max="99" step="1" onchange="updateCommissionRate('${t.id}', this.value)"> %</td><td><b style="color:var(--gold)">${fmtPrice(commission)}</b></td></tr>`;
+          return `<tr><td><b>${escapeHtml(t.name)}</b></td><td>${tBookings.length}</td><td>${fmtPrice(serviceRevenue)}</td><td>${fmtPrice(productRevenue)}</td><td><input type="number" class="status-select" style="width:64px" value="${rate}" min="0" max="99" step="1" data-change="updateCommissionRate" data-args='["${t.id}","$value"]'> %</td><td><b style="color:var(--gold)">${fmtPrice(commission)}</b></td></tr>`;
         })
         .join("")
     : '<tr><td colspan="6"><div class="empty-state">Todavía no cargaste barberos arriba, en Equipo de barberos.</div></td></tr>';
@@ -2280,7 +2285,7 @@ async function renderProductSalesTable() {
     ? sales
         .map(
           (s) =>
-            `<tr><td>${fmtDate(s.date)}</td><td>${escapeHtml(s.productName)}</td><td>${s.qty}</td><td>${escapeHtml(s.professional)}</td><td>${fmtPrice(s.total)}</td><td><button class="btn btn-danger btn-sm" onclick="deleteProductSale('${s.id}')">Eliminar</button></td></tr>`,
+            `<tr><td>${fmtDate(s.date)}</td><td>${escapeHtml(s.productName)}</td><td>${s.qty}</td><td>${escapeHtml(s.professional)}</td><td>${fmtPrice(s.total)}</td><td><button class="btn btn-danger btn-sm" data-click="deleteProductSale" data-args='["${s.id}"]'>Eliminar</button></td></tr>`,
         )
         .join("")
     : '<tr><td colspan="6"><div class="empty-state">Todavía no se registraron ventas.</div></td></tr>';
@@ -2307,7 +2312,7 @@ async function renderStockTab() {
   alertCard.classList.toggle("hidden", low.length === 0);
   document.getElementById("stock-alert-count").textContent = `${low.length} ${low.length === 1 ? "producto" : "productos"}`;
   document.getElementById("stock-alert-grid").innerHTML = low
-    .map((p) => `<div class="stock-alert-item"><b>${escapeHtml(p.name)}</b><strong>${Number(p.stock)} u.</strong><button class="btn btn-danger btn-sm" onclick="goRestockProduct('${p.id}')">Reponer</button></div>`)
+    .map((p) => `<div class="stock-alert-item"><b>${escapeHtml(p.name)}</b><strong>${Number(p.stock)} u.</strong><button class="btn btn-danger btn-sm" data-click="goRestockProduct" data-args='["${p.id}"]'>Reponer</button></div>`)
     .join("");
 
   const productSelect = document.getElementById("stock-movement-product");
@@ -2561,12 +2566,12 @@ function updateUsersList(users) {
       <p style="margin: 0; font-weight: 500">${escapeHtml(user.professional_name || user.email)}</p>
       <p style="margin: 4px 0 10px; font-size: 12px; color: var(--text-dim)">Rol: ${user.role}</p>
       <div style="display: flex; gap: 8px; flex-wrap: wrap">
-        <select style="padding: 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--card-2); color: var(--text)" onchange="changeUserRole('${user.id}', this.value, '${escapeHtml(user.email)}')">
+        <select style="padding: 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--card-2); color: var(--text)" data-change="changeUserRole" data-args='["${user.id}","$value",${escapeHtml(JSON.stringify(user.email))}]'>
           <option value="">Cambiar rol...</option>
           <option value="employee" ${user.role === "employee" ? "selected" : ""}>Empleado</option>
           <option value="admin" ${user.role === "admin" ? "selected" : ""}>Admin</option>
         </select>
-        <button class="btn btn-danger btn-sm" onclick="deleteUser('${user.id}', '${escapeHtml(user.email)}')">
+        <button class="btn btn-danger btn-sm" data-click="deleteUser" data-args='["${user.id}",${escapeHtml(JSON.stringify(user.email))}]'>
           Eliminar
         </button>
       </div>

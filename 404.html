@@ -155,7 +155,7 @@
 
         <div class="error-actions">
           <a class="btn btn-gold" href="/">Volver al inicio</a>
-          <button class="btn btn-ghost" onclick="goBackOrHome()">
+          <button class="btn btn-ghost" id="go-back-btn">
             Volver a la página anterior
           </button>
         </div>
@@ -180,18 +180,6 @@
       </div>
     </footer>
 
-    <script>
-      document.getElementById("footer-year").textContent = new Date().getFullYear();
-      // Si no hay una página anterior en el historial (se llegó por un
-      // link externo, no navegando dentro del sitio), history.back() no
-      // hace nada — mandamos al inicio en vez de dejar el botón muerto.
-      function goBackOrHome() {
-        if (document.referrer && document.referrer.indexOf(location.origin) === 0) {
-          history.back();
-        } else {
-          location.href = "/";
-        }
-      }
-    </script>
+    <script src="/404.js" defer></script>
   </body>
 </html>
