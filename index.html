@@ -20,9 +20,8 @@
     <!-- Abre la conexión con Supabase (datos del negocio) desde la primera
          línea, mientras se baja lo demás (B3c). -->
     <link rel="preconnect" href="https://lzjezebbvzbdrmtgmphk.supabase.co" crossorigin />
-    <!-- Sin preload de las fuentes (26/10): competían por la conexión con la
-         foto principal en celulares lentos. Con la fuente de reemplazo
-         ajustada (styles.css), que lleguen un poco después no mueve nada. -->
+    <link rel="preload" href="/fonts/jost.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/playfair-display.woff2" as="font" type="font/woff2" crossorigin />
     <!-- Chart.js NO se carga acá: pesa ~200KB y solo lo usa el Dashboard
          del panel admin. app.js lo inyecta al vuelo (loadChartJs()) recién
          cuando se abre esa pestaña, así ningún visitante público ni el
