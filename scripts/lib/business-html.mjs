@@ -108,6 +108,11 @@ export function injectBusinessHtml(html, biz, { pageUrl, isCurrent }) {
   }
   if (biz.hero_title) out = replaceById(out, "h1", "hero-title", safeInlineHtml(biz.hero_title));
   if (biz.hero_desc) out = replaceById(out, "p", "hero-desc", escapeHtml(biz.hero_desc));
+  out = replaceById(out, "span", "nav-brand-name", escapeHtml(meta.name));
+  // Marca la página como "ya armada por el servidor": el CSS no muestra la
+  // pantalla de carga (taparía un inicio que ya está listo y demoraba la
+  // foto principal ~0,4 s). Sin la Edge Function, el spinner sigue igual.
+  out = out.replace(/<html\b([^>]*)>/, (m, attrs) => (/class="/.test(attrs) ? m.replace('class="', 'class="ssr ') : `<html${attrs} class="ssr">`));
   return out;
 }
 

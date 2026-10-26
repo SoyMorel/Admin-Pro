@@ -31,6 +31,8 @@ test("la foto principal va precargada y ya puesta en el inicio, con título y de
   assert.match(out, /id="hero-gallery"><div class="gallery-main"><img src="https:\/\/cdn\.example\/a\.jpg"[^>]*class="active"/);
   assert.match(out, /id="hero-title">Barbería <em>X<\/em><\/h1>/);
   assert.match(out, /id="hero-desc"[^>]*>Cortes clásicos en el centro\.<\/p>/);
+  assert.match(out, /<html lang="es-AR" class="ssr">/, "marca la página como armada (sin pantalla de carga)");
+  assert.match(out, /id="nav-brand-name">Barbería X<\/span>/);
 });
 
 test("datos para Google (JSON-LD HairSalon) y datos del negocio para app.js", () => {

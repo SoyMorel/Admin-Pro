@@ -3471,3 +3471,10 @@ input[type="file"]::file-selector-button {
     font-size: 16px !important;
   }
 }
+
+/* Página ya armada por el servidor (Edge Function, B5b: <html class="ssr">):
+   el inicio llega listo en el HTML, así que no se tapa con la pantalla de
+   carga — se ve de entrada. Sin la Edge Function, el spinner sigue igual. */
+.ssr #page-loader {
+  display: none;
+}

@@ -1,0 +1,57 @@
+{
+  "url": "https://barberia-matriz-lab.netlify.app/",
+  "date": "2026-10-26T23:03:58.356Z",
+  "runs": 5,
+  "lighthouse": "lighthouse@13.5.0",
+  "mobile": {
+    "summary": {
+      "performance": 87,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "lcpMs": 3787.4390000000003,
+      "cls": 0.00132881786399224,
+      "tbtMs": 0,
+      "totalBytes": 399750
+    },
+    "opportunities": [
+      {
+        "id": "cache-insight",
+        "title": "Use efficient cache lifetimes",
+        "savingsMs": 200,
+        "savingsKB": 0,
+        "display": "Est savings of 148 KiB"
+      },
+      {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "savingsMs": 0,
+        "savingsKB": 43,
+        "display": "Est savings of 43 KiB"
+      }
+    ],
+    "failed": []
+  },
+  "desktop": {
+    "summary": {
+      "performance": 98,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "lcpMs": 990.157,
+      "cls": 0.001759257925815472,
+      "tbtMs": 0,
+      "totalBytes": 389107
+    },
+    "opportunities": [
+      {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "savingsMs": 0,
+        "savingsKB": 43,
+        "display": "Est savings of 43 KiB"
+      }
+    ],
+    "failed": []
+  }
+}
