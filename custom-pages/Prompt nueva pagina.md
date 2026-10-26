@@ -58,6 +58,10 @@ lo que quieras, pero no le cambies el nombre ni borres estos casilleros.**
    ```html
    <script src="/app.js" defer></script>
    ```
+   **Sin código escrito dentro del HTML** (CSP, B4d): ni `onclick="..."`
+   ni `<script>...</script>` con código adentro — el navegador los
+   bloquea. Los botones usan `data-click="nombreDeFuncion"` y
+   `data-args='["argumento"]'`, como en index.html (copiar de ahí).
    **No agregar `admin.js`**: el código del panel vive en `/admin.js` y
    `app.js` lo descarga solo cuando alguien abre el panel (`#admin`). Si
    la página lo cargara de entrada, cada visitante bajaría el panel entero.

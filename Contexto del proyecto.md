@@ -116,7 +116,7 @@ ya estaba cubierto aparte). Encontró y corrigió:
 - Script de Supabase cargado desde CDN con versión fija + verificación de
   integridad (antes era una versión flotante sin chequeo).
 
-**Deliberadamente pendiente:** reactivar el header CSP
+**✅ Resuelto el 26/10/2026 (B4d)** — antes decía: **Deliberadamente pendiente:** reactivar el header CSP
 (Content-Security-Policy) — el sitio usa `onclick="..."` pegado directo
 en cientos de botones en vez de un solo punto central, así que activar el
 CSP a lo bruto rompería el panel entero. Hacerlo bien requiere revisar

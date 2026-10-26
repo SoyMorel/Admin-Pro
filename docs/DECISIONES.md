@@ -832,3 +832,43 @@ más lento, justo lo contrario de lo que se buscaba.
   horarios por día de la semana del local.
 - No se pudo correr el empaquetado de Edge Functions en local (Deno no
   puede escribir su caché en este entorno); se verifica en el deploy real.
+
+## B4d — CSP completo y bloqueante (26/10/2026)
+
+- **Sin código escrito dentro del HTML**: los ~150 `onclick/onchange/
+  oninput/onkeydown` (111 en index.html, ~40 en los templates de app.js y
+  admin.js) pasaron a `data-click="función"` + `data-args='[...]'` (JSON;
+  `"$el"`, `"$value"`, `"$checked"`, `"$event"` para el elemento/su valor/
+  el evento), `data-prevent`, `data-stop`, `data-key`. Los de index.html se
+  convirtieron con un conversor que analiza cada handler (acorn) y solo
+  traduce formas simples; los de templates, con reemplazos exactos uno por
+  uno. La config de Supabase pasó del `<script>` de index.html a app.js, y
+  el script de la 404 a `404.js`.
+- **Delegación central** (app.js): un listener por tipo de evento en
+  document, que recorre del elemento tocado hacia afuera (como el
+  burbujeo de antes) y **solo llama a funciones propias del sitio**:
+  rechaza las nativas (`eval`, `alert`, `fetch`…) aunque alguien lograra
+  inyectar un `data-click="eval"`. Testeado (`tests/xss.test.mjs`).
+- **Política** (netlify.toml): `script-src 'self'` + cdn.jsdelivr.net
+  (supabase-js, flatpickr, Chart.js, los tres con versión fija e
+  integridad) + challenges.cloudflare.com (Turnstile, B4c); `style-src` con
+  `'unsafe-inline'` (el sitio usa atributos `style=""` y estilos puestos por
+  JS: no ejecutan código, el riesgo real lo cubre script-src); imágenes de
+  cualquier https (fotos de Supabase, logos); `connect-src` solo el sitio y
+  el proyecto de Supabase; `frame-src` Google Maps y Cloudflare;
+  `frame-ancestors 'none'`, `object-src 'none'`, `base-uri` y `form-action
+  'self'`.
+- **Cómo se probó**: (1) en local, con la cabecera agregada por el
+  navegador de prueba en modo bloqueante, recorriendo sitio, reserva,
+  mapa, 9 pestañas del panel, calendario y gráficos: 0 bloqueos; (2)
+  publicado en modo Report-Only y recorrido igual en el sitio real
+  (también 404, mantenimiento, privacidad): 0 violaciones; (3) recién ahí,
+  bloqueante. Además, todos los flujos con clics reales (no llamando
+  funciones): reserva completa, link de privacidad sin tildar el
+  consentimiento, entrar con Enter, editar/guardar servicio, comisión,
+  etiquetas del barbero, estado de turno, recordatorio, vista semana,
+  borrar con confirmación, cerrar sesión — sin errores. Comparado contra
+  el sitio anterior: mismo comportamiento.
+- **Páginas propias** (custom-pages/): tienen que seguir la misma regla —
+  sin `onclick` ni `<script>` escrito adentro, o el CSP los bloquea. Quedó
+  en "custom-pages/Prompt nueva pagina.md".
