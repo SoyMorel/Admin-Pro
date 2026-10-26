@@ -34,7 +34,11 @@ ver el resumen final para el estado completo.)
 
 ## B4b — orden exacto para cerrar los datos públicos
 
-Las aditivas (0039, 0040, 0043) ya están aplicadas (21/10/2026). Falta:
+✅ **HECHO el 26/10/2026**: código publicado (commit 87641c1) y 0041, 0042 y
+0044 aplicadas de a una, cada una probada antes con preview-restrictive y
+verificada después en el sitio real (equipo, tienda, reserva, panel y
+"Guardar" en Página principal). security-check contra producción: 15/15
+PASS, 0 PENDIENTE. Se deja el procedimiento como referencia:
 
 1. Publicar el código de la rama `pre-venta` (merge a `main` + push).
    Esperar a que Netlify termine y abrir el sitio: tiene que cargar normal

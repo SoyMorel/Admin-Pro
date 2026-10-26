@@ -127,7 +127,7 @@ tiempo de esta ronda.
 
 ---
 
-## `team.commission_rate` sigue siendo legible por `anon` — 🟡 CÓDIGO LISTO (B4b), falta aplicar 0041 después del deploy
+## `team.commission_rate` sigue siendo legible por `anon` — ✅ RESUELTO (B4b, migración 0041 aplicada el 26/10/2026)
 
 Ver `docs/DECISIONES.md`, sección "B4b". Texto original abajo como registro.
 
@@ -169,7 +169,7 @@ sección "Equipo" del sitio público antes de revertir.
 un cliente final ni una credencial — pero es información que el dueño
 de cada negocio probablemente no espera que sea pública.
 
-## `products.stock` y `products.low_stock_threshold` públicos — 🟡 CÓDIGO LISTO (B4b), falta aplicar 0042 después del deploy
+## `products.stock` y `products.low_stock_threshold` públicos — ✅ RESUELTO (B4b, migración 0042 aplicada el 26/10/2026)
 
 Ver `docs/DECISIONES.md`, sección "B4b". Texto original abajo como registro.
 
@@ -183,7 +183,7 @@ no un dato personal ni sensible de un cliente. Mismo patrón de arreglo
 que `commission_rate` si se decide cerrarlo — separar el `select()`
 público del admin.
 
-## Listado completo de negocios accesible con la clave anon — 🟡 CÓDIGO LISTO (B4b), falta aplicar 0044 después del deploy
+## Listado completo de negocios accesible con la clave anon — ✅ RESUELTO (B4b, migración 0044 aplicada el 26/10/2026)
 
 Ver `docs/DECISIONES.md`, sección "B4b". Texto original abajo como registro.
 
