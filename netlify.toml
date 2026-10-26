@@ -98,10 +98,14 @@
 # directo en cientos de botones, así que un script-src estricto rompe
 # el panel entero. Queda como deuda documentada (ver
 # docs/RIESGOS_RESIDUALES.md), no es un olvido.
+# Sin Cache-Control acá a propósito: cuando un archivo coincide con dos
+# reglas, Netlify se quedaba con la de "/*" y pisaba la caché de un año de
+# app.js/admin.js/styles.css/fuentes (medido el 26/10: todos salían
+# "no-cache"). El HTML queda con el default de Netlify, que lo revalida en
+# cada visita — lo mismo que hacía el "no-cache" de antes.
 [[headers]]
   for = "/*"
   [headers.values]
-    Cache-Control = "no-cache"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"

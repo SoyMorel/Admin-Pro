@@ -95,7 +95,9 @@ derivación de tonos, chequeo de contraste, script CLI nuevo) sin
 relación con seguridad — quedó fuera del alcance priorizado de esta
 ronda de hardening.
 
-## Tarea 11 (resto) — SEO dinámico por negocio: no se hizo
+## Tarea 11 (resto) — SEO dinámico por negocio: ✅ RESUELTA (B5b, 26/10/2026)
+
+Ver `docs/DECISIONES.md`, sección "B5b". Texto original abajo como registro.
 
 **Estado**: solo se hizo `robots.txt` (ver Tarea 13 en
 `DECISIONES.md`). El resto — `document.title`/description/Open Graph

@@ -61,6 +61,19 @@ Si algo se rompe después de una de ellas: cada archivo trae su
 
 ---
 
+## Vista previa al compartir un link (B5b) — cómo comprobarla
+
+1. Pegá el link de una barbería en https://www.opengraph.xyz (o en el
+   "Sharing Debugger" de Facebook): tiene que mostrar su nombre, su
+   descripción y su foto principal.
+2. En WhatsApp: mandate el link a vos mismo. WhatsApp guarda la vista
+   previa un tiempo; si cambiaste la foto o el texto, puede tardar en
+   actualizarse (agregar "?v=2" al final del link fuerza una nueva).
+3. Si un negocio cambia nombre/descripción/foto desde el panel, la vista
+   previa se actualiza en hasta 1 minuto (caché de la Edge Function).
+
+---
+
 ## Planes y cobros (B1) — uso diario
 
 - Cuando un negocio te paga: `npm run set-plan -- --slug <slug> --paid-until AAAA-MM-DD`

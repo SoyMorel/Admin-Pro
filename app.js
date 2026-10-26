@@ -151,10 +151,37 @@ const BUSINESS_ID_CACHE_MS = 24 * 60 * 60 * 1000;
 // vuelva a pedirlas (B3c: un viaje menos antes de poder mostrar la foto
 // principal). Se usa una sola vez.
 let prefetchedBusinessRow = null;
+// "¿Está al día?" ya respondido por el servidor (B5b), usado una vez.
+let prefetchedIsCurrent = null;
+// La Edge Function (netlify/edge-functions/business-html.js) deja los datos
+// públicos del negocio en <script type="application/json"
+// id="initial-business">: con eso no hace falta preguntarle nada a
+// Supabase para arrancar (B5b). Solo se usa si es el negocio de esta URL.
+function readInitialBusiness(slug) {
+  const el = document.getElementById("initial-business");
+  if (!el) return null;
+  el.remove();
+  try {
+    const biz = JSON.parse(el.textContent);
+    const host = window.location.hostname.replace(/^www\./, "");
+    return biz?.id && (biz.slug === slug || biz.custom_domain === host) ? biz : null;
+  } catch {
+    return null;
+  }
+}
 async function resolveBusinessFromUrl() {
   const segment = window.location.pathname.split("/").filter(Boolean)[0];
   const slug = segment || "negocio-1";
   const cacheKey = "sr_business_id:" + window.location.hostname + "|" + slug;
+  const initial = readInitialBusiness(slug);
+  if (initial) {
+    currentBusinessId = initial.id;
+    prefetchedIsCurrent = typeof initial.is_current === "boolean" ? initial.is_current : null;
+    delete initial.is_current;
+    prefetchedBusinessRow = initial;
+    writeLocalCache(cacheKey, initial.id);
+    return true;
+  }
   const cached = readLocalCache(cacheKey, BUSINESS_ID_CACHE_MS);
   if (cached) {
     currentBusinessId = cached;
@@ -671,7 +698,11 @@ async function renderPublic() {
   const cachedPublicData = readLocalCache(publicDataCacheKey, 5 * 60 * 1000);
   // Plan al día (B1, criterio único en la base — migración 0037). Se pide
   // en paralelo con los datos para no sumar espera, y nunca se cachea.
-  const currentPromise = supabaseClient.rpc("business_is_current", { p_business_id: currentBusinessId });
+  const currentPromise =
+    prefetchedIsCurrent !== null
+      ? Promise.resolve({ data: prefetchedIsCurrent, error: null })
+      : supabaseClient.rpc("business_is_current", { p_business_id: currentBusinessId });
+  prefetchedIsCurrent = null;
   const [cfg, services] = cachedPublicData || (await Promise.all([getConfig(), getServices()]));
   if (!cachedPublicData) writeLocalCache(publicDataCacheKey, [cfg, services]);
   const { data: isCurrent, error: currentError } = await currentPromise;
@@ -696,7 +727,20 @@ async function renderPublic() {
   // no se mueve al scrollear).
   const gallery = cfg.gallery || [],
     g = document.getElementById("hero-gallery");
-  g.innerHTML = gallery.length
+  // Si la foto principal ya vino en el HTML (B5b), se deja ese mismo <img>
+  // (ya está bajando o dibujado) y solo se agregan las demás; reemplazarlo
+  // la volvería a dibujar.
+  const serverImg = g.querySelector(".gallery-main img.active");
+  const onlyServerImg = serverImg && g.querySelectorAll(".gallery-main img").length === 1;
+  if (gallery.length && onlyServerImg && serverImg.getAttribute("src") === safeUrl(gallery[0])) {
+    serverImg.parentElement.insertAdjacentHTML(
+      "beforeend",
+      gallery
+        .slice(1)
+        .map((src, i) => `<img data-gallery-src="${safeImg(src)}" alt="Foto de fondo ${i + 2}" decoding="async">`)
+        .join(""),
+    );
+  } else g.innerHTML = gallery.length
     ? `<div class="gallery-main">${gallery
         .map(
           (src, i) =>

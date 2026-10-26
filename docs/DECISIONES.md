@@ -783,3 +783,52 @@ SEO 92 → 100, CLS 0,28 → 0, peso 3,9 MB → 0,37 MB.
   la pista de 12 caracteres. Corregido con `label[for="admin-pass"]`.
 - **Campos a 16px en celular**: cambio visual mínimo (antes 14,7px),
   necesario para poder permitir el zoom sin que el iPhone haga zoom solo.
+
+## Caché de archivos versionados (26/10/2026)
+
+Medido en el sitio publicado: app.js, admin.js, styles.css y las fuentes
+salían con `Cache-Control: no-cache` — la regla general `/*` de
+netlify.toml pisaba las específicas (caché de un año). Se sacó el
+`Cache-Control` de `/*`: el HTML queda con el default de Netlify (se
+revalida en cada visita, igual que antes) y los archivos versionados
+conservan su caché larga.
+
+## B5b — SEO por negocio y HTML armado desde el servidor (Edge Function)
+
+**Opción elegida: Netlify Edge Function** (la recomendada; el operador
+delegó la decisión priorizando rendimiento y seguridad). La alternativa
+— pasar las páginas por server.js (Netlify Function) — reusaba código,
+pero cada visita "despierta" al servidor (arranque en frío, ~1 s o más):
+más lento, justo lo contrario de lo que se buscaba.
+
+- `netlify/edge-functions/business-html.js`: en cada página (no archivos,
+  no /api), busca la barbería por dominio/slug (RPCs públicas de 0043 +
+  `business_is_current`, caché en memoria de 60 s, timeout 1,5 s) y le
+  agrega al HTML: título, descripción, canónica, **Open Graph** (vista
+  previa en WhatsApp/Instagram/Facebook), **JSON-LD HairSalon** (nombre,
+  URL, foto, teléfono, dirección), **preload de la foto principal**, la
+  foto/título/descripción del inicio ya puestos (punto 5 de B3b), y los
+  datos públicos del negocio en `<script type="application/json"
+  id="initial-business">` para que app.js no los vuelva a pedir.
+- **Si algo falla o tarda, la página sale tal cual** (try/catch +
+  `onError: "bypass"`): nunca se rompe el sitio por esto.
+- La lógica es una función pura (`scripts/lib/business-html.mjs`) con
+  tests (`tests/business-html.test.mjs`), incluidos datos maliciosos del
+  negocio: los textos se escapan, las URLs solo https, y el JSON escapa
+  "<" para que ningún texto pueda cerrar su etiqueta. **Ese test atrapó un
+  error real durante el desarrollo** (el escape del JSON había quedado sin
+  efecto) antes de publicar.
+- app.js: `readInitialBusiness()` usa esos datos si son del negocio de la
+  URL (si no, sigue como antes); reutiliza el "¿está al día?" del
+  servidor; y no reemplaza la foto principal que ya vino en el HTML (solo
+  agrega las demás).
+- `netlify/edge-functions/seo-files.js`: `robots.txt` y `sitemap.xml` con
+  el dominio por el que se entró. **El sitemap del dominio compartido solo
+  lista la raíz**: listar todos los slugs publicaría la lista de clientes
+  (lo que B4b cerró). Cada dominio propio tiene su sitemap con su URL.
+- **No incluye horarios en el JSON-LD**: `schedule_text` es texto libre
+  ("Lun a Sáb de 9 a 19hs") y open/close no dicen qué días abre; poner
+  días inventados sería peor que no ponerlos. Pendiente si algún día hay
+  horarios por día de la semana del local.
+- No se pudo correr el empaquetado de Edge Functions en local (Deno no
+  puede escribir su caché en este entorno); se verifica en el deploy real.
