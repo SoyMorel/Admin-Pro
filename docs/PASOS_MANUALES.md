@@ -99,8 +99,9 @@ en el panel) hace lo mismo al instante.
   `npm run demo:user` → muestra usuario y contraseña UNA vez; copiarla y
   pasársela por un canal privado. No se guarda en ningún lado.
 - **Cambiarle la contraseña** (se perdió, o una vendedora dejó de
-  trabajar): `npm run demo:user -- --reset` → contraseña nueva, la vieja
-  deja de andar.
+  trabajar): `npm run demo:user -- --reset --simple` → contraseña nueva
+  fácil de recordar (3 palabras + número, ej. "tijera-navaja-peine-47");
+  sin `--simple` sale una de 20 caracteres al azar. La vieja deja de andar.
 - **Cambiar lo que se restaura** (ej. agregaste un servicio al demo y
   querés que quede fijo): dejá el demo como querés mostrarlo y corré
   `npm run demo:snapshot`. Desde ahí, la 1 am y el botón vuelven a ESE
