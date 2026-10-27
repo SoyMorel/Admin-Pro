@@ -723,6 +723,18 @@ input[type="time"]:focus {
   background: var(--bg);
   scroll-margin-top: 90px;
 }
+/* Patrón de fondo (íconos de barbería casi transparentes, se repite como
+   empapelado) en las secciones oscuras y el pie del sitio público. El
+   inicio tiene su foto y Reseñas la suya (#opiniones queda afuera: si no,
+   esta regla —más específica— le pisaba el "cover" y la foto salía chica y
+   repetida); el panel admin no lo usa. La intensidad se ajusta en el SVG
+   (stroke-opacity). */
+#public-view .section:not(#opiniones),
+#public-view .site-footer {
+  background-image: url("/Icons/patron-barberia.svg");
+  background-size: 300px 300px;
+  background-repeat: repeat;
+}
 /* Scroll reveal — ver el MutationObserver/IntersectionObserver en
    app.js, que agrega .revealed la primera vez que cada [data-reveal]
    asoma en pantalla. Dos variantes nada más, a propósito (el pedido fue

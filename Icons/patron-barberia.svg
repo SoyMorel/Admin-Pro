@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+  <!-- Patrón de fondo del sitio público (se repite como empapelado).
+       Íconos de barbería en línea fina, casi transparentes: la opacidad
+       del trazo (stroke-opacity) es lo que lo hace "casi imperceptible";
+       para hacerlo más o menos visible, cambiar ese valor. -->
+  <g fill="none" stroke="#fffef7" stroke-opacity="0.055" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Tijera -->
+    <g transform="translate(38 46) rotate(-28)">
+      <circle cx="-9" cy="16" r="6" />
+      <circle cx="9" cy="16" r="6" />
+      <path d="M-5 11 L6 -22" />
+      <path d="M5 11 L-6 -22" />
+      <circle cx="0" cy="0" r="1.2" />
+    </g>
+    <!-- Peine -->
+    <g transform="translate(150 34) rotate(12)">
+      <rect x="-24" y="-5" width="48" height="8" rx="2" />
+      <path d="M-20 3 V13 M-15 3 V13 M-10 3 V13 M-5 3 V13 M0 3 V13 M5 3 V13 M10 3 V13 M15 3 V13 M20 3 V13" />
+    </g>
+    <!-- Navaja -->
+    <g transform="translate(250 70) rotate(-35)">
+      <path d="M-26 0 H6 L14 -6 H22 V2 L6 6 H-26 Z" />
+      <path d="M-26 0 Q-30 3 -26 6" />
+      <circle cx="-20" cy="3" r="1.2" />
+    </g>
+    <!-- Poste de barbero -->
+    <g transform="translate(92 150) rotate(8)">
+      <rect x="-7" y="-22" width="14" height="44" rx="3" />
+      <path d="M-7 -12 L7 -20 M-7 -2 L7 -10 M-7 8 L7 0 M-7 18 L7 10" />
+      <path d="M-9 -22 H9 M-9 22 H9" />
+      <circle cx="0" cy="-27" r="4" />
+    </g>
+    <!-- Bigote -->
+    <g transform="translate(212 168) rotate(-10)">
+      <path d="M0 0 C-6 -8 -16 -8 -22 -2 C-26 2 -30 2 -32 -2 C-30 8 -18 10 -8 5 C-4 3 -2 2 0 0 Z" />
+      <path d="M0 0 C6 -8 16 -8 22 -2 C26 2 30 2 32 -2 C30 8 18 10 8 5 C4 3 2 2 0 0 Z" />
+    </g>
+    <!-- Brocha de afeitar -->
+    <g transform="translate(46 252) rotate(18)">
+      <path d="M-5 4 V20 Q0 24 5 20 V4 Z" />
+      <path d="M-6 4 H6" />
+      <path d="M-6 4 C-14 -4 -10 -18 0 -20 C10 -18 14 -4 6 4" />
+    </g>
+    <!-- Tijera chica -->
+    <g transform="translate(168 262) rotate(40) scale(0.8)">
+      <circle cx="-9" cy="16" r="6" />
+      <circle cx="9" cy="16" r="6" />
+      <path d="M-5 11 L6 -22" />
+      <path d="M5 11 L-6 -22" />
+    </g>
+    <!-- Peine chico -->
+    <g transform="translate(268 238) rotate(-60) scale(0.75)">
+      <rect x="-24" y="-5" width="48" height="8" rx="2" />
+      <path d="M-20 3 V13 M-15 3 V13 M-10 3 V13 M-5 3 V13 M0 3 V13 M5 3 V13 M10 3 V13 M15 3 V13 M20 3 V13" />
+    </g>
+  </g>
+</svg>
