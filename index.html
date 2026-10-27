@@ -240,20 +240,54 @@
         </div>
       </section>
 
-      <footer>
-        <div class="container">
-          <ul class="social-links hidden" id="social-links"></ul>
+      <!-- Pie de página (dinámico): renderFooter() (app.js) lo completa con los
+           datos de cada barbería y esconde lo que no tenga cargado. Los ids
+           footer-year, footer-brand y social-links se mantienen de antes
+           (las páginas propias de custom-pages/ los pueden usar). -->
+      <footer class="site-footer">
+        <div class="container footer-grid">
+          <div class="footer-col footer-brand-col">
+            <a class="footer-logo" href="#hero" data-click="scrollToSection" data-args='["$event","#hero"]' id="footer-name"></a>
+            <p class="footer-desc hidden" id="footer-desc"></p>
+            <ul class="social-links hidden" id="social-links"></ul>
+          </div>
+          <div class="footer-col hidden" id="footer-contact">
+            <h3 class="footer-title">Contacto</h3>
+            <ul class="footer-list">
+              <li class="hidden" id="footer-address-item">
+                <a id="footer-address" target="_blank" rel="noopener"></a>
+              </li>
+              <li class="hidden" id="footer-whatsapp-item">
+                <a id="footer-whatsapp" target="_blank" rel="noopener">Escribinos por WhatsApp</a>
+              </li>
+              <li class="hidden" id="footer-schedule-item">
+                <span id="footer-schedule"></span>
+              </li>
+            </ul>
+          </div>
+          <nav class="footer-col" aria-label="Secciones del sitio">
+            <h3 class="footer-title">Navegá</h3>
+            <ul class="footer-list">
+              <li><a href="#servicios" data-click="scrollToCatalog" data-args='["$event"]'>Servicios</a></li>
+              <li><a href="#portfolio" data-click="scrollToSection" data-args='["$event","#portfolio"]'>Portfolio</a></li>
+              <li><a href="#equipo" data-click="scrollToSection" data-args='["$event","#equipo"]'>El equipo</a></li>
+              <li><a href="#opiniones" data-click="scrollToSection" data-args='["$event","#opiniones"]'>Reseñas</a></li>
+              <li><a href="#productos" data-click="scrollToSection" data-args='["$event","#productos"]'>Tienda</a></li>
+            </ul>
+            <button class="btn btn-gold btn-sm footer-cta" data-click="openBooking">Reservar turno</button>
+          </nav>
+          <div class="footer-col">
+            <h3 class="footer-title">Legal</h3>
+            <ul class="footer-list">
+              <li><a href="/legales.html#privacidad" id="footer-privacy-link" target="_blank" rel="noopener">Política de privacidad</a></li>
+              <li><a href="/legales.html#terminos" id="footer-terms-link" target="_blank" rel="noopener">Términos de uso</a></li>
+              <li><a href="#admin" class="footer-admin-link" data-click="goAdmin">Panel administrador</a></li>
+            </ul>
+          </div>
         </div>
-        <div class="container footer-row">
-          <span class="muted"
-            >© <span id="footer-year"></span> <span id="footer-brand"></span> ·
-            Todos los derechos reservados ·
-            <a href="/privacidad.html" target="_blank" rel="noopener">Privacidad</a> ·
-            <a href="/terminos.html" target="_blank" rel="noopener">Términos</a></span
-          >
-          <a href="#admin" class="admin-link" data-click="goAdmin"
-            >Panel administrador</a
-          >
+        <div class="container footer-bottom">
+          <span>© <span id="footer-year"></span> <span id="footer-brand"></span> · Todos los derechos reservados</span>
+          <span class="footer-credit" id="footer-credit">Reservas online por Studio Reservas</span>
         </div>
       </footer>
     </div>
@@ -343,7 +377,7 @@
             <input type="checkbox" id="booking-consent" />
             <span
               >Acepto la
-              <a href="/privacidad.html" target="_blank" rel="noopener" data-click="" data-stop>política de privacidad</a>
+              <a href="/legales.html#privacidad" id="booking-privacy-link" target="_blank" rel="noopener" data-click="" data-stop>política de privacidad</a>
               para que usen mis datos y así gestionar mi turno</span
             >
           </label>

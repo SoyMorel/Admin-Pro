@@ -336,7 +336,7 @@ const getConfig = () => {
       agendaDate = keyToDate(todayKey());
     }
     return {
-      name: data.name, whatsapp: data.whatsapp, heroTitle: data.hero_title, heroDesc: data.hero_desc,
+      name: data.name, slug: data.slug, whatsapp: data.whatsapp, heroTitle: data.hero_title, heroDesc: data.hero_desc,
       openHour: data.open_hour, closeHour: data.close_hour,
       address: data.address, scheduleText: data.schedule_text, gallery: data.gallery || [],
       themeColor: data.theme_color, logoUrl: data.logo_url, themeFont: data.theme_font,
@@ -734,6 +734,57 @@ function applyBusinessMeta(cfg) {
   // por negocio para los buscadores, venga de donde venga el link).
   document.querySelector('link[rel="canonical"]')?.setAttribute("href", location.origin + location.pathname);
 }
+// Nombre de la plataforma en la franja final del pie. Cuando exista una
+// página propia de Studio Reservas, poner su dirección en PLATFORM_URL y la
+// firma pasa a ser un link (ver renderFooter).
+const PLATFORM_NAME = "Studio Reservas";
+const PLATFORM_URL = "";
+// Página legal (privacidad + términos) de ESTE negocio: legales.html lee el
+// slug (o el dominio propio) y completa los datos de la barbería.
+function legalPageUrl(cfg, section) {
+  const query = cfg.slug ? `?negocio=${encodeURIComponent(cfg.slug)}` : "";
+  return `/legales.html${query}#${section}`;
+}
+// Pie de página dinámico: lo completa con los datos del negocio y esconde
+// lo que no tenga cargado. Tolera que falten elementos (las páginas propias
+// de custom-pages/ pueden no tener el pie completo).
+function renderFooter(cfg) {
+  const $ = (id) => document.getElementById(id);
+  const setText = (id, text) => {
+    if ($(id)) $(id).textContent = text;
+  };
+  const show = (id, visible) => $(id)?.classList.toggle("hidden", !visible);
+  const name = cfg.name || "Studio";
+  setText("footer-brand", name);
+  setText("footer-year", todayKey().slice(0, 4));
+  setText("footer-name", name);
+  const desc = (cfg.heroDesc || "").trim();
+  setText("footer-desc", desc);
+  show("footer-desc", !!desc);
+  const address = (cfg.address || "").trim();
+  if ($("footer-address")) {
+    $("footer-address").textContent = "📍 " + address;
+    $("footer-address").href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+  }
+  show("footer-address-item", !!address);
+  const phone = sanitizePhoneForWhatsApp(cfg.whatsapp);
+  if ($("footer-whatsapp") && phone) $("footer-whatsapp").href = `https://wa.me/${phone}`;
+  show("footer-whatsapp-item", !!phone);
+  const schedule = (cfg.scheduleText || "").trim();
+  setText("footer-schedule", "🕒 " + schedule);
+  show("footer-schedule-item", !!schedule);
+  show("footer-contact", !!(address || phone || schedule));
+  for (const [id, section] of [["footer-privacy-link", "privacidad"], ["footer-terms-link", "terminos"], ["booking-privacy-link", "privacidad"]]) {
+    if ($(id)) $(id).href = legalPageUrl(cfg, section);
+  }
+  const credit = $("footer-credit");
+  if (credit) {
+    const url = safeUrl(PLATFORM_URL);
+    credit.innerHTML = url
+      ? `Reservas online por <a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(PLATFORM_NAME)}</a>`
+      : `Reservas online por ${escapeHtml(PLATFORM_NAME)}`;
+  }
+}
 async function renderPublic() {
   if (!currentBusinessId && !(await resolveBusinessFromUrl())) {
     // No se pudo resolver a qué negocio corresponde esta URL — puede ser
@@ -753,7 +804,7 @@ async function renderPublic() {
   // eso la ventana es corta (5 min) en vez de las 24hs del business_id —
   // total sensación de carga instantánea en visitas repetidas cercanas,
   // sin arriesgarse a mostrar un precio viejo por mucho tiempo.
-  const publicDataCacheKey = "sr_public_data_v2:" + currentBusinessId;
+  const publicDataCacheKey = "sr_public_data_v3:" + currentBusinessId;
   const cachedPublicData = readLocalCache(publicDataCacheKey, 5 * 60 * 1000);
   // Plan al día (B1, criterio único en la base — migración 0037). Se pide
   // en paralelo con los datos para no sumar espera, y nunca se cachea.
@@ -775,8 +826,7 @@ async function renderPublic() {
   applyBusinessTheme(cfg);
   renderNavBrand(cfg);
   applyBusinessMeta(cfg);
-  document.getElementById("footer-brand").textContent = cfg.name || "Studio";
-  document.getElementById("footer-year").textContent = todayKey().slice(0, 4);
+  renderFooter(cfg);
   document.getElementById("hero-title").innerHTML = safeInlineHtml(cfg.heroTitle);
   document.getElementById("hero-desc").textContent = cfg.heroDesc || "";
   // Las fotos de la galería del panel (Landing > Datos del negocio) se

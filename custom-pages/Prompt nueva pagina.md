@@ -62,6 +62,10 @@ lo que quieras, pero no le cambies el nombre ni borres estos casilleros.**
    ni `<script>...</script>` con código adentro — el navegador los
    bloquea. Los botones usan `data-click="nombreDeFuncion"` y
    `data-args='["argumento"]'`, como en index.html (copiar de ahí).
+   **Pie de página**: conviene copiar el `<footer class="site-footer">` de
+   index.html entero (ids footer-name, footer-desc, footer-contact,
+   footer-address/whatsapp/schedule, footer-privacy-link, footer-terms-link,
+   footer-credit): renderFooter() lo completa solo. Si falta alguno, no rompe.
    **No agregar `admin.js`**: el código del panel vive en `/admin.js` y
    `app.js` lo descarga solo cuando alguien abre el panel (`#admin`). Si
    la página lo cargara de entrada, cada visitante bajaría el panel entero.

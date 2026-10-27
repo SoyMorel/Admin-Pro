@@ -872,3 +872,28 @@ más lento, justo lo contrario de lo que se buscaba.
 - **Páginas propias** (custom-pages/): tienen que seguir la misma regla —
   sin `onclick` ni `<script>` escrito adentro, o el CSP los bloquea. Quedó
   en "custom-pages/Prompt nueva pagina.md".
+
+## Pie de página dinámico y página legal única (26/10/2026)
+
+- **Pie de página** (pedido del operador, 4 columnas): marca, descripción
+  y redes · contacto (dirección con link al mapa, WhatsApp, horario) ·
+  navegación (secciones + "Reservar turno") · legal (privacidad, términos,
+  panel) · franja final con © y la firma "Reservas online por Studio
+  Reservas" (texto; pasa a ser link cuando se complete `PLATFORM_URL` en
+  app.js). Lo completa `renderFooter()` con los datos de cada barbería y
+  esconde lo que no esté cargado (probado con una barbería completa y una
+  vacía). Se mantienen los ids `footer-year`, `footer-brand` y
+  `social-links` para las páginas propias.
+- **`legales.html`** reemplaza a privacidad.html + terminos.html (decisión
+  del operador: una página con dos secciones e índice). Textos de EJEMPLO
+  (versión demo, aviso visible) que reusan el contenido de los borradores
+  anteriores y completan lo que faltaba (plazos y política de cancelación
+  marcados como ejemplo). `legales.js` (archivo aparte por el CSP) lee
+  `?negocio=<slug>` o el dominio propio y completa nombre, dirección,
+  WhatsApp, color y el link para volver. `/privacidad.html` y
+  `/terminos.html` redirigen (301) a la sección correspondiente.
+- La caché local de datos públicos pasó a `sr_public_data_v3` (ahora
+  incluye el slug, que usan los links legales).
+- **Cuando llegue el primer cliente**: reemplazar los textos de ejemplo de
+  legales.html (o hacer una versión por cliente) y que los revise un
+  abogado (ver C1).

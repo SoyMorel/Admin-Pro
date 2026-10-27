@@ -26,7 +26,7 @@ mkdirSync(dist);
 
 const files = [
   "index.html", "app.js", "admin.js", "styles.css", "404.html", "404.js",
-  "privacidad.html", "terminos.html", "robots.txt",
+  "legales.html", "legales.js", "legales.css", "robots.txt",
 ];
 const dirs = ["Icons", "fonts", "custom-pages", "mantenimiento"];
 
@@ -59,7 +59,7 @@ for (const dir of dirs) {
 // Netlify solo en cada build; fuera de Netlify (build local) no existe, así
 // que se usa la hora del build como fallback.
 const version = (process.env.COMMIT_REF || String(Date.now())).slice(0, 10);
-for (const htmlFile of ["index.html", "404.html"]) {
+for (const htmlFile of ["index.html", "404.html", "legales.html"]) {
   const distPath = path.join(dist, htmlFile);
   if (!existsSync(distPath)) continue;
   const html = readFileSync(distPath, "utf8")

@@ -13,7 +13,7 @@
   copia ni se edita por negocio.
 ================================================================ */
 // Se llama desde cualquier guardado que toque cfg (businesses) o
-// services — las 2 tablas que cachea la clave "sr_public_data_v2:" en
+// services — las 2 tablas que cachea la clave "sr_public_data_v3:" en
 // renderPublic(). Sin esto, alguien editando su propio negocio (ej:
 // cargó un link de Instagram, o cambió un precio) seguiría viendo la
 // versión vieja hasta que se le venza el TTL de 5 min, aunque el guardado
@@ -21,7 +21,7 @@
 // recién cargado.
 function invalidatePublicDataCache() {
   try {
-    localStorage.removeItem("sr_public_data_v2:" + currentBusinessId);
+    localStorage.removeItem("sr_public_data_v3:" + currentBusinessId);
   } catch {}
 }
 // returnRow=false evita el .select() posterior al insert — hace falta para

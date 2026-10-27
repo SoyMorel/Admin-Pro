@@ -31,6 +31,18 @@
 # primera página personalizada esté lista para un cliente real, hay que
 # revisar este punto (agregar una regla de redirect específica para ese
 # negocio, o repensar cómo resolver esto en un hosting estático).
+# Las páginas legales viejas (privacidad.html, terminos.html) se unificaron
+# en legales.html: los links que ya circulan llevan a la sección correcta.
+[[redirects]]
+  from = "/privacidad.html"
+  to = "/legales.html#privacidad"
+  status = 301
+
+[[redirects]]
+  from = "/terminos.html"
+  to = "/legales.html#terminos"
+  status = 301
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

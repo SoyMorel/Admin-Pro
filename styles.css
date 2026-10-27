@@ -1745,17 +1745,99 @@ body .flatpickr-time input.flatpickr-minute:focus {
   border-color: var(--gold);
 }
 
-footer {
+/* Pie de página (dinámico, renderFooter() en app.js): 4 columnas —
+   marca y redes, contacto, navegación, legal — y una franja final con el ©.
+   En celular se apilan. Los colores salen de las mismas variables del sitio
+   (--gold toma el color de cada barbería). */
+.site-footer {
   border-top: 1px solid var(--border);
-  padding: 36px 0;
+  padding: 56px 0 0;
   margin-top: 20px;
 }
-.footer-row {
+.footer-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1.2fr 1fr 1fr;
+  gap: 40px 32px;
+  padding-bottom: 40px;
+}
+.footer-logo {
+  display: inline-block;
+  font-family: "Playfair Display", "Playfair Fallback", "Playfair Fallback Android", serif;
+  font-size: 1.35rem;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+.footer-desc {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  margin: 0 0 20px;
+  max-width: 34ch;
+}
+.site-footer .social-links {
+  justify-content: flex-start;
+  margin: 0;
+}
+/* #public-view delante: le gana a la regla general "#public-view h3" (serif
+   de los títulos grandes); acá va la tipografía del texto. */
+#public-view .footer-title {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin: 0 0 16px;
+}
+.footer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+.footer-list a {
+  color: var(--text-dim);
+  transition: color 0.2s ease;
+}
+.footer-list a:hover,
+.footer-list a:focus-visible {
+  color: var(--gold);
+}
+.footer-cta {
+  margin-top: 18px;
+}
+.footer-bottom {
   display: flex;
-  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 8px 20px;
+  padding-top: 20px;
+  padding-bottom: 28px;
+  border-top: 1px solid var(--border);
+  color: var(--text-faint);
+  font-size: 0.78rem;
+}
+.footer-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 860px) {
+  .footer-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .footer-brand-col {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 520px) {
+  .footer-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
 }
 .muted {
   color: var(--text-faint);
