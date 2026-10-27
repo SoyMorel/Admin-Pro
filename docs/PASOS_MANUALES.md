@@ -87,6 +87,44 @@ Si algo se rompe después de una de ellas: cada archivo trae su
 
 ---
 
+## Demo para las vendedoras (negocio-1) — uso diario
+
+El demo es "Studio Reservas" (negocio-1). Las vendedoras entran al panel
+con su propio usuario y pueden tocar todo (turnos, servicios, precios,
+fotos, textos); a la 1 am se vuelve solo a como estaba. Si un cliente
+quiere verlo "limpio" en el momento, el botón **Restaurar demo** (arriba
+en el panel) hace lo mismo al instante.
+
+- **Crear el usuario de las vendedoras** (una sola vez):
+  `npm run demo:user` → muestra usuario y contraseña UNA vez; copiarla y
+  pasársela por un canal privado. No se guarda en ningún lado.
+- **Cambiarle la contraseña** (se perdió, o una vendedora dejó de
+  trabajar): `npm run demo:user -- --reset` → contraseña nueva, la vieja
+  deja de andar.
+- **Cambiar lo que se restaura** (ej. agregaste un servicio al demo y
+  querés que quede fijo): dejá el demo como querés mostrarlo y corré
+  `npm run demo:snapshot`. Desde ahí, la 1 am y el botón vuelven a ESE
+  estado.
+- **Restaurar a mano desde la compu**: `npm run demo:restore`.
+- Qué NO puede hacer el usuario de las vendedoras: crear/borrar usuarios
+  (la pestaña Usuarios no aparece y el servidor lo bloquea), ver plan o
+  vencimiento, ni recuperar la contraseña por mail (su correo no existe a
+  propósito).
+- **Ver si corrió la tarea de la 1 am**: Netlify → Logs → Functions →
+  `demo-nightly` (dice "restaurado" o el error).
+
+### Primera vez (orden)
+
+1. `npm run db:backup`
+2. Aplicar `supabase/migrations/0046_demo.sql` (aditiva).
+3. Dejar el demo como se quiere mostrar y correr `npm run demo:snapshot`.
+4. `npm run demo:user` y guardar la contraseña.
+5. Publicar el código (rama `demo` → main, cuando el operador lo pida).
+6. `SECURITY_CHECK_URL=https://barberia-matriz-lab.netlify.app npm run security-check`
+   → 0 FAIL, 0 PENDIENTE.
+
+---
+
 ## B2 (zona horaria) — orden de publicación
 
 1. ✅ Hecho (21/10/2026): 0036 y 0037 aplicadas. En un proyecto nuevo,

@@ -43,7 +43,7 @@ const describe = (b) =>
 
 const { data: before, error: readError } = await sb
   .from("businesses")
-  .select("id, name, slug, plan, paid_until, status")
+  .select("id, name, slug, plan, paid_until, status, is_demo")
   .eq("slug", slug)
   .maybeSingle();
 if (readError) {
@@ -52,6 +52,11 @@ if (readError) {
 }
 if (!before) {
   console.error(`❌ No existe ningún negocio con slug "${slug}"`);
+  process.exit(1);
+}
+// El demo público (0046) no se cobra: queda vitalicio y nadie le cambia el plan.
+if (before.is_demo) {
+  console.error(`❌ "${slug}" es el negocio DEMO: no se le cambia el plan ni el estado.`);
   process.exit(1);
 }
 

@@ -3496,6 +3496,25 @@ input[type="file"]::file-selector-button {
   background: rgba(229, 72, 77, 0.12);
 }
 
+/* Franja del demo público (0046) — mismo lenguaje que el aviso del plan. */
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 0 20px;
+  padding: 10px 16px;
+  border-left: 3px solid var(--gold);
+  background: var(--gold-soft);
+  border-radius: var(--radius-admin);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.demo-bar.hidden {
+  display: none;
+}
+
 /* Recordatorios de mañana (B5a) — tarjeta arriba de la agenda, mismo
    lenguaje que las kpi-card (borde superior de color = WhatsApp). */
 .reminders-card {

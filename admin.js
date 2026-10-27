@@ -517,10 +517,45 @@ async function renderBillingNotice() {
   el.classList.toggle("is-danger", !!notice?.danger);
   el.classList.toggle("hidden", !notice);
 }
+// Demo público (migración 0046): franja con el botón "Restaurar demo" y
+// sin pestaña Usuarios. La marca la decide la base (my_business_is_demo);
+// el servidor igual bloquea /api/admin/users en el demo.
+async function renderDemoBar() {
+  const bar = document.getElementById("demo-bar");
+  if (!bar) return;
+  const { data, error } = await supabaseClient.rpc("my_business_is_demo");
+  const isDemo = !error && data === true;
+  bar.classList.toggle("hidden", !isDemo);
+  if (isDemo) document.getElementById("tab-usuarios-btn")?.style.setProperty("display", "none");
+}
+async function restoreDemoNow() {
+  if (!confirm("¿Volver el demo a su estado original? Se borran todos los cambios hechos desde la última restauración.")) return;
+  const btn = document.getElementById("demo-restore-btn");
+  btn.disabled = true;
+  try {
+    const response = await adminFetch("/api/demo/restore", { method: "POST" });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      toast(body.error || "No se pudo restaurar el demo");
+      return;
+    }
+    toast("Demo restaurado");
+    const sections = ["dashboard", "turnos", "servicios", "landing", "barberos", "ventas", "stock", "clientes"];
+    await setAdminTab(sections.find((x) => !document.getElementById("tab-" + x).classList.contains("hidden")) || "dashboard");
+  } catch (error) {
+    console.error("Error restaurando demo:", error);
+    toast("No se pudo restaurar el demo");
+  } finally {
+    btn.disabled = false;
+  }
+}
 async function showAdminShell() {
   document.getElementById("admin-login").classList.add("hidden");
   const isAdmin = window.userRole === "admin";
-  if (isAdmin) renderBillingNotice();
+  if (isAdmin) {
+    renderBillingNotice();
+    renderDemoBar();
+  }
   // No depende de que quien llame haya limpiado el estado anterior —
   // siempre deja un solo panel visible, sea cual sea el rol previo.
   document.getElementById("admin-shell").classList.toggle("hidden", !isAdmin);

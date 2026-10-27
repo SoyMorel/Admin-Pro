@@ -3,7 +3,8 @@
 // Verifica el aislamiento entre negocios contra la BASE REAL, con dos
 // negocios descartables (zzz-security-a / zzz-security-b) creados,
 // usados y borrados en cada corrida — nunca toca negocio-1 ni ningún
-// negocio real.
+// negocio real (tampoco el demo: para probar la restauración, B se marca
+// como demo mientras dura la corrida).
 //
 // Cada chequeo reporta PASS, FAIL, o PENDIENTE (para protecciones que
 // dependen de una migración restrictiva que todavía no se aplicó — ver
@@ -19,6 +20,7 @@ import "dotenv/config";
 import pg from "pg";
 import { createClient } from "@supabase/supabase-js";
 import { dateKeyInTz, addDaysToKey } from "./lib/dates.mjs";
+import { takeSnapshot, restoreDemo } from "./lib/demo.mjs";
 
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE || !process.env.SUPABASE_ANON_KEY || !process.env.SUPABASE_DB_URL) {
   console.error("Faltan variables de entorno de Supabase (URL / ANON_KEY / SERVICE_ROLE / DB_URL)");
@@ -67,6 +69,7 @@ async function setupBusiness(slug, name) {
 async function cleanup(bizIds, userIds) {
   for (const id of bizIds) {
     await admin.from("bookings").delete().eq("business_id", id);
+    await admin.from("products").delete().eq("business_id", id);
     await admin.from("team").delete().eq("business_id", id);
     await admin.from("services").delete().eq("business_id", id);
     await admin.from("businesses").delete().eq("id", id);
@@ -236,6 +239,105 @@ async function main() {
           "negocio suspendido no recibe reservas (HTTP)",
           resB.status === 403 && resA.status === 201 ? "PASS" : "FAIL",
           `B suspendido -> ${resB.status} ${resB.body.error || ""}; A al día -> ${resA.status} ${resA.body.error || ""}`,
+        );
+      }
+    }
+
+    // 10-14. Demo público (migración 0046). B se marca como demo SOLO
+    // durante esta prueba (es descartable); negocio-1 nunca se toca acá.
+    const { rows: demoCols } = await pgClient.query(
+      "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'businesses' and column_name = 'is_demo'",
+    );
+    const demoChecks = [
+      "restaurar se niega en un negocio sin marca de demo (base)",
+      "nadie de afuera lee ni cambia la marca de demo",
+      "restaurar devuelve el demo a su foto",
+      "restaurar se niega en un negocio sin marca de demo (HTTP)",
+      "el admin del demo no administra usuarios (HTTP)",
+    ];
+    if (!demoCols.length) {
+      for (const name of demoChecks) report(name, "PENDIENTE", "migración 0046 aún no aplicada");
+    } else {
+      // 10. Aunque lo pida el servidor (service role), la base no restaura
+      // ni fotografía un negocio sin la marca.
+      const { error: restoreAErr } = await admin.rpc("demo_restore", { p_business_id: a.businessId });
+      const { error: snapAErr } = await admin.rpc("demo_save_snapshot", { p_business_id: a.businessId, p_photos: [] });
+      const { count: aServices } = await admin.from("services").select("id", { count: "exact", head: true }).eq("business_id", a.businessId);
+      report(
+        demoChecks[0],
+        restoreAErr?.code === "42501" && snapAErr?.code === "42501" && aServices === 1 ? "PASS" : "FAIL",
+        `restore: ${restoreAErr?.message || "aceptado"}; foto: ${snapAErr?.message || "aceptada"}; servicios de A: ${aServices}`,
+      );
+
+      // 11. Ni anon ni un admin leen la marca de otro negocio, se la ponen a
+      // sí mismos, ni llaman a las funciones de restaurar.
+      await admin.from("businesses").update({ is_demo: true }).eq("id", b.businessId);
+      const problems = [];
+      const { data: anonDemo } = await anon.from("businesses").select("is_demo").eq("id", b.businessId);
+      if (anonDemo?.length) problems.push("anon lee businesses.is_demo");
+      const { data: viewDemo, error: viewDemoErr } = await anon.from("businesses_public_columns").select("is_demo").limit(1);
+      if (!viewDemoErr && viewDemo) problems.push("la vista pública expone is_demo");
+      const { error: selfFlagErr } = await a.client.from("businesses").update({ is_demo: true }).eq("id", a.businessId);
+      const { data: aFlag } = await admin.from("businesses").select("is_demo").eq("id", a.businessId).single();
+      if (!selfFlagErr || aFlag.is_demo) problems.push("el admin de A se marcó como demo");
+      const { error: aRestoreBErr } = await a.client.rpc("demo_restore", { p_business_id: b.businessId });
+      if (!aRestoreBErr) problems.push("el admin de A llamó a demo_restore");
+      const { error: anonRestoreErr } = await anon.rpc("demo_restore", { p_business_id: b.businessId });
+      if (!anonRestoreErr) problems.push("anon llamó a demo_restore");
+      const { data: anonSnap } = await anon.from("demo_snapshots").select("business_id");
+      if (anonSnap?.length) problems.push("anon lee demo_snapshots");
+      const { data: aIsDemo } = await a.client.rpc("my_business_is_demo");
+      const { data: bIsDemo } = await b.client.rpc("my_business_is_demo");
+      if (aIsDemo !== false || bIsDemo !== true) problems.push(`my_business_is_demo A=${aIsDemo} B=${bIsDemo}`);
+      report(demoChecks[1], problems.length ? "FAIL" : "PASS", problems.join("; "));
+
+      // 12. Foto de B, después "una vendedora" borra y agrega cosas, y
+      // restaurar lo deja exactamente como estaba.
+      await takeSnapshot(admin, b.businessId);
+      await admin.from("bookings").delete().eq("id", b.bookingId);
+      await admin.from("products").delete().eq("id", b.productId);
+      await admin.from("services").insert({ business_id: b.businessId, title: "Inventado", price: 1, duration: 15, category: "General" });
+      await admin.from("businesses").update({ hero_title: "Cambiado por la vendedora" }).eq("id", b.businessId);
+      await restoreDemo(admin, b.businessId);
+      const [{ data: bBooking }, { data: bProduct }, { data: bServices }, { data: bBiz }] = await Promise.all([
+        admin.from("bookings").select("id").eq("id", b.bookingId).maybeSingle(),
+        admin.from("products").select("id").eq("id", b.productId).maybeSingle(),
+        admin.from("services").select("title").eq("business_id", b.businessId),
+        admin.from("businesses").select("hero_title, is_demo").eq("id", b.businessId).single(),
+      ]);
+      const restoredOk = bBooking && bProduct && bServices.length === 1 && bBiz.hero_title !== "Cambiado por la vendedora" && bBiz.is_demo;
+      report(
+        demoChecks[2],
+        restoredOk ? "PASS" : "FAIL",
+        `turno ${bBooking ? "vuelto" : "FALTA"}, producto ${bProduct ? "vuelto" : "FALTA"}, servicios ${bServices.length}, título "${bBiz.hero_title}"`,
+      );
+
+      // 13-14. De punta a punta contra el sitio publicado.
+      const siteUrl = process.env.SECURITY_CHECK_URL?.replace(/\/$/, "");
+      if (!siteUrl) {
+        for (const name of demoChecks.slice(3)) report(name, "PENDIENTE", "definí SECURITY_CHECK_URL para probarlo contra el sitio publicado");
+      } else {
+        const call = async (biz, method, path) => {
+          const token = (await biz.client.auth.getSession()).data.session.access_token;
+          const r = await fetch(`${siteUrl}${path}`, {
+            method,
+            headers: { Authorization: `Bearer ${token}`, Origin: siteUrl, "Content-Type": "application/json" },
+          });
+          return { status: r.status, body: await r.json().catch(() => ({})) };
+        };
+        const restoreA = await call(a, "POST", "/api/demo/restore");
+        const usersB = await call(b, "GET", "/api/admin/users");
+        const usersA = await call(a, "GET", "/api/admin/users");
+        const notDeployed = restoreA.status === 404;
+        report(
+          demoChecks[3],
+          notDeployed ? "PENDIENTE" : restoreA.status === 403 ? "PASS" : "FAIL",
+          notDeployed ? "el sitio publicado todavía no tiene /api/demo/restore" : `A (sin marca) -> ${restoreA.status} ${restoreA.body.error || ""}`,
+        );
+        report(
+          demoChecks[4],
+          notDeployed ? "PENDIENTE" : usersB.status === 403 && usersA.status === 200 ? "PASS" : "FAIL",
+          notDeployed ? "el sitio publicado todavía no tiene el bloqueo del demo" : `demo -> ${usersB.status}; negocio normal -> ${usersA.status}`,
         );
       }
     }

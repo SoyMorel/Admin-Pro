@@ -897,3 +897,34 @@ más lento, justo lo contrario de lo que se buscaba.
 - **Cuando llegue el primer cliente**: reemplazar los textos de ejemplo de
   legales.html (o hacer una versión por cliente) y que los revise un
   abogado (ver C1).
+
+## Demo público para las vendedoras (26/10/2026)
+
+- **Qué negocio**: negocio-1 ("Studio Reservas"), decisión del operador.
+  Marca `businesses.is_demo` (0046), protegida por la misma guardia que el
+  plan: solo el operador (service role) la cambia.
+- **La foto vive en la base** (tabla `demo_snapshots`, sin acceso para
+  anon/authenticated), no en el repo: así los datos del demo no quedan en
+  el historial de git. Las imágenes se copian a `photos/demo-snapshot/`
+  en Storage.
+- **Restaurar = una transacción en la base** (`demo_restore`): borra y
+  recarga las 13 tablas del negocio y sus datos públicos; si algo falla no
+  cambia nada. Se niega sin `is_demo`. Nunca toca usuarios, perfiles,
+  plan, estado, slug ni dominio. Después se reponen las fotos que falten y
+  se borran las subidas después (solo dentro de la carpeta del negocio).
+- **Cuándo**: todas las noches a la 1 am (Netlify Scheduled Function
+  `demo-nightly`, "0 4 * * *" en UTC) y con el botón del panel
+  (`POST /api/demo/restore`: admin del propio demo, máximo 5 cada 15
+  minutos, fail-closed).
+- **Usuario de las vendedoras**: un admin del demo con correo inexistente
+  (`.invalid`) y contraseña generada que se muestra una sola vez
+  (`npm run demo:user`, `--reset` para cambiarla). En el demo:
+  `/api/admin/users` responde 403, la pestaña Usuarios no aparece y
+  `my_business_billing()` no devuelve nada (sin aviso de plan).
+- **Límite conocido**: cambiar la contraseña o el correo de la propia
+  cuenta lo maneja Supabase Auth directo (no pasa por el servidor). El
+  panel no ofrece esas opciones y la recuperación por mail no llega a
+  nadie; si alguien lo hiciera a mano desde la consola, `npm run demo:user
+  -- --reset` recupera la cuenta.
+- **Pospuesto** (pedido del operador): cartel de "demo" en el sitio
+  público y `noindex` para buscadores.

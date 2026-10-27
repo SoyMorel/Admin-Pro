@@ -37,6 +37,13 @@ const cleanDomain = domain.trim().toLowerCase().replace(/^https?:\/\//, "").repl
 
 const supabaseAdmin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE);
 
+// El demo público (0046) no se toca desde acá: no lleva dominio de cliente.
+const { data: target } = await supabaseAdmin.from("businesses").select("is_demo").eq("slug", slug).maybeSingle();
+if (target?.is_demo) {
+  console.error(`❌ "${slug}" es el negocio DEMO: no se le conecta un dominio con este comando.`);
+  process.exit(1);
+}
+
 const { data: business, error } = await supabaseAdmin
   .from("businesses")
   .update({ custom_domain: cleanDomain })

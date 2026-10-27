@@ -46,10 +46,22 @@ completamente aislados entre sí.
   etc.) tienen una columna `business_id` — cada negocio solo ve y toca
   sus propias filas, garantizado por políticas RLS, no solo por la
   pantalla.
-- El negocio original (el que ya existía antes de esta migración) quedó
-  como `slug = 'negocio-1'` — es el único negocio con datos reales de
-  producción. **Cualquier prueba contra la base real tiene que evitar
-  tocarlo, o restaurar el valor original si hace falta escribir algo.**
+- El negocio original quedó como `slug = 'negocio-1'` ("Studio
+  Reservas"). **Desde el 26/10/2026 es el DEMO PÚBLICO** que muestran las
+  vendedoras (`businesses.is_demo = true`, migración 0046): datos
+  ficticios, se vuelve solo a su "foto" todas las noches a la 1 am y con
+  el botón "Restaurar demo" del panel. Reglas:
+  - **Las pruebas NUNCA usan negocio-1**: siempre negocios descartables
+    con prefijo `zzz-`, borrados al final.
+  - Solo dos comandos lo modifican a propósito: `npm run demo:snapshot`
+    (guarda el estado actual como la foto a restaurar) y
+    `npm run demo:restore` (vuelve a la foto). Cualquier otro script que
+    cambie datos de un negocio tiene que negarse si `is_demo = true`
+    (ya lo hacen `set-plan` y `add-domain`).
+  - La restauración la hace la base en una sola transacción y se niega
+    si el negocio no tiene la marca: nunca puede borrar un negocio real.
+  - Usuarios: nunca se tocan al restaurar. El de las vendedoras se crea
+    con `npm run demo:user` (ver docs/PASOS_MANUALES.md).
 - **Alta de negocio nuevo**: existe un formulario de autoregistro
   (`POST /api/businesses`) que crea el negocio + la cuenta + el
   administrador en un solo paso. **Está escondido a propósito** (el botón

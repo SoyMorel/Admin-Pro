@@ -625,6 +625,11 @@
         <main class="admin-main">
           <!-- Aviso de vencimiento del plan (B1) — lo llena renderBillingNotice() (app.js). -->
           <div class="billing-notice hidden" id="billing-notice" role="status"></div>
+          <!-- Solo en el negocio demo (is_demo, migración 0046) — lo muestra renderDemoBar() (admin.js). -->
+          <div class="demo-bar hidden" id="demo-bar" role="status">
+            <span>Estás en el <b>demo</b>: los cambios se borran solos todas las noches a la 1 am.</span>
+            <button class="btn btn-gold btn-sm" id="demo-restore-btn" data-click="restoreDemoNow">Restaurar demo</button>
+          </div>
           <!-- Loader chico que tapa el contenido solo al entrar al panel
                (mientras carga el Dashboard por primera vez) — showAdminShell()
                (app.js) lo saca apenas los datos están listos. -->

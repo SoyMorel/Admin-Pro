@@ -8,6 +8,7 @@ import helmet from "helmet";
 import { createClient } from "@supabase/supabase-js";
 import { createBusiness, isEmailAlreadyRegisteredError } from "./scripts/lib/provisioning.mjs";
 import { buildAllowedOriginsSet, isOriginAllowed } from "./scripts/lib/origin-allowlist.mjs";
+import { restoreDemo } from "./scripts/lib/demo.mjs";
 import { dateKeyInTz, timeInTz, addDaysToKey } from "./scripts/lib/dates.mjs";
 
 // __dirname solo se usa para servir archivos estáticos en modo servidor
@@ -304,7 +305,7 @@ app.post("/api/businesses", requireProvisionToken, sameOrigin, businessSignupRat
 // cargaba). GET no es un blanco de CSRF (no cambia nada), y el chequeo
 // real sigue siendo el token — verifySupabaseToken ya exige un Bearer
 // válido antes de llegar acá.
-app.get("/api/admin/users", verifySupabaseToken, requireAdmin, async (req, res) => {
+app.get("/api/admin/users", verifySupabaseToken, requireAdmin, denyOnDemo, async (req, res) => {
   try {
     const { data: profiles, error: profilesError } = await supabaseAdmin
       .from("profiles")
@@ -322,7 +323,7 @@ app.get("/api/admin/users", verifySupabaseToken, requireAdmin, async (req, res) 
 });
 
 // POST /api/admin/users - Crear nuevo usuario
-app.post("/api/admin/users", sameOrigin, verifySupabaseToken, requireAdmin, async (req, res) => {
+app.post("/api/admin/users", sameOrigin, verifySupabaseToken, requireAdmin, denyOnDemo, async (req, res) => {
   const { email, role, professionalName } = req.body;
 
   if (!email || !role) {
@@ -376,7 +377,7 @@ app.post("/api/admin/users", sameOrigin, verifySupabaseToken, requireAdmin, asyn
 });
 
 // PATCH /api/admin/users/:userId - Cambiar role de un usuario
-app.patch("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireAdmin, async (req, res) => {
+app.patch("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireAdmin, denyOnDemo, async (req, res) => {
   const { userId } = req.params;
   const { role } = req.body;
 
@@ -423,7 +424,7 @@ app.patch("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireAd
 });
 
 // DELETE /api/admin/users/:userId - Eliminar un usuario
-app.delete("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireAdmin, async (req, res) => {
+app.delete("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireAdmin, denyOnDemo, async (req, res) => {
   const { userId } = req.params;
 
   try {
@@ -456,6 +457,54 @@ app.delete("/api/admin/users/:userId", sameOrigin, verifySupabaseToken, requireA
   } catch (error) {
     console.error("Error eliminando usuario:", error);
     res.status(500).json({ error: "Error eliminando usuario" });
+  }
+});
+
+// ============================================================
+// DEMO PÚBLICO (negocio con is_demo = true, migración 0046)
+// ============================================================
+
+// ¿El negocio del admin es el demo? Se lee siempre de la base (nunca de
+// lo que mande el navegador).
+async function isDemoBusiness(businessId) {
+  const { data, error } = await supabaseAdmin.from("businesses").select("is_demo").eq("id", businessId).maybeSingle();
+  if (error) throw error;
+  return Boolean(data?.is_demo);
+}
+
+// En el demo nadie crea, cambia ni borra usuarios (el usuario de las
+// vendedoras es admin, pero no puede tocar las cuentas). Fail-closed: si
+// no se puede verificar, no se deja pasar.
+async function denyOnDemo(req, res, next) {
+  try {
+    if (await isDemoBusiness(req.businessId)) {
+      return res.status(403).json({ error: "En el demo no se pueden administrar usuarios" });
+    }
+    next();
+  } catch (error) {
+    console.error("Error verificando negocio demo:", error.message);
+    res.status(500).json({ error: "No se pudo verificar el negocio" });
+  }
+}
+
+// POST /api/demo/restore - Botón "Restaurar demo" del panel. Solo un
+// admin del propio negocio demo; la base vuelve a negarse si el negocio
+// no tiene la marca (demo_restore). Límite: 5 cada 15 minutos por
+// negocio, fail-closed (restaurar borra y recarga todo el negocio).
+app.post("/api/demo/restore", sameOrigin, verifySupabaseToken, requireAdmin, async (req, res) => {
+  try {
+    if (!(await isDemoBusiness(req.businessId))) {
+      return res.status(403).json({ error: "Solo el negocio demo se puede restaurar" });
+    }
+    const allowed = await checkRateLimit(`demo-restore:${req.businessId}`, 5, 15 * 60);
+    if (allowed !== true) {
+      return res.status(429).json({ error: "Demasiadas restauraciones seguidas, esperá unos minutos" });
+    }
+    const result = await restoreDemo(supabaseAdmin, req.businessId);
+    res.json({ message: "Demo restaurado", ...result });
+  } catch (error) {
+    console.error("Error restaurando demo:", error.message);
+    res.status(500).json({ error: "No se pudo restaurar el demo" });
   }
 });
 

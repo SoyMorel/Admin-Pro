@@ -19,7 +19,10 @@
     "add-domain": "node scripts/add-domain.mjs",
     "set-theme": "node scripts/set-theme.mjs",
     "security-check": "node scripts/security-check.mjs",
-    "set-plan": "node scripts/set-plan.mjs"
+    "set-plan": "node scripts/set-plan.mjs",
+    "demo:snapshot": "node scripts/demo-snapshot.mjs",
+    "demo:restore": "node scripts/demo-restore.mjs",
+    "demo:user": "node scripts/demo-user.mjs"
   },
   "engines": {
     "node": ">=20"
