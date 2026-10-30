@@ -928,3 +928,13 @@ más lento, justo lo contrario de lo que se buscaba.
   -- --reset` recupera la cuenta.
 - **Pospuesto** (pedido del operador): cartel de "demo" en el sitio
   público y `noindex` para buscadores.
+- **WhatsApp en el demo** (30/10/2026, pedido del operador): en el demo
+  ningún botón de WhatsApp abre el chat; se abre una ventana con el
+  mensaje tal como le llegaría al negocio (sitio público) o al cliente
+  (panel). Todo pasa por `openWhatsApp()` y `showDemoWhatsApp()` en
+  app.js. Sitio público: se reconoce el demo por el slug `negocio-1`
+  (constante `DEMO_PUBLIC_SLUG`), porque la base no expone `is_demo` a
+  nadie de afuera y eso no se cambia. Panel: lo decide
+  `my_business_is_demo()`; al entrar al panel siempre se apaga primero,
+  así un negocio real que entra desde la dirección del demo nunca queda
+  con la vista previa. Para cualquier otro negocio no cambia nada.

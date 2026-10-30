@@ -594,6 +594,77 @@ const sanitizePhoneForWhatsApp = (raw) => {
   if (digits.startsWith("0")) digits = digits.slice(1);
   return "549" + digits;
 };
+
+/* ---------- Demo público: vista previa del mensaje de WhatsApp ----------
+   En el negocio demo ningún botón abre WhatsApp: se abre una ventana con
+   el chat de ejemplo, el mensaje tal como le llegaría al negocio (o al
+   cliente, desde el panel). No se manda nada. En cualquier otro negocio
+   todo sigue igual (demoWhatsApp queda en null).
+   - Sitio público: la base no le dice a nadie de afuera si un negocio es
+     demo (0046), así que se reconoce por su slug, que es fijo.
+   - Panel: lo decide la base con my_business_is_demo (renderDemoBar). */
+const DEMO_PUBLIC_SLUG = "negocio-1";
+let demoWhatsApp = null; // { to: a quién le llega, toClient } solo en el demo
+// toClient: los mensajes son para el cliente (panel), no para el negocio.
+function setDemoWhatsApp(to, toClient = false) {
+  demoWhatsApp = to ? { to, toClient } : null;
+}
+// Todos los botones de WhatsApp que se abren desde el código pasan por acá.
+// to: a quién le llega (desde el panel, el nombre del cliente).
+function openWhatsApp(url, to) {
+  if (demoWhatsApp) return showDemoWhatsApp(url, to);
+  window.open(url, "_blank");
+}
+function showDemoWhatsApp(url, to) {
+  let text = "";
+  try {
+    text = new URL(url).searchParams.get("text") || "";
+  } catch {
+    // Link raro: se muestra el mensaje genérico
+  }
+  const name = to || demoWhatsApp.to;
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+  const hour = new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  // Como en WhatsApp: *texto* se ve en negrita.
+  const body = escapeHtml(text || "Hola! (acá va lo que escribe la persona)").replace(/\*([^*\n]+)\*/g, "<strong>$1</strong>");
+  const toClient = !!to || demoWhatsApp.toClient;
+  let dialog = document.getElementById("demo-wa");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "demo-wa";
+    dialog.className = "demo-wa";
+    dialog.setAttribute("aria-labelledby", "demo-wa-title");
+    // Tocar afuera de la ventana también la cierra.
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+    document.body.appendChild(dialog);
+  }
+  dialog.innerHTML = `
+    <p class="demo-wa-kicker">Demo · así funciona</p>
+    <h2 class="demo-wa-title" id="demo-wa-title">${toClient ? "Así le llega el mensaje al cliente" : "Así le llega el mensaje a " + escapeHtml(name)}</h2>
+    <div class="demo-wa-chat">
+      <div class="demo-wa-bar"><span class="demo-wa-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
+        <span><span class="demo-wa-name">${escapeHtml(name)}</span><span class="demo-wa-status">WhatsApp</span></span></div>
+      <div class="demo-wa-body"><p class="demo-wa-bubble" data-demo-text>${body}<span class="demo-wa-meta">${hour} ✓✓</span></p></div>
+    </div>
+    <p class="demo-wa-note">${toClient ? "En el sistema real, este botón abre WhatsApp con el mensaje para el cliente ya escrito." : "En el sistema real, este botón abre WhatsApp con el mensaje ya escrito: el cliente solo toca enviar."} En la demo no se manda nada.</p>
+    <form method="dialog"><button class="demo-wa-ok">Entendido</button></form>`;
+  if (!dialog.open) dialog.showModal();
+}
+// Los links de WhatsApp que están en la página (pie, barra de datos,
+// productos, botón flotante): en el demo muestran la ventana.
+document.addEventListener(
+  "click",
+  (e) => {
+    if (!demoWhatsApp) return;
+    const link = e.target instanceof Element ? e.target.closest('a[href^="https://wa.me/"]') : null;
+    if (!link) return;
+    e.preventDefault();
+    showDemoWhatsApp(link.href);
+  },
+  true,
+);
 function toast(msg) {
   const el = document.getElementById("toast");
   el.textContent = msg;
@@ -823,6 +894,9 @@ async function renderPublic() {
     window.location.replace("/mantenimiento/#" + encodeURIComponent(cfg.name || ""));
     return;
   }
+  // Demo: los botones de WhatsApp muestran el mensaje en vez de abrirlo. Con
+  // el panel abierto no se toca (ahí lo decide renderDemoBar, en admin.js).
+  if (!inAdmin) setDemoWhatsApp(cfg.slug === DEMO_PUBLIC_SLUG ? cfg.name || "el negocio" : null);
   applyBusinessTheme(cfg);
   renderNavBrand(cfg);
   applyBusinessMeta(cfg);
@@ -1339,7 +1413,7 @@ async function confirmBooking() {
     return;
   }
   const msg = `Hola! Quiero confirmar mi turno%0A%0A*Servicio:* ${bookingDraft.serviceTitle}%0A*Fecha:* ${fmtDate(bookingDraft.date)}%0A*Hora:* ${bookingDraft.time}%0A*Nombre:* ${name}`;
-  window.open(`https://wa.me/${sanitizePhoneForWhatsApp((await getConfig()).whatsapp)}?text=${msg}`, "_blank");
+  openWhatsApp(`https://wa.me/${sanitizePhoneForWhatsApp((await getConfig()).whatsapp)}?text=${msg}`);
   ["step-1", "step-2", "step-3"].forEach((x) =>
     document.getElementById(x).classList.add("hidden"),
   );

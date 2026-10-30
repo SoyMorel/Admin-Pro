@@ -526,6 +526,8 @@ async function renderDemoBar() {
   const { data, error } = await supabaseClient.rpc("my_business_is_demo");
   const isDemo = !error && data === true;
   bar.classList.toggle("hidden", !isDemo);
+  // En el demo, los botones de WhatsApp del panel muestran el mensaje (app.js).
+  setDemoWhatsApp(isDemo ? "Cliente" : null, true);
   if (isDemo) document.getElementById("tab-usuarios-btn")?.style.setProperty("display", "none");
 }
 async function restoreDemoNow() {
@@ -552,6 +554,10 @@ async function restoreDemoNow() {
 async function showAdminShell() {
   document.getElementById("admin-login").classList.add("hidden");
   const isAdmin = window.userRole === "admin";
+  // El panel arranca siempre con WhatsApp normal; si es el demo, lo vuelve a
+  // activar renderDemoBar (así un negocio real que entró desde la dirección
+  // del demo nunca queda con la vista previa).
+  setDemoWhatsApp(null);
   if (isAdmin) {
     renderBillingNotice();
     renderDemoBar();
@@ -1195,7 +1201,7 @@ async function sendReminder(id) {
   }
   const when = b.date === addDaysToKey(todayKey(), 1) ? `mañana (${fmtDate(b.date)})` : `el ${fmtDate(b.date)}`;
   const msg = `Hola ${b.clientName}! 👋 Te recordamos tu turno de *${b.serviceTitle}* ${when} a las ${b.time}hs. ¡Te esperamos!`;
-  window.open(`https://wa.me/${sanitizePhoneForWhatsApp(b.clientPhone)}?text=${encodeURIComponent(msg)}`, "_blank");
+  openWhatsApp(`https://wa.me/${sanitizePhoneForWhatsApp(b.clientPhone)}?text=${encodeURIComponent(msg)}`, b.clientName || "Cliente");
   // Queda registrado que ya se le recordó (B5a): sale de "Recordatorios de
   // mañana". Después de abrir WhatsApp, no antes, para que el navegador no
   // bloquee la ventana nueva por no venir directo del click.
@@ -1244,7 +1250,7 @@ async function sendConfirmation(id, btnEl) {
     setTimeout(() => btnEl.classList.remove("sent"), 1800);
   }
   const msg = `Hola ${b.clientName}, te envío mensaje para confirmar la reserva de hoy ${fmtDate(b.date)} a las ${b.time}hs, ¿Confirmamos?`;
-  window.open(`https://wa.me/${sanitizePhoneForWhatsApp(b.clientPhone)}?text=${encodeURIComponent(msg)}`, "_blank");
+  openWhatsApp(`https://wa.me/${sanitizePhoneForWhatsApp(b.clientPhone)}?text=${encodeURIComponent(msg)}`, b.clientName || "Cliente");
 }
 
 /* ---------- Walk-ins (cliente en puerta) ---------- */
