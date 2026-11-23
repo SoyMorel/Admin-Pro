@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Catalogo Pro posts Matriz Lab</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+*{box-sizing:border-box;margin:0;font-variant-numeric:lining-nums}
+body{background:#000;font-family:var(--ml-f-body);color:var(--ml-text)}
+.post{position:relative;width:1080px;height:1350px;overflow:hidden;margin-bottom:20px}
+.in{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;padding:70px 80px 0}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:46px}
+.top img{height:78px}
+.eyebrow{font-size:24px;color:var(--ml-lavender)}
+.pain{font-family:var(--ml-f-title);font-weight:700;font-size:96px;line-height:1.02;letter-spacing:-.01em;text-transform:uppercase}
+.pain em{font-style:normal}
+.visual{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+.fix{position:relative;margin:0 -80px;padding:44px 80px 40px;background:linear-gradient(180deg,#0b1736ee,#070f28f5);border-top:1px solid var(--ml-line)}
+.fix::before{content:"";position:absolute;left:0;right:0;top:-2px;height:3px;background:linear-gradient(90deg,transparent,var(--ml-violet) 20%,var(--ml-lavender) 50%,var(--ml-node) 80%,transparent)}
+.fix .k{font-size:22px;color:var(--ml-node)}
+.fix .s{font-size:42px;line-height:1.3;font-weight:500;margin-top:14px;color:var(--ml-text)}
+.fix .s b{font-weight:700;color:var(--ml-lavender)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:30px}
+.cta{background:linear-gradient(100deg,var(--ml-violet),var(--ml-violet-2));color:#fff;border-radius:999px;padding:18px 36px;font-size:30px;font-weight:600;box-shadow:0 10px 30px #746dd955}
+.cta b{font-family:var(--ml-f-title);font-weight:700;letter-spacing:.06em;font-size:34px}
+.foot img{height:30px;opacity:.95}
+/* piezas */
+.bub{background:var(--ml-panel-2);border:1px solid var(--ml-line);border-radius:28px 28px 28px 8px;padding:20px 30px;font-size:38px;display:inline-block;margin:8px 10px 8px 0}
+.wrap{display:flex;flex-wrap:wrap;align-items:flex-start}
+.note{background:var(--ml-lavender-pale);color:#1b1a4a;font-size:36px;font-weight:600;padding:24px 28px;width:400px;box-shadow:0 16px 34px #0009;position:absolute;border-top:10px solid var(--ml-violet)}
+.card{background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:26px;padding:28px 34px}
+.row{display:flex;justify-content:space-between;font-size:36px;padding:16px 0;border-top:1px solid var(--ml-line)}
+.row:first-child{border-top:0}
+.bad{color:var(--ml-danger);font-weight:700}
+.search{background:#fff;color:#111;border-radius:999px;padding:24px 38px;font-size:38px;display:flex;gap:20px;align-items:center}
+.search .g{font-weight:800;color:#4285F4}
+.res{background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:22px;padding:20px 30px;margin-top:14px}
+.res .n{font-size:36px;font-weight:600;color:#9cc3ff}.res .d{font-size:26px;color:var(--ml-dim);margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid div{aspect-ratio:1;border-radius:12px;background:var(--ml-panel);border:1px solid var(--ml-line);display:flex;align-items:center;justify-content:center;font-family:var(--ml-f-title);font-size:34px;color:var(--ml-faint)}
+.wave{display:flex;gap:6px;align-items:center;height:60px}
+.wave i{display:block;width:8px;border-radius:4px;background:var(--ml-lavender)}
+.audio{background:var(--ml-panel-2);border:1px solid var(--ml-line);border-radius:30px;padding:18px 28px;display:flex;gap:20px;align-items:center;font-size:28px;color:var(--ml-dim);width:560px}
+.audio .p{width:54px;height:54px;border-radius:50%;background:var(--ml-violet);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px}
+.shot{width:150px;height:190px;border-radius:16px;background:linear-gradient(160deg,#1d2a5a,#0b1736);border:1px solid var(--ml-line);position:relative;flex:none}
+.shot::after{content:"captura";position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:22px;color:var(--ml-faint)}
+.clock{font-family:var(--ml-f-title);font-weight:700;font-size:170px;line-height:1;color:#2a3a72}
+.faq{background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:22px;padding:20px 30px;font-size:34px;margin-top:26px;display:flex;justify-content:space-between}
+.faq b{color:var(--ml-node)}
+.glow{position:absolute;width:700px;height:700px;border-radius:50%;background:radial-gradient(circle,#746dd933,transparent 65%);pointer-events:none}
+
+.visual{gap:26px}
+.wrap{gap:18px 16px}
+.bub{margin:0}
+.res{margin-top:0}
+.faq{margin-top:8px}
+.fix .s{line-height:1.42}
+
+.top{margin-bottom:56px}
+.pain{font-size:80px;line-height:1.08}
+.visual{padding:50px 0 56px}
+.fix{padding:46px 80px 44px}
+.fix .s{font-size:38px;margin-top:16px}
+.foot{margin-top:34px}
+.bub{font-size:34px;padding:18px 28px}
+.note{font-size:32px;width:360px;padding:20px 24px}
+</style></head>
+<body>
+<template id="chrome-top"><div class="top"><img src="logo-ml.png" alt="ML"><span class="eyebrow ml-label">{{eyebrow}}</span></div></template>
+
+<section class="post ml-bg" id="p01"><div class="ml-net" data-net="11"></div><div class="glow" style="right:-250px;top:-200px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Escribiste el mismo <em class="ml-grad">precio</em> todo el día.</div>
+  <div class="visual"><div class="wrap">
+    <span class="bub">¿Precio?</span><span class="bub">¿Cuánto sale?</span><span class="bub">¿Precio la negra?</span>
+    <span class="bub">precio 🙏</span><span class="bub">¿Cuánto está?</span>
+  </div></div>
+  <div class="fix"><div class="k ml-label">Con tu tienda</div>
+    <div class="s">El precio está <b>a la vista</b> y se ajusta solo según la prenda, la versión y el talle.</div>
+    <div class="foot"><span class="cta">Comentá <b>TIENDA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<section class="post ml-bg" id="p02"><div class="ml-net" data-net="22"></div><div class="glow" style="left:-250px;top:200px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Tu sistema de pedidos es <em class="ml-grad">tu memoria</em>.</div>
+  <div class="visual"><div style="position:relative;height:440px">
+    <div class="note" style="left:0;top:20px;transform:rotate(-5deg)">¿Juli pagó? ¿o era Mati?</div>
+    <div class="note" style="left:500px;top:60px;transform:rotate(4deg)">Buzo M negro → ¿quién?</div>
+    <div class="note" style="left:200px;top:230px;transform:rotate(-2deg)"><s>Remera L x2</s> ¿era XL?</div>
+  </div></div>
+  <div class="fix"><div class="k ml-label">Con tu tienda</div>
+    <div class="s">Cada pedido te llega <b>completo por WhatsApp</b>: quién es, qué pidió, talle, color y total.</div>
+    <div class="foot"><span class="cta">Comentá <b>TIENDA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<section class="post ml-bg" id="p03"><div class="ml-net" data-net="33"></div><div class="glow" style="right:-200px;top:300px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">Lo que piensa tu cliente</span></div>
+  <div class="pain">"¿Será confiable? <em class="ml-grad">Solo tienen Instagram</em>."</div>
+  <div class="visual">
+    <div class="bub" style="align-self:flex-start">¿Tienen página? Nunca les compré 😅</div>
+    <div class="bub" style="align-self:flex-start">Lo pienso y te aviso…</div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu tienda</div>
+    <div class="s">Tu propio link, tu historia en <b>"Nosotros"</b> y <b>preguntas frecuentes</b>. Confianza antes del primer mensaje.</div>
+    <div class="foot"><span class="cta">Comentá <b>TIENDA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<section class="post ml-bg" id="p04"><div class="ml-net" data-net="44"></div><div class="glow" style="right:-260px;top:0"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Tu catálogo está <em class="ml-grad">enterrado</em> en el feed.</div>
+  <div class="visual">
+    <div class="grid" style="width:340px"><div>?</div><div>?</div><div>?</div><div>?</div><div>?</div><div>?</div><div>?</div><div>?</div><div>?</div></div>
+    <div class="bub" style="align-self:flex-start">¿La remera que subiste en marzo sigue?</div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu tienda</div>
+    <div class="s"><b>Colecciones ordenadas</b> y <b>filtros por prenda</b>: encuentran lo que buscan en segundos, sin preguntarte.</div>
+    <div class="foot"><span class="cta">Comentá <b>TIENDA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<section class="post ml-bg" id="p05"><div class="ml-net" data-net="55"></div><div class="glow" style="left:-260px;top:-100px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Cobraste mal un talle. <em class="ml-grad">Otra vez.</em></div>
+  <div class="visual"><div class="card" style="width:880px">
+    <div class="row"><span>Remera clásica · S a XL</span><span>$18.900</span></div>
+    <div class="row"><span>Remera clásica · XXL</span><span>$20.900</span></div>
+    <div class="row"><span>Remera premium · S a XL</span><span>$24.900</span></div>
+    <div class="row"><span>Le cobraste a Sofi (XXL)</span><span class="bad">$18.900 ✗</span></div>
+  </div></div>
+  <div class="fix"><div class="k ml-label">Con tu tienda</div>
+    <div class="s">Cada versión y cada talle con <b>su precio</b>. La tienda calcula sola: <b>vos no te equivocás</b>.</div>
+    <div class="foot"><span class="cta">Comentá <b>TIENDA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<section class="post ml-bg" id="p06"><div class="ml-net" data-net="66"></div><div class="glow" style="right:-240px;top:380px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Personalizados: <em class="ml-grad">audios, capturas</em> y "algo así".</div>
+  <div class="visual">
+    <div class="audio"><span class="p">▶</span><span class="wave"><i style="height:20px"></i><i style="height:44px"></i><i style="height:30px"></i><i style="height:56px"></i><i style="height:24px"></i><i style="height:48px"></i><i style="height:18px"></i><i style="height:40px"></i><i style="height:28px"></i><i style="height:52px"></i><i style="height:22px"></i><i style="height:36px"></i></span>2:47</div>
+    <div style="display:flex;gap:20px;align-items:flex-start"><span class="shot"></span><span class="bub" style="margin:0">quiero esta pero con mi logo atrás, algo así</span></div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu tienda</div>
+    <div class="s">Tu cliente <b>arma su diseño en la tienda</b> y lo suma al carrito. Te llega claro, sin adivinar.</div>
+    <div class="foot"><span class="cta">Comentá <b>TIENDA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<section class="post ml-bg" id="p07"><div class="ml-net" data-net="77"></div><div class="glow" style="left:-200px;top:300px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Tu marca <em class="ml-grad">deja de vender</em> cuando vos te dormís.</div>
+  <div class="visual" style="align-items:flex-start">
+    <div class="clock">02:14</div>
+    <div class="bub">¡Hola! ¿Está disponible el buzo gris?</div>
+    <div style="font-size:28px;color:var(--ml-faint);margin-top:8px">Sin respuesta · el cliente se fue</div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu tienda</div>
+    <div class="s">Tus clientes arman su pedido <b>a cualquier hora</b>. A la mañana te espera en WhatsApp, listo para confirmar.</div>
+    <div class="foot"><span class="cta">Comentá <b>TIENDA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<section class="post ml-bg" id="p08"><div class="ml-net" data-net="88"></div><div class="glow" style="right:-250px;top:200px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Fuera de Instagram, <em class="ml-grad">no existís</em>.</div>
+  <div class="visual">
+    <div class="search"><span class="g">G</span>remeras estampadas cerca</div>
+    <div class="res"><div class="n">Otra marca · Tienda online</div><div class="d">Envíos · Ver colecciones</div></div>
+    <div class="res"><div class="n">Otra marca más</div><div class="d">Diseños propios · Comprar</div></div>
+    <div style="font-size:32px;color:var(--ml-danger);font-weight:700">Tu marca: —</div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu tienda</div>
+    <div class="s">Preparada para <b>aparecer en Google</b> y con <b>tu propio link</b>, que se ve con foto y título cuando lo compartís.</div>
+    <div class="foot"><span class="cta">Comentá <b>TIENDA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<section class="post ml-bg" id="p09"><div class="ml-net" data-net="99"></div><div class="glow" style="left:-260px;top:100px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Respondés lo mismo que ayer. <em class="ml-grad">Y que antes de ayer.</em></div>
+  <div class="visual">
+    <div class="wrap"><span class="bub">¿Hacen envíos?</span><span class="bub">¿Tienen cambio?</span><span class="bub">¿Cuánto tarda?</span><span class="bub">¿Cómo pago?</span></div>
+    <div class="faq"><span>🔍 envios</span><b>3 respuestas</b></div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu tienda</div>
+    <div class="s"><b>Preguntas frecuentes con buscador</b>: tu cliente encuentra la respuesta solo, sin escribirte.</div>
+    <div class="foot"><span class="cta">Comentá <b>TIENDA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<section class="post ml-bg" id="p10"><div class="ml-net" data-net="101"></div><div class="glow" style="right:-220px;top:-120px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">La verdad</span></div>
+  <div class="pain">Tu ropa es única. <em class="ml-grad">Tu forma de venderla</em>, igual a la de todos.</div>
+  <div class="visual">
+    <div style="background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:26px;overflow:hidden;width:920px">
+      <div style="background:var(--ml-panel-2);padding:16px 26px;font-size:26px;color:var(--ml-dim)">🔒 tumarca.com.ar</div>
+      <div style="padding:28px 34px;display:flex;justify-content:space-between;align-items:center">
+        <span style="font-family:var(--ml-f-title);font-weight:700;font-size:76px;letter-spacing:.06em">TU MARCA</span>
+        <span style="font-size:26px;color:var(--ml-dim)">Shop · Personalizá · Nosotros</span></div>
+      <div style="display:flex;gap:14px;padding:0 34px 30px"><i style="flex:1;height:64px;border-radius:14px;background:#e94f37"></i><i style="flex:1;height:64px;border-radius:14px;background:#f2c14e"></i><i style="flex:1;height:64px;border-radius:14px;background:#2d3047"></i><i style="flex:1;height:64px;border-radius:14px;background:#93b7be"></i></div>
+    </div>
+    <div style="font-size:26px;color:var(--ml-faint);margin-top:14px">Colores de ejemplo: la tienda usa los de tu marca</div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu tienda</div>
+    <div class="s">Una tienda con <b>tus colores, tu logo y tu historia</b>. Que se note que es tu marca, no un chat más.</div>
+    <div class="foot"><span class="cta">Comentá <b>TIENDA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<script src="brand.js"></script>
+</body></html>
