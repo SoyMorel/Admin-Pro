@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Catalogo Pro posts Matriz Lab</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+*{box-sizing:border-box;margin:0;font-variant-numeric:lining-nums}
+body{background:#000;font-family:var(--ml-f-body);color:var(--ml-text)}
+.post{position:relative;width:1080px;height:1920px;overflow:hidden;margin-bottom:20px}
+.in{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;padding:270px 80px 0}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:60px}
+.top img{height:78px}
+.eyebrow{font-size:24px;color:var(--ml-lavender)}
+.pain{font-family:var(--ml-f-title);font-weight:700;font-size:104px;line-height:1.02;letter-spacing:-.01em;text-transform:uppercase}
+.pain em{font-style:normal}
+.visual{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0;padding:40px 0}
+.fix{position:relative;margin:0 -80px;padding:50px 80px 250px;background:linear-gradient(180deg,#0b1736ee,#070f28f5);border-top:1px solid var(--ml-line)}
+.fix::before{content:"";position:absolute;left:0;right:0;top:-2px;height:3px;background:linear-gradient(90deg,transparent,var(--ml-violet) 20%,var(--ml-lavender) 50%,var(--ml-node) 80%,transparent)}
+.fix .k{font-size:22px;color:var(--ml-node)}
+.fix .s{font-size:48px;line-height:1.3;font-weight:500;margin-top:14px;color:var(--ml-text)}
+.fix .s b{font-weight:700;color:var(--ml-lavender)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:30px}
+.cta{background:linear-gradient(100deg,var(--ml-violet),var(--ml-violet-2));color:#fff;border-radius:999px;padding:22px 44px;font-size:36px;font-weight:600;box-shadow:0 10px 30px #746dd955}
+.cta b{font-family:var(--ml-f-title);font-weight:700;letter-spacing:.06em;font-size:42px}
+.foot img{height:34px;opacity:.95}
+/* piezas */
+.bub{background:var(--ml-panel-2);border:1px solid var(--ml-line);border-radius:28px 28px 28px 8px;padding:24px 34px;font-size:44px;display:inline-block;margin:8px 10px 8px 0}
+.wrap{display:flex;flex-wrap:wrap;align-items:flex-start}
+.note{background:var(--ml-lavender-pale);color:#1b1a4a;font-size:36px;font-weight:600;padding:24px 28px;width:400px;box-shadow:0 16px 34px #0009;position:absolute;border-top:10px solid var(--ml-violet)}
+.card{background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:26px;padding:28px 34px}
+.row{display:flex;justify-content:space-between;font-size:36px;padding:16px 0;border-top:1px solid var(--ml-line)}
+.row:first-child{border-top:0}
+.bad{color:var(--ml-danger);font-weight:700}
+.search{background:#fff;color:#111;border-radius:999px;padding:24px 38px;font-size:38px;display:flex;gap:20px;align-items:center}
+.search .g{font-weight:800;color:#4285F4}
+.res{background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:22px;padding:20px 30px;margin-top:14px}
+.res .n{font-size:36px;font-weight:600;color:#9cc3ff}.res .d{font-size:26px;color:var(--ml-dim);margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid div{aspect-ratio:1;border-radius:12px;background:var(--ml-panel);border:1px solid var(--ml-line);display:flex;align-items:center;justify-content:center;font-family:var(--ml-f-title);font-size:34px;color:var(--ml-faint)}
+.wave{display:flex;gap:6px;align-items:center;height:60px}
+.wave i{display:block;width:8px;border-radius:4px;background:var(--ml-lavender)}
+.audio{background:var(--ml-panel-2);border:1px solid var(--ml-line);border-radius:30px;padding:18px 28px;display:flex;gap:20px;align-items:center;font-size:28px;color:var(--ml-dim);width:560px}
+.audio .p{width:54px;height:54px;border-radius:50%;background:var(--ml-violet);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px}
+.shot{width:150px;height:190px;border-radius:16px;background:linear-gradient(160deg,#1d2a5a,#0b1736);border:1px solid var(--ml-line);position:relative;flex:none}
+.shot::after{content:"captura";position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:22px;color:var(--ml-faint)}
+.clock{font-family:var(--ml-f-title);font-weight:700;font-size:170px;line-height:1;color:#2a3a72}
+.faq{background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:22px;padding:20px 30px;font-size:34px;margin-top:26px;display:flex;justify-content:space-between}
+.faq b{color:var(--ml-node)}
+.glow{position:absolute;width:700px;height:700px;border-radius:50%;background:radial-gradient(circle,#746dd933,transparent 65%);pointer-events:none}
+
+.visual{gap:26px}
+.wrap{gap:18px 16px}
+.bub{margin:0}
+.res{margin-top:0}
+.faq{margin-top:8px}
+.fix .s{line-height:1.42}
+
+.top{margin-bottom:84px}
+.pain{font-size:90px;line-height:1.08}
+.visual{padding:80px 0 90px}
+.fix{padding:62px 80px 250px}
+.fix .s{font-size:46px;margin-top:22px}
+.foot{margin-top:48px}
+
+.in{padding-top:230px}
+.top{margin-bottom:64px}
+.pain{font-size:84px;line-height:1.08}
+.visual{padding:56px 0 64px}
+.fix{padding:56px 80px 220px}
+.fix .s{font-size:44px;margin-top:20px}
+.foot{margin-top:44px}
+.st-card{width:920px}
+.st-card .nm{font-size:54px !important}
+.st-card i{height:52px !important}
+</style></head>
+<body>
+<style>
+.pdf{display:flex;gap:20px;align-items:center;background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:22px;padding:20px 26px;font-size:32px}
+.pdf .tg{background:#c43d55;color:#fff;font-weight:700;font-size:22px;border-radius:8px;padding:8px 12px}
+.pdf small{display:block;font-size:22px;color:var(--ml-faint);margin-top:2px}
+.calc{background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:22px;padding:24px 30px;font-family:"Chakra Petch";font-size:40px;line-height:1.5;color:var(--ml-dim)}
+.calc b{color:var(--ml-danger)}
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.kp div{background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:22px;padding:22px 26px}
+.kp .l{font-family:Michroma;font-size:16px;letter-spacing:.14em;color:var(--ml-dim)}
+.kp .v{font-family:"Chakra Petch";font-weight:700;font-size:56px;color:var(--ml-lavender);margin-top:4px}
+.cuaderno{background:var(--ml-lavender-pale);color:#1b1a4a;border-top:10px solid var(--ml-violet);padding:24px 30px;font-size:32px;line-height:1.6;transform:rotate(-2deg);width:640px;box-shadow:0 16px 34px #0009}
+.cuaderno s{opacity:.6}
+.tg-row{display:flex;justify-content:space-between;align-items:center;background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:22px;padding:22px 28px;font-size:34px}
+.sw{width:84px;height:46px;border-radius:999px;background:var(--ml-danger);position:relative}
+.sw::after{content:"";position:absolute;top:5px;left:43px;width:36px;height:36px;border-radius:50%;background:#fff}
+.rank{display:flex;justify-content:space-between;align-items:center;background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:20px;padding:18px 26px;font-size:32px}
+.rank b{font-family:"Chakra Petch";color:var(--ml-lavender);font-size:36px}
+.rank .n{font-family:"Chakra Petch";font-weight:700;color:var(--ml-node);margin-right:16px}
+.ord{display:flex;justify-content:space-between;align-items:center;background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:20px;padding:18px 26px;font-size:30px}
+.st{border-radius:999px;padding:8px 18px;font-size:22px;font-weight:700}
+.st.p{background:#3a2a10;color:#ffc35c}.st.e{background:#173a2a;color:#5fe3a1}
+.loc{display:flex;gap:16px}
+.loc div{flex:1;background:var(--ml-panel);border:1px solid var(--ml-line);border-radius:22px;padding:22px 24px;font-size:28px;color:var(--ml-dim)}
+.loc b{display:block;font-family:"Chakra Petch";font-size:36px;color:var(--ml-text);margin-bottom:6px}
+.home{display:flex;gap:26px;justify-content:center}
+.app{width:160px;text-align:center;font-size:26px;color:var(--ml-dim)}
+.app i{display:block;width:160px;height:160px;border-radius:38px;background:#16244f;margin-bottom:12px}
+.app.me i{background:linear-gradient(135deg,var(--ml-violet),var(--ml-node));display:flex;align-items:center;justify-content:center;font-style:normal;font-family:"Chakra Petch";font-weight:700;font-size:58px;color:#fff}
+</style>
+
+<!-- 1. LISTA VIEJA -->
+<section class="post ml-bg" id="p01"><div class="ml-net" data-net="201"></div><div class="glow" style="right:-250px;top:-200px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Tu lista de precios <em class="ml-grad">vence</em> antes que tus productos.</div>
+  <div class="visual">
+    <div class="pdf"><span class="tg">PDF</span><div>lista-precios-FINAL-v3.pdf<small>la que mandaste el lunes</small></div></div>
+    <div class="bub" style="align-self:flex-start">Pero en tu lista decía otro precio…</div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu sistema</div>
+    <div class="s">Cambiás el precio en tu panel y <b>se actualiza al instante</b> en la tienda. Chau PDF.</div>
+    <div class="foot"><span class="cta">Respondé <b>SISTEMA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<!-- 2. CALCULADORA -->
+<section class="post ml-bg" id="p02"><div class="ml-net" data-net="202"></div><div class="glow" style="left:-250px;top:200px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Cada pedido es un <em class="ml-grad">examen de matemática</em>.</div>
+  <div class="visual">
+    <div class="calc">2 × 8.400 + 6.900<br>+ envío… ¿1.500 o 2.000?<br>= <b>¿?</b></div>
+    <div class="bub" style="align-self:flex-start">Uh, me pasé. Sacame la yerba 😅</div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu sistema</div>
+    <div class="s">Tu cliente arma su pedido y <b>ve el total solo</b>, con el envío incluido. Sin calculadora.</div>
+    <div class="foot"><span class="cta">Respondé <b>SISTEMA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<!-- 3. ENVIO -->
+<section class="post ml-bg" id="p03"><div class="ml-net" data-net="203"></div><div class="glow" style="right:-200px;top:300px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">"¿Y cuánto sale el envío a <em class="ml-grad">mi barrio</em>?"</div>
+  <div class="visual"><div class="wrap">
+    <span class="bub">¿Llegan a Centro?</span><span class="bub">¿Envío a Norte?</span><span class="bub">¿Cuánto a mi casa?</span>
+  </div></div>
+  <div class="fix"><div class="k ml-label">Con tu sistema</div>
+    <div class="s">Cargás tus <b>zonas con su costo</b> y tu cliente lo ve solo al pedir. Si su zona no está, se cotiza.</div>
+    <div class="foot"><span class="cta">Respondé <b>SISTEMA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<!-- 4. PEDIDO FANTASMA -->
+<section class="post ml-bg" id="p04"><div class="ml-net" data-net="204"></div><div class="glow" style="right:-260px;top:0"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Armaste el pedido. <em class="ml-grad">Nunca vinieron</em> a buscarlo.</div>
+  <div class="visual">
+    <div class="bub" style="align-self:flex-start">Dale, mañana paso a buscarlo 👍</div>
+    <div style="font-size:28px;color:var(--ml-faint)">Visto · hace 4 días</div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu sistema</div>
+    <div class="s"><b>Pedido mínimo</b> y <b>seña automática</b> en los pedidos grandes. Solo armás lo que está asegurado.</div>
+    <div class="foot"><span class="cta">Respondé <b>SISTEMA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<!-- 5. CUANTO VENDI -->
+<section class="post ml-bg" id="p05"><div class="ml-net" data-net="205"></div><div class="glow" style="left:-260px;top:-100px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">La pregunta</span></div>
+  <div class="pain">¿Cuánto vendiste este mes? <em class="ml-grad">¿Seguro?</em></div>
+  <div class="visual">
+    <div class="cuaderno">Lunes: 3 pedidos (¿o 4?)<br><s>Martes $48.000</s> $52.000<br>Miércoles: ver chat…</div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu sistema</div>
+    <div class="s">Tus <b>ventas del día, la semana o el mes</b> en tu panel. Números reales, no estimados.</div>
+    <div class="foot"><span class="cta">Respondé <b>SISTEMA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<!-- 6. AGOTADO -->
+<section class="post ml-bg" id="p06"><div class="ml-net" data-net="206"></div><div class="glow" style="right:-240px;top:380px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Te pidieron algo que <em class="ml-grad">ya no tenías</em>.</div>
+  <div class="visual">
+    <div class="bub" style="align-self:flex-start">Quiero 2 de yerba y el café</div>
+    <div class="bub" style="align-self:flex-start;background:#3a1730;border-color:#6b2a4a">Perdón, la yerba se me terminó ayer…</div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu sistema</div>
+    <div class="s">Marcás un producto como <b>agotado con un toque</b> y deja de venderse. Sin disculpas.</div>
+    <div class="foot"><span class="cta">Respondé <b>SISTEMA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<!-- 7. MEJORES CLIENTES -->
+<section class="post ml-bg" id="p07"><div class="ml-net" data-net="207"></div><div class="glow" style="left:-200px;top:300px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">La pregunta</span></div>
+  <div class="pain">¿Sabés quiénes son tus <em class="ml-grad">mejores clientes</em>?</div>
+  <div class="visual">
+    <div class="rank"><span><span class="n">1</span>Laura M.</span><b>$412.000</b></div>
+    <div class="rank"><span><span class="n">2</span>Juan P.</span><b>$356.500</b></div>
+    <div class="rank"><span><span class="n">3</span>Sofía R.</span><b>$298.200</b></div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu sistema</div>
+    <div class="s">Tus clientes <b>ordenados por cuánto compran</b>, con una ficha para anotar sus preferencias.</div>
+    <div class="foot"><span class="cta">Respondé <b>SISTEMA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<!-- 8. PEDIDO PERDIDO EN EL CHAT -->
+<section class="post ml-bg" id="p08"><div class="ml-net" data-net="208"></div><div class="glow" style="right:-250px;top:200px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">"¿Y mi pedido?" Y vos <em class="ml-grad">scrolleando</em> el chat.</div>
+  <div class="visual">
+    <div class="ord"><span>#127 · Laura M.</span><span class="st e">ENTREGADO</span></div>
+    <div class="ord"><span>#128 · Juan P.</span><span class="st p">POR CONFIRMAR</span></div>
+    <div class="ord"><span>#129 · Sofía R.</span><span class="st p">POR CONFIRMAR</span></div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu sistema</div>
+    <div class="s">Cada pedido con <b>número y estado</b>, y un buscador por nombre o teléfono. Lo encontrás en segundos.</div>
+    <div class="foot"><span class="cta">Respondé <b>SISTEMA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<!-- 9. DOS LOCALES -->
+<section class="post ml-bg" id="p09"><div class="ml-net" data-net="209"></div><div class="glow" style="left:-260px;top:100px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">¿Te pasa?</span></div>
+  <div class="pain">Dos locales, <em class="ml-grad">un solo celular</em> y todo mezclado.</div>
+  <div class="visual">
+    <div class="bub" style="align-self:flex-start">¿Esto lo pedí en Centro o en Norte? 🤔</div>
+    <div class="loc"><div><b>Local Centro</b>WhatsApp propio</div><div><b>Local Norte</b>WhatsApp propio</div></div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu sistema</div>
+    <div class="s">Cada local con <b>su propio WhatsApp</b>, y todo se maneja desde <b>un mismo panel</b>.</div>
+    <div class="foot"><span class="cta">Respondé <b>SISTEMA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<!-- 10. APP -->
+<section class="post ml-bg" id="p10"><div class="ml-net" data-net="210"></div><div class="glow" style="right:-220px;top:-120px"></div><div class="in">
+  <div class="top"><img src="logo-ml.png" alt=""><span class="eyebrow ml-label">La verdad</span></div>
+  <div class="pain">Tus clientes no van a <em class="ml-grad">bajar otra app</em>.</div>
+  <div class="visual">
+    <div class="home"><span class="app"><i></i>Banco</span><span class="app"><i></i>Fotos</span><span class="app me"><i>TN</i>Tu negocio</span><span class="app"><i></i>Mapas</span></div>
+  </div>
+  <div class="fix"><div class="k ml-label">Con tu sistema</div>
+    <div class="s">Tu tienda <b>se instala en el celular desde el link</b>, como una app. Sin pasar por ninguna tienda de apps.</div>
+    <div class="foot"><span class="cta">Respondé <b>SISTEMA</b></span><img src="logo-wordmark.png" alt="Matriz Lab"></div></div>
+</div></section>
+
+<script src="brand.js"></script>
+</body></html>
