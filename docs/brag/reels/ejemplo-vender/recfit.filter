@@ -1,0 +1,1 @@
+[0:v]trim=2.317:7.368,setpts=(PTS-STARTPTS)/1.2269[a];[0:v]trim=7.368:11.671,setpts=(PTS-STARTPTS)/1.2757[b];[a][b]concat=n=2:v=1:a=0,fps=30,scale=572:-2,crop=572:1224:0:0,format=yuv420p[v]
