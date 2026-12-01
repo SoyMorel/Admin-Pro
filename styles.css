@@ -3739,3 +3739,11 @@ input[type="file"]::file-selector-button {
     animation: none;
   }
 }
+/* Modo prueba: invitación final (botón al WhatsApp de Matriz Lab). Usa el
+   botón de WhatsApp que ya existe; esto solo le da aire arriba y abajo. */
+.demo-wa-cta {
+  margin-top: 14px;
+}
+.demo-success-cta {
+  margin-bottom: 10px;
+}

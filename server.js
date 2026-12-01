@@ -1,6 +1,6 @@
 import "dotenv/config";
 import path from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createHash, timingSafeEqual } from "node:crypto";
 import express from "express";
@@ -9,6 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createBusiness, isEmailAlreadyRegisteredError } from "./scripts/lib/provisioning.mjs";
 import { buildAllowedOriginsSet, isOriginAllowed } from "./scripts/lib/origin-allowlist.mjs";
 import { restoreDemo } from "./scripts/lib/demo.mjs";
+import { isDemoMode, applyDemoModeHtml, DEMO_ROBOTS_TXT } from "./scripts/lib/demo-mode.mjs";
 import { dateKeyInTz, timeInTz, addDaysToKey } from "./scripts/lib/dates.mjs";
 
 // __dirname solo se usa para servir archivos estáticos en modo servidor
@@ -24,6 +25,9 @@ const isProduction = process.env.NODE_ENV === "production";
 const port = Number(process.env.PORT || 3000);
 const origin = process.env.APP_ORIGIN || `http://localhost:${port}`;
 const ownHostname = new URL(origin).hostname;
+// Modo prueba del deploy demo (ver scripts/lib/demo-mode.mjs). Solo se
+// activa con DEMO_MODE=true en el entorno del sitio demo.
+const DEMO_MODE = isDemoMode(process.env);
 
 // Validar variables de entorno críticas
 if (!process.env.SUPABASE_URL) throw new Error("SUPABASE_URL required in .env");
@@ -53,6 +57,7 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "32kb" }));
 app.use((req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
+  if (DEMO_MODE) res.setHeader("X-Robots-Tag", "noindex, nofollow");
   next();
 });
 
@@ -123,7 +128,8 @@ function timingSafeEqualStrings(a, b) {
 // verdad, sacar este middleware de la ruta alcanza.
 function requireProvisionToken(req, res, next) {
   const expected = process.env.PROVISION_TOKEN;
-  if (!expected) return res.status(404).json({ error: "Ruta no encontrada" });
+  // En el deploy demo nadie da de alta negocios, con o sin token.
+  if (!expected || DEMO_MODE) return res.status(404).json({ error: "Ruta no encontrada" });
   const provided = req.get("x-provision-token") || "";
   if (!timingSafeEqualStrings(provided, expected)) {
     return res.status(404).json({ error: "Ruta no encontrada" });
@@ -582,6 +588,10 @@ app.post("/api/public/bookings", sameOrigin, async (req, res) => {
   if (!isValidClientPhone(clientPhone)) return res.status(400).json({ error: "Teléfono inválido" });
   if (!isValidBookingTime(time)) return res.status(400).json({ error: "Horario inválido" });
 
+  // Modo prueba: la reserva se simula. Se responde antes de tocar la base
+  // (ni la reserva ni el contador de intentos, que guarda la IP).
+  if (DEMO_MODE) return res.status(201).json({ id: null, simulated: true });
+
   // Fail-CLOSED acá, a diferencia de login/alta de negocio (Tarea 5):
   // esta es la única ruta pública sin ningún otro freno de identidad —
   // si no se puede consultar el limitador, es más seguro rechazar el
@@ -707,6 +717,10 @@ app.post("/api/public/bookings", sameOrigin, async (req, res) => {
       if (insertError.code === "23P01") {
         return res.status(409).json({ error: "Ese horario se acaba de ocupar, elegí otro" });
       }
+      // La base no acepta reservas públicas en el negocio demo (0047).
+      if (insertError.code === "42501") {
+        return res.status(403).json({ error: "Este es un negocio de demostración: no toma reservas reales" });
+      }
       throw insertError;
     }
 
@@ -744,6 +758,18 @@ app.get("/api/health", async (req, res) => {
 // conectado de un negocio). El catch-all de abajo sigue sirviendo
 // index.html como default de todas formas, así que el comportamiento
 // para el resto de los archivos estáticos no cambia.
+// Modo prueba en el servidor local (en Netlify esto lo hace el build, ver
+// scripts/build-static.mjs): las páginas salen con noindex + la señal que
+// lee app.js, y robots.txt bloquea todo.
+function sendPage(res, file, status = 200) {
+  if (!DEMO_MODE) return res.status(status).sendFile(file);
+  res.status(status).type("html").send(applyDemoModeHtml(readFileSync(file, "utf8")));
+}
+if (DEMO_MODE) {
+  app.get("/robots.txt", (req, res) => res.type("text/plain").send(DEMO_ROBOTS_TXT));
+  app.get(/^\/(index|404|legales)(\.html)?$/, (req, res) => sendPage(res, path.join(__dirname, `${req.params[0]}.html`)));
+  app.get(/^\/mantenimiento\/(index\.html)?$/, (req, res) => sendPage(res, path.join(__dirname, "mantenimiento", "index.html")));
+}
 app.use(express.static(__dirname, { extensions: ["html"], index: false }));
 
 // Páginas personalizadas por negocio (ver docs/superpowers — pendiente
@@ -799,9 +825,9 @@ app.get(/^(?!\/api\/).*/, async (req, res, next) => {
   // etc.) simplemente no matchea y cae al index.html compartido.
   if (slug && /^[a-z0-9-]+$/.test(slug)) {
     const customIndex = path.join(__dirname, "custom-pages", slug, "index.html");
-    if (existsSync(customIndex)) return res.sendFile(customIndex);
+    if (existsSync(customIndex)) return sendPage(res, customIndex);
   }
-  res.sendFile(path.join(__dirname, "index.html"));
+  sendPage(res, path.join(__dirname, "index.html"));
 });
 
 // Nada por encima matcheó: la ruta no existe. Las de /api/ devuelven JSON
@@ -811,7 +837,7 @@ app.use((req, res) => {
   if (req.path.startsWith("/api/")) {
     return res.status(404).json({ error: "Ruta no encontrada" });
   }
-  res.status(404).sendFile(path.join(__dirname, "404.html"));
+  sendPage(res, path.join(__dirname, "404.html"), 404);
 });
 
 // Exportar la app en vez de solo escuchar acá adentro: en Netlify/Vercel

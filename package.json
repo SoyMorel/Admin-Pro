@@ -22,7 +22,9 @@
     "set-plan": "node scripts/set-plan.mjs",
     "demo:snapshot": "node scripts/demo-snapshot.mjs",
     "demo:restore": "node scripts/demo-restore.mjs",
-    "demo:user": "node scripts/demo-user.mjs"
+    "demo:user": "node scripts/demo-user.mjs",
+    "demo:ficticio": "node scripts/demo-ficticio.mjs",
+    "demo:check": "node scripts/demo-check-block.mjs"
   },
   "engines": {
     "node": ">=20"

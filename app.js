@@ -600,10 +600,17 @@ const sanitizePhoneForWhatsApp = (raw) => {
    el chat de ejemplo, el mensaje tal como le llegaría al negocio (o al
    cliente, desde el panel). No se manda nada. En cualquier otro negocio
    todo sigue igual (demoWhatsApp queda en null).
-   - Sitio público: la base no le dice a nadie de afuera si un negocio es
-     demo (0046), así que se reconoce por su slug, que es fijo.
+   - Sitio público: modo prueba del deploy demo. Lo activa la variable
+     DEMO_MODE=true de ese sitio, que el build (o server.js en local) deja
+     como <meta name="sr-demo-mode"> en el HTML (scripts/lib/demo-mode.mjs).
+     Sin esa variable (la plantilla de clientes) no cambia nada.
+     En modo prueba las reservas tampoco se guardan (confirmBooking) y al
+     final se muestra la invitación de Matriz Lab (DEMO_CTA_URL).
    - Panel: lo decide la base con my_business_is_demo (renderDemoBar). */
-const DEMO_PUBLIC_SLUG = "negocio-1";
+const DEMO_MODE = document.querySelector('meta[name="sr-demo-mode"]')?.getAttribute("content") === "1";
+// WhatsApp real de Matriz Lab: el único número real que muestra el demo.
+const DEMO_CTA_URL = "https://wa.me/5491138678859";
+const DEMO_CTA_TEXT = "Así de fácil le llegaría a tu negocio. ¿Lo querés para el tuyo?";
 let demoWhatsApp = null; // { to: a quién le llega, toClient } solo en el demo
 // toClient: los mensajes son para el cliente (panel), no para el negocio.
 function setDemoWhatsApp(to, toClient = false) {
@@ -611,11 +618,13 @@ function setDemoWhatsApp(to, toClient = false) {
 }
 // Todos los botones de WhatsApp que se abren desde el código pasan por acá.
 // to: a quién le llega (desde el panel, el nombre del cliente).
-function openWhatsApp(url, to) {
-  if (demoWhatsApp) return showDemoWhatsApp(url, to);
+// opts.cta: false para no repetir la invitación (la reserva la muestra en
+// su pantalla final).
+function openWhatsApp(url, to, opts = {}) {
+  if (demoWhatsApp) return showDemoWhatsApp(url, to, opts.cta);
   window.open(url, "_blank");
 }
-function showDemoWhatsApp(url, to) {
+function showDemoWhatsApp(url, to, cta = true) {
   let text = "";
   try {
     text = new URL(url).searchParams.get("text") || "";
@@ -649,8 +658,14 @@ function showDemoWhatsApp(url, to) {
       <div class="demo-wa-body"><p class="demo-wa-bubble" data-demo-text>${body}<span class="demo-wa-meta">${hour} ✓✓</span></p></div>
     </div>
     <p class="demo-wa-note">${toClient ? "En el sistema real, este botón abre WhatsApp con el mensaje para el cliente ya escrito." : "En el sistema real, este botón abre WhatsApp con el mensaje ya escrito: el cliente solo toca enviar."} En la demo no se manda nada.</p>
+    ${DEMO_MODE && !toClient && cta ? demoCtaHtml("btn btn-whatsapp btn-block demo-wa-cta") : ""}
     <form method="dialog"><button class="demo-wa-ok">Entendido</button></form>`;
   if (!dialog.open) dialog.showModal();
+}
+// Invitación final del modo prueba (texto + botón al WhatsApp de Matriz Lab).
+// data-demo-cta: el único link de WhatsApp que el demo deja abrir.
+function demoCtaHtml(btnClass) {
+  return `<p class="demo-wa-note" data-demo-cta-text>${escapeHtml(DEMO_CTA_TEXT)}</p><a class="${btnClass}" data-demo-cta href="${DEMO_CTA_URL}" target="_blank" rel="noopener">Quiero el mío</a>`;
 }
 // Los links de WhatsApp que están en la página (pie, barra de datos,
 // productos, botón flotante): en el demo muestran la ventana.
@@ -659,7 +674,7 @@ document.addEventListener(
   (e) => {
     if (!demoWhatsApp) return;
     const link = e.target instanceof Element ? e.target.closest('a[href^="https://wa.me/"]') : null;
-    if (!link) return;
+    if (!link || link.hasAttribute("data-demo-cta")) return;
     e.preventDefault();
     showDemoWhatsApp(link.href);
   },
@@ -896,7 +911,7 @@ async function renderPublic() {
   }
   // Demo: los botones de WhatsApp muestran el mensaje en vez de abrirlo. Con
   // el panel abierto no se toca (ahí lo decide renderDemoBar, en admin.js).
-  if (!inAdmin) setDemoWhatsApp(cfg.slug === DEMO_PUBLIC_SLUG ? cfg.name || "el negocio" : null);
+  if (!inAdmin) setDemoWhatsApp(DEMO_MODE ? cfg.name || "el negocio" : null);
   applyBusinessTheme(cfg);
   renderNavBrand(cfg);
   applyBusinessMeta(cfg);
@@ -1090,7 +1105,7 @@ async function renderTestimonials() {
     ? list
         .map(
           (r, i) =>
-            `<div class="testimonial-card" data-reveal="card" style="${staggerDelay(i)}"><div class="stars">${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</div><p>"${escapeHtml(r.comment)}"</p><div class="author">${escapeHtml(r.name)}</div></div>`,
+            `<div class="testimonial-card" data-reveal="card" style="${staggerDelay(i)}"><div class="stars">${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</div><p>"${escapeHtml(r.comment)}"</p><div class="author">${escapeHtml(r.name)}${DEMO_MODE ? " · Reseña de ejemplo" : ""}</div></div>`,
         )
         .join("")
     : '<div class="empty-state">Todavía no hay reseñas cargadas.</div>';
@@ -1380,6 +1395,9 @@ async function confirmBooking() {
     }
     professional = free[Math.floor(Math.random() * free.length)];
   }
+  // Modo prueba: la reserva se simula, no se manda a ningún lado (el
+  // servidor y la base también la rechazarían, ver 0047).
+  if (DEMO_MODE) return finishBooking(name, true);
   // Antes insertaba directo en "bookings" con la clave anon — ahora pasa
   // por el servidor (POST /api/public/bookings, ver server.js), que es
   // quien decide el precio/duración real (de "services", no de lo que
@@ -1412,12 +1430,24 @@ async function confirmBooking() {
     goStep(2);
     return;
   }
+  return finishBooking(name, false);
+}
+async function finishBooking(name, simulated) {
   const msg = `Hola! Quiero confirmar mi turno%0A%0A*Servicio:* ${bookingDraft.serviceTitle}%0A*Fecha:* ${fmtDate(bookingDraft.date)}%0A*Hora:* ${bookingDraft.time}%0A*Nombre:* ${name}`;
-  openWhatsApp(`https://wa.me/${sanitizePhoneForWhatsApp((await getConfig()).whatsapp)}?text=${msg}`);
+  openWhatsApp(`https://wa.me/${sanitizePhoneForWhatsApp((await getConfig()).whatsapp)}?text=${msg}`, undefined, { cta: false });
   ["step-1", "step-2", "step-3"].forEach((x) =>
     document.getElementById(x).classList.add("hidden"),
   );
-  document.getElementById("step-success").classList.remove("hidden");
+  const success = document.getElementById("step-success");
+  if (simulated) {
+    // Mismo lugar y mismos estilos que el texto normal: solo cambia qué dice.
+    const text = success.querySelector("p");
+    if (text) text.textContent = "Reserva de prueba: no se guardó nada y no se envió ningún mensaje.";
+    if (!success.querySelector("[data-demo-cta]")) {
+      success.querySelector("button")?.insertAdjacentHTML("beforebegin", demoCtaHtml("btn btn-whatsapp btn-block demo-wa-cta demo-success-cta"));
+    }
+  }
+  success.classList.remove("hidden");
 }
 // Siempre un día de calendario a mediodía UTC (ver keyToDate), nunca "ahora".
 let agendaDate = keyToDate(todayKey());

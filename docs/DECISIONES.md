@@ -938,3 +938,41 @@ más lento, justo lo contrario de lo que se buscaba.
   `my_business_is_demo()`; al entrar al panel siempre se apaga primero,
   así un negocio real que entra desde la dirección del demo nunca queda
   con la vista previa. Para cualquier otro negocio no cambia nada.
+
+### Modo prueba del deploy demo (01/12/2026)
+
+Pedido del operador: un deploy demo público que cualquiera pueda probar
+desde la web de Matriz Lab, sin que nada se guarde.
+
+- **Interruptor**: `DEMO_MODE=true`, solo en las variables de entorno del
+  sitio de Netlify del demo. El build (`scripts/build-static.mjs`) lo
+  convierte en `<meta name="sr-demo-mode">` + `noindex` en todas las
+  páginas, `_headers` con `X-Robots-Tag: noindex, nofollow` y `robots.txt`
+  que bloquea todo (también la Edge Function `seo-files`). En local,
+  `server.js` hace lo mismo. Sin la variable, la plantilla de clientes no
+  cambia en nada. Reemplaza al slug fijo `DEMO_PUBLIC_SLUG` de abajo.
+- **Reservas**: en modo prueba el navegador no envía la reserva y
+  `POST /api/public/bookings` responde `201 {simulated: true}` antes de
+  tocar la base (ni el contador de intentos, que guarda la IP). El alta de
+  negocios (`POST /api/businesses`) da 404 siempre en el demo.
+- **WhatsApp**: ningún botón abre el número del negocio (vista previa del
+  mensaje). Al final: "Así de fácil le llegaría a tu negocio. ¿Lo querés
+  para el tuyo?" con botón a `https://wa.me/5491138678859` (Matriz Lab, el
+  único número real; marcado con `data-demo-cta` para que se pueda abrir).
+- **Reseñas**: en modo prueba dicen "· Reseña de ejemplo".
+- **Base (0047)**: trigger `demo_block_public_writes` en todas las tablas
+  del negocio y en `businesses`: rechaza (42501) cualquier escritura sobre
+  un negocio `is_demo` que llegue como `anon` o `service_role` (el rol con
+  el que el servidor guarda las reservas públicas y que se saltea RLS). El
+  rol se lee de `current_setting('role')` porque dentro de una función
+  security definer `current_user` es el dueño. `demo_restore` se marca con
+  `app.demo_restoring = on` (local a su transacción) para poder restaurar.
+  El panel (`authenticated`) y el operador (`postgres`) no se bloquean.
+  `npm run demo:check` lo prueba dentro de una transacción que se deshace.
+- **Datos**: `npm run demo:ficticio` dejó negocio-1 con datos ficticios
+  (teléfono 54 9 11 0000-0000, Calle Falsa 123, redes
+  `studio.reservas.ejemplo`, equipo Sofía/Tomás, clientes y reseñas
+  inventadas) y sacó la foto nueva. Antes tenía datos reales (reseñas
+  copiadas de personas reales, dirección y redes de otro negocio, el
+  WhatsApp de Matriz Lab como cliente); quedan solo en el backup local
+  del 01/12/2026 (`backups/`, fuera de git).

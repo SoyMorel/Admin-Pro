@@ -17,6 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { listCustomPageSlugs, buildCustomPageRedirects, versionAssetRefs } from "./lib/custom-pages.mjs";
+import { isDemoMode, applyDemoModeHtml, DEMO_ROBOTS_TXT, DEMO_NETLIFY_HEADERS } from "./lib/demo-mode.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dist = path.join(root, "dist");
@@ -129,5 +130,21 @@ if (customSlugs.length) {
 const redirects = buildCustomPageRedirects(customSlugs, domainsBySlug);
 if (redirects) writeFileSync(path.join(dist, "_redirects"), redirects);
 if (customSlugs.length) console.log(`páginas propias: ${customSlugs.join(", ")}`);
+
+// Modo prueba (DEMO_MODE=true solo en el sitio de Netlify del demo, ver
+// scripts/lib/demo-mode.mjs): todas las páginas con noindex + la señal que
+// lee app.js, cabecera X-Robots-Tag y robots.txt que bloquea todo. Sin la
+// variable no se toca nada (la plantilla de clientes queda igual).
+if (isDemoMode(process.env)) {
+  const htmlPages = ["index.html", "404.html", "legales.html", path.join("mantenimiento", "index.html")]
+    .concat(customSlugs.map((slug) => path.join("custom-pages", slug, "index.html")));
+  for (const page of htmlPages) {
+    const distPath = path.join(dist, page);
+    if (existsSync(distPath)) writeFileSync(distPath, applyDemoModeHtml(readFileSync(distPath, "utf8")));
+  }
+  writeFileSync(path.join(dist, "robots.txt"), DEMO_ROBOTS_TXT);
+  writeFileSync(path.join(dist, "_headers"), DEMO_NETLIFY_HEADERS);
+  console.log("🧪 MODO PRUEBA (DEMO_MODE): reservas simuladas, noindex en todo el sitio");
+}
 
 console.log(`✅ dist/ armada con: ${[...files, ...dirs].join(", ")} (versión de caché: ${version})`);

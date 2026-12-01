@@ -179,8 +179,10 @@ público y panel admin)
 
 ## 8. Disciplina de verificación — importante, seguir siempre
 
-- **La base de datos es real, no de prueba.** El negocio `negocio-1` tiene
-  datos de producción reales.
+- **La base de datos es real, no de prueba.** El negocio `negocio-1` es
+  el demo público: desde el 01/12/2026 tiene solo datos ficticios
+  (`npm run demo:ficticio`) y la base rechaza escrituras de visitantes
+  (migración 0047, `npm run demo:check`). Igual no se usa para pruebas.
 - Cualquier prueba nueva se hace con negocios/usuarios descartables con
   prefijo `zzz-`/`ZZZ`, siempre limpiados al final (confirmado con una
   relectura).
