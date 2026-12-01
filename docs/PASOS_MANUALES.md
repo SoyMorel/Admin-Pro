@@ -114,23 +114,21 @@ en el panel) hace lo mismo al instante.
 - **Ver si corrió la tarea de la 1 am**: Netlify → Logs → Functions →
   `demo-nightly` (dice "restaurado" o el error).
 
-### Deploy demo público con modo prueba (sitio aparte de Netlify)
+### Deploy demo público con modo prueba (el sitio actual de Netlify)
 
-Es un segundo sitio de Netlify conectado al MISMO repo y a la MISMA base;
-lo único distinto es una variable. El sitio de los clientes no se toca.
+El sitio de Netlify que ya está publicado ES el demo: se le activa el modo
+prueba con una variable. La plantilla para clientes va después en OTRO
+sitio de Netlify, sin esa variable.
 
-1. Netlify → "Add new site" → "Import an existing project" → este repo,
-   rama `main`. Build y publish salen solos de `netlify.toml`.
-2. Variables de entorno de ESE sitio: las mismas que el sitio de clientes
-   (copiarlas desde el panel de Netlify, no pegarlas en ningún chat) **más
-   `DEMO_MODE` = `true`**. Nunca poner `DEMO_MODE` en el sitio de clientes.
-3. `APP_ORIGIN` = la dirección del sitio demo (ej.
-   `https://demo-xxx.netlify.app`).
-4. Deploy. Probar `/negocio-1`: reservar un turno tiene que terminar en
+1. Netlify → ese sitio → Site configuration → Environment variables →
+   agregar **`DEMO_MODE` = `true`**. No cambiar nada más (`APP_ORIGIN`
+   queda igual). Nunca poner `DEMO_MODE` en un sitio de clientes.
+2. Deploys → Trigger deploy (la variable se aplica en el deploy siguiente).
+3. Probar `/negocio-1`: reservar un turno tiene que terminar en
    "Así de fácil le llegaría a tu negocio…" y el botón tiene que abrir el
    WhatsApp de Matriz Lab.
-5. Desactivar la tarea de la 1 am en uno de los dos sitios (la corren los
-   dos; no rompe nada, pero alcanza con una).
+4. Ojo: en modo prueba ese sitio no da de alta negocios nuevos
+   (`/api/businesses` → 404). Para clientes, usar un sitio aparte.
 
 Comandos: `npm run demo:check` (verifica el bloqueo en la base, no deja
 nada guardado) · `npm run demo:ficticio` (vuelve a poner los datos
