@@ -618,25 +618,12 @@ function setDemoWhatsApp(to, toClient = false) {
 }
 // Todos los botones de WhatsApp que se abren desde el código pasan por acá.
 // to: a quién le llega (desde el panel, el nombre del cliente).
-// opts.cta: false para no repetir la invitación (la reserva la muestra en
-// su pantalla final).
-function openWhatsApp(url, to, opts = {}) {
-  if (demoWhatsApp) return showDemoWhatsApp(url, to, opts.cta);
+function openWhatsApp(url, to) {
+  if (demoWhatsApp) return showDemoWhatsApp(url, to);
   window.open(url, "_blank");
 }
-function showDemoWhatsApp(url, to, cta = true) {
-  let text = "";
-  try {
-    text = new URL(url).searchParams.get("text") || "";
-  } catch {
-    // Link raro: se muestra el mensaje genérico
-  }
-  const name = to || demoWhatsApp.to;
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
-  const hour = new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
-  // Como en WhatsApp: *texto* se ve en negrita.
-  const body = escapeHtml(text || "Hola! (acá va lo que escribe la persona)").replace(/\*([^*\n]+)\*/g, "<strong>$1</strong>");
-  const toClient = !!to || demoWhatsApp.toClient;
+// La ventana de las vistas previas del demo (WhatsApp y redes sociales).
+function demoDialog() {
   let dialog = document.getElementById("demo-wa");
   if (!dialog) {
     dialog = document.createElement("dialog");
@@ -649,6 +636,22 @@ function showDemoWhatsApp(url, to, cta = true) {
     });
     document.body.appendChild(dialog);
   }
+  return dialog;
+}
+function showDemoWhatsApp(url, to) {
+  let text = "";
+  try {
+    text = new URL(url).searchParams.get("text") || "";
+  } catch {
+    // Link raro: se muestra el mensaje genérico
+  }
+  const name = to || demoWhatsApp.to;
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+  const hour = new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  // Como en WhatsApp: *texto* se ve en negrita.
+  const body = escapeHtml(text || "Hola! (acá va lo que escribe la persona)").replace(/\*([^*\n]+)\*/g, "<strong>$1</strong>");
+  const toClient = !!to || demoWhatsApp.toClient;
+  const dialog = demoDialog();
   dialog.innerHTML = `
     <p class="demo-wa-kicker">Demo · así funciona</p>
     <h2 class="demo-wa-title" id="demo-wa-title">${toClient ? "Así le llega el mensaje al cliente" : "Así le llega el mensaje a " + escapeHtml(name)}</h2>
@@ -658,28 +661,45 @@ function showDemoWhatsApp(url, to, cta = true) {
       <div class="demo-wa-body"><p class="demo-wa-bubble" data-demo-text>${body}<span class="demo-wa-meta">${hour} ✓✓</span></p></div>
     </div>
     <p class="demo-wa-note">${toClient ? "En el sistema real, este botón abre WhatsApp con el mensaje para el cliente ya escrito." : "En el sistema real, este botón abre WhatsApp con el mensaje ya escrito: el cliente solo toca enviar."} En la demo no se manda nada.</p>
-    ${DEMO_MODE && !toClient && cta ? demoCtaHtml("btn btn-whatsapp btn-block demo-wa-cta") : ""}
+    ${DEMO_MODE && !toClient ? demoCtaHtml("btn btn-whatsapp btn-block demo-wa-cta") : ""}
+    <form method="dialog"><button class="demo-wa-ok">Entendido</button></form>`;
+  if (!dialog.open) dialog.showModal();
+}
+// Modo prueba: los botones de redes sociales no salen de la página.
+function showDemoSocial(network) {
+  const dialog = demoDialog();
+  dialog.innerHTML = `
+    <p class="demo-wa-kicker">Demo · así funciona</p>
+    <h2 class="demo-wa-title" id="demo-wa-title">Este botón lleva a tus redes sociales</h2>
+    <p class="demo-wa-note">En el sistema real, este botón abre el ${escapeHtml(network)} de tu negocio para que tus clientes te sigan. En la demo no sale de la página.</p>
+    ${demoCtaHtml("btn btn-whatsapp btn-block demo-wa-cta", "¿Querés una web así para tu negocio?")}
     <form method="dialog"><button class="demo-wa-ok">Entendido</button></form>`;
   if (!dialog.open) dialog.showModal();
 }
 // Invitación final del modo prueba (texto + botón al WhatsApp de Matriz Lab).
 // data-demo-cta: el único link de WhatsApp que el demo deja abrir.
-function demoCtaHtml(btnClass) {
-  return `<p class="demo-wa-note" data-demo-cta-text>${escapeHtml(DEMO_CTA_TEXT)}</p><a class="${btnClass}" data-demo-cta href="${DEMO_CTA_URL}" target="_blank" rel="noopener">Quiero el mío</a>`;
+function demoCtaHtml(btnClass, text = DEMO_CTA_TEXT) {
+  return `<p class="demo-wa-note" data-demo-cta-text>${escapeHtml(text)}</p><a class="${btnClass}" data-demo-cta href="${DEMO_CTA_URL}" target="_blank" rel="noopener">Lo quiero para mi negocio</a>`;
 }
 // Los links de WhatsApp que están en la página (pie, barra de datos,
-// productos, botón flotante): en el demo muestran la ventana.
-document.addEventListener(
-  "click",
-  (e) => {
-    if (!demoWhatsApp) return;
-    const link = e.target instanceof Element ? e.target.closest('a[href^="https://wa.me/"]') : null;
-    if (!link || link.hasAttribute("data-demo-cta")) return;
+// productos, botón flotante) muestran la ventana en el demo, y las redes
+// sociales en el modo prueba. auxclick: el clic con la rueda tampoco sale.
+function interceptDemoLink(e) {
+  if (!(e.target instanceof Element)) return;
+  const social = DEMO_MODE ? e.target.closest("#social-links a") : null;
+  if (social) {
     e.preventDefault();
-    showDemoWhatsApp(link.href);
-  },
-  true,
-);
+    if (e.type === "click") showDemoSocial(social.getAttribute("aria-label") || "perfil");
+    return;
+  }
+  if (!demoWhatsApp) return;
+  const link = e.target.closest('a[href^="https://wa.me/"]');
+  if (!link || link.hasAttribute("data-demo-cta")) return;
+  e.preventDefault();
+  if (e.type === "click") showDemoWhatsApp(link.href);
+}
+document.addEventListener("click", interceptDemoLink, true);
+document.addEventListener("auxclick", interceptDemoLink, true);
 function toast(msg) {
   const el = document.getElementById("toast");
   el.textContent = msg;
@@ -1434,7 +1454,7 @@ async function confirmBooking() {
 }
 async function finishBooking(name, simulated) {
   const msg = `Hola! Quiero confirmar mi turno%0A%0A*Servicio:* ${bookingDraft.serviceTitle}%0A*Fecha:* ${fmtDate(bookingDraft.date)}%0A*Hora:* ${bookingDraft.time}%0A*Nombre:* ${name}`;
-  openWhatsApp(`https://wa.me/${sanitizePhoneForWhatsApp((await getConfig()).whatsapp)}?text=${msg}`, undefined, { cta: false });
+  openWhatsApp(`https://wa.me/${sanitizePhoneForWhatsApp((await getConfig()).whatsapp)}?text=${msg}`);
   ["step-1", "step-2", "step-3"].forEach((x) =>
     document.getElementById(x).classList.add("hidden"),
   );
