@@ -1412,8 +1412,10 @@ async function confirmBooking() {
     goStep(2);
     return;
   }
-  const msg = `Hola! Quiero confirmar mi turno%0A%0A*Servicio:* ${bookingDraft.serviceTitle}%0A*Fecha:* ${fmtDate(bookingDraft.date)}%0A*Hora:* ${bookingDraft.time}%0A*Nombre:* ${name}`;
-  openWhatsApp(`https://wa.me/${sanitizePhoneForWhatsApp((await getConfig()).whatsapp)}?text=${msg}`);
+  // Se codifica entero: un "+" o un "&" en el servicio o el nombre
+  // (por ejemplo "Corte + barba") rompía el mensaje.
+  const msg = `Hola! Quiero confirmar mi turno\n\n*Servicio:* ${bookingDraft.serviceTitle}\n*Fecha:* ${fmtDate(bookingDraft.date)}\n*Hora:* ${bookingDraft.time}\n*Nombre:* ${name}`;
+  openWhatsApp(`https://wa.me/${sanitizePhoneForWhatsApp((await getConfig()).whatsapp)}?text=${encodeURIComponent(msg)}`);
   ["step-1", "step-2", "step-3"].forEach((x) =>
     document.getElementById(x).classList.add("hidden"),
   );
